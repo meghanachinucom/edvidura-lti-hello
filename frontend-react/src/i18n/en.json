@@ -185,7 +185,8 @@
     "protoAccess": "This page isn't available",
     "opsLogin": "EdVidura owner login",
     "opsDashboard": "EdVidura owner overview",
-    "protoComponents": "Component gallery"
+    "protoComponents": "Component gallery",
+    "practiceJourney": "Practice Journey"
   },
   "nav": {
     "learn": "Learn",
@@ -1665,5 +1666,95 @@
     "classes": "Classes",
     "students": "Students",
     "analytics": "Analytics"
+  },
+  "PJ": {
+    "title": "Practice Journey",
+    "lead": "Welding & automotive practice — AI suggests, instructor decides. Readiness only, not a certificate.",
+    "setupHint": "Unlock the learner, then submit evidence.",
+    "needPrereq": "Mark theory / safety / drills done before live practice.",
+    "rejectedMedia": "Unusable media stopped before the instructor queue.",
+    "queuedOk": "Queued for instructor review with an AI suggestion.",
+    "decided": "Decision recorded: {decision}",
+    "seeded": "{count} programme tasks ready.",
+    "prereqOk": "Learner unlocked for live practice.",
+    "version": {
+      "label": "Build version",
+      "v1": "v1 — upload → AI suggest → instructor decide",
+      "v2": "v2 — help plan (skip VR allowed) + pretend students",
+      "v3": "v3 — stall alerts, AI agreement, finding→skill map"
+    },
+    "tabs": {
+      "label": "Practice Journey sections",
+      "student": "Student",
+      "instructor": "Instructor",
+      "journey": "Journey",
+      "help": "Help plan",
+      "pretend": "Pretend",
+      "pilot": "Pilot"
+    },
+    "student": {
+      "setup": "Setup",
+      "seed": "Seed programme tasks",
+      "prereq": "Mark theory / safety / drills done",
+      "submitTitle": "Submit practice evidence",
+      "subject": "Subject (learner id)",
+      "task": "Practice task",
+      "media": "Media reference",
+      "mediaTip": "Tip: names with uneven, blur, or miss drive the stub AI.",
+      "submit": "Submit evidence",
+      "ruleAi": "AI never passes a student alone",
+      "ruleCert": "Reports readiness only — not a certificate"
+    },
+    "instructor": {
+      "lead": "Oldest first. Evidence, AI findings, and history together.",
+      "empty": "Queue is empty",
+      "emptyHint": "Submit usable evidence from the Student tab.",
+      "surfaceOnly": "Surface check only",
+      "message": "Message to learner",
+      "reinforce": "Reinforce",
+      "advance": "Advance",
+      "repeat": "Repeat",
+      "coach": "Coach in person",
+      "skipVr": "Default skip VR"
+    },
+    "journey": {
+      "empty": "No journey items yet",
+      "emptyHint": "Submit and decide on at least one piece of evidence.",
+      "disclaimer": "This is a certification readiness view only. Certification is awarded only by the certifying body's own test."
+    },
+    "help": {
+      "lead": "After reinforce: videos, optional VR, then bench again.",
+      "empty": "No help plan yet",
+      "emptyHint": "Choose Reinforce on a queued submission.",
+      "done": "done",
+      "skipped": "skipped",
+      "skipVr": "Skip VR",
+      "markDone": "Mark done"
+    },
+    "pretend": {
+      "seed": "Seed",
+      "run": "Run pretend cohort",
+      "empty": "No pretend run yet",
+      "emptyHint": "Run a cohort to see where each student type stalls.",
+      "stall": "Stall",
+      "none": "none",
+      "decisions": "Decisions",
+      "loops": "Loops",
+      "note": "Pretend results show loop behaviour under written odds — not evidence of real students. They never enter the live queue."
+    },
+    "pilot": {
+      "alerts": "Stall alerts",
+      "alertsHint": "Instructor is alerted when a learner goes idle or repeats the same finding.",
+      "alertIdle": "No submission for 7 days → suggest in-person coaching",
+      "alertRepeat": "Same finding 3 times → coach on that technique",
+      "agreement": "AI agreement",
+      "agreementHint": "Track where instructors change or reject AI findings.",
+      "agreementSample": "Prototype: disagreements are counted when instructors override findings.",
+      "map": "Finding → skill → help content",
+      "colFinding": "Finding",
+      "colSkill": "Skill",
+      "colVideo": "Micro-video",
+      "colVr": "VR"
+    }
   }
 }

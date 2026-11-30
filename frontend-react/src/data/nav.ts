@@ -24,6 +24,7 @@ export const navGroups: Record<GroupId, NavGroup> = {
       { to: "/learn/coach", labelKey: "pages.coach" },
       { to: "/learn/flashcards", labelKey: "pages.flashcards" },
       { to: "/learn/micro", labelKey: "pages.micro" },
+      { to: "/practice-journey", labelKey: "pages.practiceJourney" },
       { to: "/manuals", labelKey: "pages.manuals" },
       { to: "/learn/analytics", labelKey: "pages.learnAnalytics" },
       { to: "/learn/activity", labelKey: "pages.learnActivity" },
@@ -34,6 +35,7 @@ export const navGroups: Record<GroupId, NavGroup> = {
     labelKey: "nav.teach",
     items: [
       { to: "/teacher/attempts", labelKey: "pages.tAttempts" },
+      { to: "/practice-journey", labelKey: "pages.practiceJourney" },
       { to: "/teacher/content", labelKey: "pages.tContent" },
       { to: "/teacher/analytics", labelKey: "pages.tAnalytics" },
       { to: "/xr-store", labelKey: "pages.xrLabs" },
