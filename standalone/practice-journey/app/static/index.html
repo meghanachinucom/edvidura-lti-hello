@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Practice Journey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg"></div>
+  <header class="top">
+    <div class="brand">
+      <p class="brand-mark">Practice Journey</p>
+      <p class="brand-sub">Welding & automotive · AI suggests · instructor decides</p>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="student" type="button">Student</button>
+      <button class="tab" data-tab="instructor" type="button">Instructor</button>
+      <button class="tab" data-tab="journey" type="button">Journey</button>
+      <button class="tab" data-tab="pretend" type="button">Pretend</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel active" id="panel-student">
+      <div class="rail">
+        <h1>Submit practice evidence</h1>
+        <p class="lede">Complete gates, pick a task, upload a media reference. AI returns a suggestion only.</p>
+        <div class="actions">
+          <button type="button" id="btn-seed" class="btn primary">Seed programme tasks</button>
+          <button type="button" id="btn-prereq" class="btn ghost">Mark theory / safety / drills done</button>
+        </div>
+        <p class="hint" id="setup-status">Seed once, then unlock the learner.</p>
+      </div>
+
+      <form id="submit-form" class="stack">
+        <label>
+          Subject (learner id)
+          <input id="subject" name="subject" value="student-demo" required />
+        </label>
+        <label>
+          Practice task
+          <select id="task" name="task_id" required></select>
+        </label>
+        <label>
+          Media reference
+          <input id="media" name="media_ref" list="media-presets" placeholder="e.g. weld_uneven_bead_01.jpg" required />
+          <datalist id="media-presets">
+            <option value="weld_uneven_bead_01.jpg"></option>
+            <option value="weld_clean_ok.jpg"></option>
+            <option value="weld_blur_dark.jpg"></option>
+            <option value="clip_miss_isolation.mp4"></option>
+            <option value="clip_hv_ok.mp4"></option>
+          </datalist>
+        </label>
+        <p class="hint">Tip: names with <code>uneven</code>, <code>blur</code>, or <code>miss</code> drive the stub AI.</p>
+        <button type="submit" class="btn primary wide">Submit evidence</button>
+      </form>
+
+      <aside class="result" id="submit-result" hidden></aside>
+    </section>
+
+    <section class="panel" id="panel-instructor">
+      <div class="rail">
+        <h1>Instructor queue</h1>
+        <p class="lede">Oldest first. Accept, edit, or reject findings — then choose a decision.</p>
+        <div class="actions">
+          <button type="button" id="btn-refresh-queue" class="btn primary">Refresh queue</button>
+        </div>
+      </div>
+      <div id="queue" class="queue"></div>
+      <aside class="result" id="decide-result" hidden></aside>
+    </section>
+
+    <section class="panel" id="panel-journey">
+      <div class="rail">
+        <h1>Learner journey</h1>
+        <p class="lede">One record of evidence, decisions, and readiness — never a certificate.</p>
+        <div class="actions row">
+          <input id="journey-subject" value="student-demo" />
+          <button type="button" id="btn-journey" class="btn primary">Load journey</button>
+          <button type="button" id="btn-readiness" class="btn ghost">Readiness report</button>
+        </div>
+      </div>
+      <aside class="result" id="journey-result" hidden></aside>
+    </section>
+
+    <section class="panel" id="panel-pretend">
+      <div class="rail">
+        <h1>Pretend students</h1>
+        <p class="lede">Five types walk the loop. Records stay marked pretend and off the live queue.</p>
+        <div class="actions">
+          <label class="inline">
+            Seed
+            <input id="pretend-seed" type="number" value="7" />
+          </label>
+          <select id="pretend-scenario">
+            <option value="welding">Welding</option>
+            <option value="automotive">Automotive</option>
+          </select>
+          <button type="button" id="btn-pretend" class="btn primary">Run pretend cohort</button>
+        </div>
+      </div>
+      <aside class="result" id="pretend-result" hidden></aside>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Standalone · not EdVidura</span>
+    <a href="/docs" target="_blank" rel="noreferrer">API docs</a>
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
