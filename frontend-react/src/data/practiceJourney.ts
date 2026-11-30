@@ -357,3 +357,117 @@ export function runPretendCohort(seed: number, scenario: Scenario): PretendStude
 export function taskById(id: string): PracticeTask | undefined {
   return PRACTICE_TASKS.find((t) => t.id === id);
 }
+
+/** v1 = welding only; v2+ = both scenarios. */
+export function tasksForVersion(version: number): PracticeTask[] {
+  if (version < 2) return PRACTICE_TASKS.filter((t) => t.scenario === "welding");
+  return PRACTICE_TASKS;
+}
+
+export interface StallAlert {
+  kind: "idle" | "repeat_finding";
+  subject: string;
+  message: string;
+  suggestedAction: string;
+  skill?: string;
+}
+
+export function detectStallAlerts(
+  items: EvidenceItem[],
+  *,
+  sameFindingTimes = 3,
+): StallAlert[] {
+  const live = items.filter((i) => !i.pretend);
+  const bySubject = new Map<string, EvidenceItem[]>();
+  for (const item of live) {
+    const list = bySubject.get(item.subject) || [];
+    list.push(item);
+    bySubject.set(item.subject, list);
+  }
+  const alerts: StallAlert[] = [];
+  for (const [subject, rows] of bySubject) {
+    const skillCounts = new Map<string, number>();
+    for (const row of rows) {
+      for (const f of row.evaluation?.findings || []) {
+        if (f.severity === "ok") continue;
+        skillCounts.set(f.skill, (skillCounts.get(f.skill) || 0) + 1);
+      }
+    }
+    for (const [skill, n] of skillCounts) {
+      if (n >= sameFindingTimes) {
+        alerts.push({
+          kind: "repeat_finding",
+          subject,
+          skill,
+          message: `Same finding "${skill}" seen ${n} times`,
+          suggestedAction: "Coach in person on this technique",
+        });
+      }
+    }
+    if (rows.length && !rows.some((r) => r.status === "queued")) {
+      const advanced = rows.filter((r) => r.decision?.decision === "advance").length;
+      if (advanced === 0 && rows.filter((r) => r.decision?.decision === "reinforce").length >= 2) {
+        alerts.push({
+          kind: "idle",
+          subject,
+          message: "Learner is looping on reinforce without an advance",
+          suggestedAction: "Offer in-person coaching",
+        });
+      }
+    }
+  }
+  return alerts;
+}
+
+export interface ReadinessReport {
+  subject: string;
+  evidenceCount: number;
+  advances: number;
+  reinforces: number;
+  cellsTouched: string[];
+  isCertificate: false;
+  disclaimer: string;
+}
+
+export function buildReadinessReport(subject: string, items: EvidenceItem[]): ReadinessReport {
+  const mine = items.filter((i) => i.subject === subject && !i.pretend);
+  return {
+    subject,
+    evidenceCount: mine.length,
+    advances: mine.filter((i) => i.decision?.decision === "advance").length,
+    reinforces: mine.filter((i) => i.decision?.decision === "reinforce").length,
+    cellsTouched: [...new Set(mine.map((i) => i.taskId))],
+    isCertificate: false,
+    disclaimer:
+      "This is a certification readiness report only. Certification is awarded only by the certifying body's own test.",
+  };
+}
+
+export interface AgreementSnapshot {
+  decided: number;
+  advancesOnCleanAi: number;
+  reinforcesOnFlaggedAi: number;
+  safetyBlocks: number;
+}
+
+export function agreementSnapshot(items: EvidenceItem[]): AgreementSnapshot {
+  const decided = items.filter((i) => i.status === "decided" && !i.pretend);
+  let advancesOnCleanAi = 0;
+  let reinforcesOnFlaggedAi = 0;
+  let safetyBlocks = 0;
+  for (const item of decided) {
+    const flagged = (item.evaluation?.findings || []).some((f) => f.severity !== "ok");
+    const safety = (item.evaluation?.findings || []).some(
+      (f) => f.safetyCritical && f.severity !== "ok",
+    );
+    if (item.decision?.decision === "advance" && !flagged) advancesOnCleanAi += 1;
+    if (item.decision?.decision === "reinforce" && flagged) reinforcesOnFlaggedAi += 1;
+    if (safety && item.decision?.decision !== "advance") safetyBlocks += 1;
+  }
+  return {
+    decided: decided.length,
+    advancesOnCleanAi,
+    reinforcesOnFlaggedAi,
+    safetyBlocks,
+  };
+}

@@ -1679,9 +1679,23 @@
     "prereqOk": "Learner unlocked for live practice.",
     "version": {
       "label": "Build version",
+      "buildPlan": "Build plan",
+      "includes": "Includes",
+      "doneWhen": "Done when",
       "v1": "v1 — upload → AI suggest → instructor decide",
-      "v2": "v2 — help plan (skip VR allowed) + pretend students",
-      "v3": "v3 — stall alerts, AI agreement, finding→skill map"
+      "v2": "v2 — help plan (skip VR allowed) + pretend students + automotive",
+      "v3": "v3 — stall alerts, AI agreement, readiness report, finding→skill map",
+      "v4": "v4+ — live vendors & hub integration (roadmap only)"
+    },
+    "versionGate": {
+      "v1WeldingOnly": "v1 ships welding first. Switch to v2 for automotive tasks.",
+      "autoNeedsV2": "Automotive tasks unlock in v2."
+    },
+    "checklist": {
+      "seed": "Seed tasks",
+      "prereq": "Unlock learner",
+      "submit": "Submit evidence",
+      "decide": "Instructor decides"
     },
     "tabs": {
       "label": "Practice Journey sections",
@@ -1690,7 +1704,8 @@
       "journey": "Journey",
       "help": "Help plan",
       "pretend": "Pretend",
-      "pilot": "Pilot"
+      "pilot": "Pilot",
+      "roadmap": "Roadmap"
     },
     "student": {
       "setup": "Setup",
@@ -1710,7 +1725,9 @@
       "empty": "Queue is empty",
       "emptyHint": "Submit usable evidence from the Student tab.",
       "surfaceOnly": "Surface check only",
+      "history": "{count} earlier submissions for this learner",
       "message": "Message to learner",
+      "messageRequired": "Message must include a positive and a next step.",
       "reinforce": "Reinforce",
       "advance": "Advance",
       "repeat": "Repeat",
@@ -1721,6 +1738,11 @@
       "empty": "No journey items yet",
       "emptyHint": "Submit and decide on at least one piece of evidence.",
       "disclaimer": "This is a certification readiness view only. Certification is awarded only by the certifying body's own test."
+    },
+    "readiness": {
+      "title": "Readiness report",
+      "stats": "{evidence} evidence · {advances} advances · {reinforces} reinforce decisions",
+      "notCert": "Is this a certificate?"
     },
     "help": {
       "lead": "After reinforce: videos, optional VR, then bench again.",
@@ -1744,17 +1766,25 @@
     },
     "pilot": {
       "alerts": "Stall alerts",
-      "alertsHint": "Instructor is alerted when a learner goes idle or repeats the same finding.",
+      "alertsHint": "Alerts appear when a learner loops on reinforce or repeats the same finding.",
       "alertIdle": "No submission for 7 days → suggest in-person coaching",
       "alertRepeat": "Same finding 3 times → coach on that technique",
       "agreement": "AI agreement",
-      "agreementHint": "Track where instructors change or reject AI findings.",
+      "agreementHint": "Snapshot of how instructor decisions line up with AI suggestions.",
       "agreementSample": "Prototype: disagreements are counted when instructors override findings.",
+      "agreementDecided": "Decided items",
+      "agreementClean": "Advance on clean AI",
+      "agreementFlagged": "Reinforce on flagged AI",
+      "agreementSafety": "Safety held (not advanced)",
       "map": "Finding → skill → help content",
       "colFinding": "Finding",
       "colSkill": "Skill",
       "colVideo": "Micro-video",
       "colVr": "VR"
+    },
+    "roadmap": {
+      "title": "Version roadmap",
+      "lead": "v4+ is planned only — live WeldIQ / Real Skill / VR and EdVidura hub wiring come after the pilot loop is stable."
     }
   }
 }

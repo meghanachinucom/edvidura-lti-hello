@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardList,
   HardHat,
+  Map,
   SkipForward,
   Sparkles,
   Users,
@@ -15,17 +16,26 @@ import { PillTabs } from "@/components/shared/PillTabs";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import {
-  PRACTICE_TASKS,
   FINDING_SKILL_MAP,
   MEDIA_PRESETS,
+  agreementSnapshot,
   applyDecision,
+  buildReadinessReport,
   createEvidence,
+  detectStallAlerts,
   runPretendCohort,
   taskById,
+  tasksForVersion,
   type Decision,
   type EvidenceItem,
   type PretendStudentRow,
 } from "@/data/practiceJourney";
+import {
+  PRACTICE_VERSIONS,
+  tabsForVersion,
+  versionSpec,
+  type PracticeVersion,
+} from "@/data/practiceJourneyVersions";
 
 export const Route = createFileRoute("/_shell/practice-journey")({
   head: () => ({
@@ -41,20 +51,25 @@ export const Route = createFileRoute("/_shell/practice-journey")({
   component: PracticeJourneyPage,
 });
 
-type Tab = "student" | "instructor" | "journey" | "help" | "pretend" | "pilot";
+type Tab = "student" | "instructor" | "journey" | "help" | "pretend" | "pilot" | "roadmap";
 
 function PracticeJourneyPage() {
   const [tab, setTab] = useState<Tab>("student");
-  const [version, setVersion] = useState<1 | 2 | 3>(1);
+  const [version, setVersion] = useState<PracticeVersion>(1);
   const [subject, setSubject] = useState("student-demo");
-  const [taskId, setTaskId] = useState(PRACTICE_TASKS[0].id);
+  const availableTasks = useMemo(() => tasksForVersion(version), [version]);
+  const [taskId, setTaskId] = useState(availableTasks[0]?.id || "weld_fillet_flat");
   const [mediaRef, setMediaRef] = useState("weld_uneven_bead_01.jpg");
   const [prereqDone, setPrereqDone] = useState(false);
+  const [seeded, setSeeded] = useState(false);
   const [items, setItems] = useState<EvidenceItem[]>([]);
   const [statusMsg, setStatusMsg] = useState(t("PJ.setupHint"));
   const [skipVrDefault, setSkipVrDefault] = useState(false);
   const [pretendRows, setPretendRows] = useState<PretendStudentRow[]>([]);
   const [pretendSeed, setPretendSeed] = useState(7);
+
+  const spec = versionSpec(version);
+  const unlockedTabs = tabsForVersion(version);
 
   const queue = useMemo(
     () => items.filter((i) => i.status === "queued" && !i.pretend),
@@ -68,22 +83,32 @@ function PracticeJourneyPage() {
     const decided = [...journey].reverse().find((i) => i.plan?.length);
     return decided || null;
   }, [journey]);
+  const readiness = useMemo(() => buildReadinessReport(subject, items), [subject, items]);
+  const alerts = useMemo(() => detectStallAlerts(items), [items]);
+  const agreement = useMemo(() => agreementSnapshot(items), [items]);
 
   const tabs = useMemo(() => {
-    const base: { id: Tab; label: string }[] = [
-      { id: "student", label: t("PJ.tabs.student") },
-      { id: "instructor", label: t("PJ.tabs.instructor") },
-      { id: "journey", label: t("PJ.tabs.journey") },
-    ];
-    if (version >= 2) {
-      base.push({ id: "help", label: t("PJ.tabs.help") });
-      base.push({ id: "pretend", label: t("PJ.tabs.pretend") });
+    const label: Record<Tab, string> = {
+      student: t("PJ.tabs.student"),
+      instructor: t("PJ.tabs.instructor"),
+      journey: t("PJ.tabs.journey"),
+      help: t("PJ.tabs.help"),
+      pretend: t("PJ.tabs.pretend"),
+      pilot: t("PJ.tabs.pilot"),
+      roadmap: t("PJ.tabs.roadmap"),
+    };
+    return unlockedTabs.map((id) => ({ id, label: label[id] }));
+  }, [unlockedTabs]);
+
+  function setBuildVersion(next: PracticeVersion) {
+    setVersion(next);
+    const tasks = tasksForVersion(next);
+    if (!tasks.some((task) => task.id === taskId) && tasks[0]) {
+      setTaskId(tasks[0].id);
     }
-    if (version >= 3) {
-      base.push({ id: "pilot", label: t("PJ.tabs.pilot") });
-    }
-    return base;
-  }, [version]);
+    const allowed = new Set(tabsForVersion(next));
+    if (!allowed.has(tab)) setTab("student");
+  }
 
   function submitEvidence() {
     if (!prereqDone) {
@@ -92,27 +117,34 @@ function PracticeJourneyPage() {
     }
     const task = taskById(taskId);
     if (!task) return;
+    if (version < 2 && task.scenario !== "welding") {
+      setStatusMsg(t("PJ.versionGate.autoNeedsV2"));
+      return;
+    }
     const created = createEvidence(task, subject, mediaRef);
     if (created.status === "rejected_media") {
       setItems((prev) => [created, ...prev]);
       setStatusMsg(t("PJ.rejectedMedia"));
       return;
     }
-    // comparison vs previous same task
     const prev = items.find(
-      (i) => i.subject === subject && i.taskId === taskId && i.evaluation && i.id !== created.id,
+      (i) => i.subject === subject && i.taskId === taskId && i.evaluation,
     );
     if (prev?.evaluation && created.evaluation) {
       const prevBad = prev.evaluation.findings.filter((f) => f.severity !== "ok").length;
       const curBad = created.evaluation.findings.filter((f) => f.severity !== "ok").length;
       created.comparisonTrend = curBad < prevBad ? "better" : curBad > prevBad ? "worse" : "same";
     }
-    setItems((prev) => [created, ...prev]);
+    setItems((prevItems) => [created, ...prevItems]);
     setStatusMsg(t("PJ.queuedOk"));
     setTab("instructor");
   }
 
   function decide(item: EvidenceItem, decision: Decision, message: string) {
+    if (!message.trim() || message.trim().length < 12) {
+      setStatusMsg(t("PJ.instructor.messageRequired"));
+      return;
+    }
     const next = applyDecision(item, decision, message, "teacher-demo", skipVrDefault);
     if ("error" in next) {
       setStatusMsg(next.error);
@@ -129,16 +161,18 @@ function PracticeJourneyPage() {
         if (i.id !== evidenceId || !i.plan) return i;
         return {
           ...i,
-          plan: i.plan.map((s) =>
-            s.n === stepN ? { ...s, done: !skipped, skipped } : s,
-          ),
+          plan: i.plan.map((s) => (s.n === stepN ? { ...s, done: !skipped, skipped } : s)),
         };
       }),
     );
   }
 
-  const versionLead =
-    version === 1 ? t("PJ.version.v1") : version === 2 ? t("PJ.version.v2") : t("PJ.version.v3");
+  const v1Checklist = [
+    { ok: seeded, label: t("PJ.checklist.seed") },
+    { ok: prereqDone, label: t("PJ.checklist.prereq") },
+    { ok: items.some((i) => i.status !== "rejected_media"), label: t("PJ.checklist.submit") },
+    { ok: items.some((i) => i.status === "decided"), label: t("PJ.checklist.decide") },
+  ];
 
   return (
     <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
@@ -147,31 +181,69 @@ function PracticeJourneyPage() {
         subtitle={t("PJ.lead")}
         action={
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("PJ.version.label")}>
-            {([1, 2, 3] as const).map((v) => (
+            {PRACTICE_VERSIONS.map((v) => (
               <button
-                key={v}
+                key={v.id}
                 type="button"
-                onClick={() => {
-                  setVersion(v);
-                  if (v < 2 && (tab === "help" || tab === "pretend")) setTab("student");
-                  if (v < 3 && tab === "pilot") setTab("student");
-                }}
+                onClick={() => setBuildVersion(v.id)}
                 className={`min-h-11 rounded-full border-2 px-4 text-sm font-bold transition-colors ${
-                  version === v
+                  version === v.id
                     ? "border-secondary bg-secondary text-white"
                     : "border-border bg-surface text-ink hover:border-secondary"
                 }`}
               >
-                v{v}
+                {v.label}
               </button>
             ))}
           </div>
         }
       />
 
-      <p className="rounded-surface border border-border bg-highlight/60 px-4 py-3 text-sm text-ink">
-        {versionLead}
-      </p>
+      <div className="rounded-surface border border-border bg-surface p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-lg font-bold text-ink">
+            {spec.label} — {spec.goal}
+          </h2>
+          <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            {t("PJ.version.buildPlan")}
+          </span>
+        </div>
+        <p className="text-sm text-ink-muted">{t(`PJ.version.v${version}`)}</p>
+        <div className="grid gap-3 tablet:grid-cols-2">
+          <div>
+            <h3 className="mb-1 text-sm font-bold text-ink">{t("PJ.version.includes")}</h3>
+            <ul className="space-y-1 text-sm text-ink-muted">
+              {spec.includes.map((line) => (
+                <li key={line}>· {line}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-1 text-sm font-bold text-ink">{t("PJ.version.doneWhen")}</h3>
+            <ul className="space-y-1 text-sm text-ink-muted">
+              {spec.doneWhen.map((line) => (
+                <li key={line}>· {line}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        {version === 1 && (
+          <ul className="flex flex-wrap gap-2 pt-1">
+            {v1Checklist.map((step) => (
+              <li
+                key={step.label}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  step.ok
+                    ? "border-success/40 bg-success/10 text-success"
+                    : "border-border bg-surface-container-low text-ink-muted"
+                }`}
+              >
+                {step.ok ? "✓" : "○"} {step.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <PillTabs
         label={t("PJ.tabs.label")}
@@ -192,7 +264,10 @@ function PracticeJourneyPage() {
                 type="button"
                 variant="edviduraPrimary"
                 size="edvidura"
-                onClick={() => setStatusMsg(t("PJ.seeded", { count: PRACTICE_TASKS.length }))}
+                onClick={() => {
+                  setSeeded(true);
+                  setStatusMsg(t("PJ.seeded", { count: availableTasks.length }));
+                }}
               >
                 {t("PJ.student.seed")}
               </Button>
@@ -216,6 +291,9 @@ function PracticeJourneyPage() {
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="size-4 text-success" /> {t("PJ.student.ruleCert")}
               </li>
+              {version === 1 && (
+                <li className="text-ink-muted">{t("PJ.versionGate.v1WeldingOnly")}</li>
+              )}
             </ul>
           </div>
 
@@ -243,7 +321,7 @@ function PracticeJourneyPage() {
                 value={taskId}
                 onChange={(e) => setTaskId(e.target.value)}
               >
-                {PRACTICE_TASKS.map((task) => (
+                {availableTasks.map((task) => (
                   <option key={task.id} value={task.id}>
                     {task.scenario}: {task.title}
                   </option>
@@ -294,6 +372,9 @@ function PracticeJourneyPage() {
             <div className="space-y-4">
               {queue.map((item) => {
                 const task = taskById(item.taskId);
+                const history = items.filter(
+                  (i) => i.subject === item.subject && i.id !== item.id && !i.pretend,
+                );
                 const draft =
                   item.evaluation?.suggestedComment ||
                   "Good effort — next, focus on the flagged skill.";
@@ -320,6 +401,11 @@ function PracticeJourneyPage() {
                         </span>
                       )}
                     </header>
+                    {history.length > 0 && (
+                      <p className="text-xs text-ink-muted">
+                        {t("PJ.instructor.history", { count: history.length })}
+                      </p>
+                    )}
                     <ul className="space-y-2">
                       {(item.evaluation?.findings || []).map((f, idx) => (
                         <li
@@ -368,7 +454,9 @@ function PracticeJourneyPage() {
                     <div className="text-sm text-ink-muted">
                       {item.status}
                       {item.decision ? ` · ${item.decision.decision}` : ""}
-                      {item.evaluation?.surfaceCheckOnly ? ` · ${t("PJ.instructor.surfaceOnly")}` : ""}
+                      {item.evaluation?.surfaceCheckOnly
+                        ? ` · ${t("PJ.instructor.surfaceOnly")}`
+                        : ""}
                     </div>
                     {item.decision?.message && (
                       <p className="mt-2 text-sm text-ink">{item.decision.message}</p>
@@ -377,6 +465,23 @@ function PracticeJourneyPage() {
                 );
               })}
             </ul>
+          )}
+          {version >= 3 && (
+            <div className="rounded-surface border border-border bg-surface p-4 shadow-sm space-y-2">
+              <h3 className="font-heading font-bold text-ink">{t("PJ.readiness.title")}</h3>
+              <p className="text-sm text-ink-muted">{readiness.disclaimer}</p>
+              <p className="text-sm text-ink">
+                {t("PJ.readiness.stats", {
+                  evidence: readiness.evidenceCount,
+                  advances: readiness.advances,
+                  reinforces: readiness.reinforces,
+                })}
+              </p>
+              <p className="text-sm font-semibold text-ink">
+                {t("PJ.readiness.notCert")}{" "}
+                <span className="text-error">{String(readiness.isCertificate)}</span>
+              </p>
+            </div>
           )}
           <p className="rounded-surface border border-border bg-secondary/10 px-4 py-3 text-sm text-ink">
             {t("PJ.journey.disclaimer")}
@@ -496,11 +601,18 @@ function PracticeJourneyPage() {
                 <AlertTriangle className="size-4 text-warning" />
                 {t("PJ.pilot.alerts")}
               </h3>
-              <p className="text-sm text-ink-muted">{t("PJ.pilot.alertsHint")}</p>
-              <ul className="text-sm text-ink space-y-1">
-                <li>· {t("PJ.pilot.alertIdle")}</li>
-                <li>· {t("PJ.pilot.alertRepeat")}</li>
-              </ul>
+              {!alerts.length ? (
+                <p className="text-sm text-ink-muted">{t("PJ.pilot.alertsHint")}</p>
+              ) : (
+                <ul className="space-y-2 text-sm text-ink">
+                  {alerts.map((a, i) => (
+                    <li key={`${a.kind}-${a.subject}-${i}`} className="rounded-control border border-border px-3 py-2">
+                      <strong>{a.subject}</strong> — {a.message}
+                      <div className="text-ink-muted">{a.suggestedAction}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div className="rounded-surface border border-border bg-surface p-4 shadow-sm space-y-2">
               <h3 className="flex items-center gap-2 font-heading font-bold text-ink">
@@ -508,9 +620,20 @@ function PracticeJourneyPage() {
                 {t("PJ.pilot.agreement")}
               </h3>
               <p className="text-sm text-ink-muted">{t("PJ.pilot.agreementHint")}</p>
-              <p className="text-sm font-semibold text-ink">
-                {t("PJ.pilot.agreementSample")}
-              </p>
+              <ul className="text-sm text-ink space-y-1">
+                <li>
+                  {t("PJ.pilot.agreementDecided")}: {agreement.decided}
+                </li>
+                <li>
+                  {t("PJ.pilot.agreementClean")}: {agreement.advancesOnCleanAi}
+                </li>
+                <li>
+                  {t("PJ.pilot.agreementFlagged")}: {agreement.reinforcesOnFlaggedAi}
+                </li>
+                <li>
+                  {t("PJ.pilot.agreementSafety")}: {agreement.safetyBlocks}
+                </li>
+              </ul>
             </div>
           </div>
           <div className="rounded-surface border border-border bg-surface p-4 shadow-sm">
@@ -540,6 +663,28 @@ function PracticeJourneyPage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </section>
+      )}
+
+      {tab === "roadmap" && version >= 4 && (
+        <section className="space-y-4">
+          <div className="rounded-surface border border-border bg-surface p-4 shadow-sm space-y-3">
+            <h3 className="flex items-center gap-2 font-heading text-lg font-bold text-ink">
+              <Map className="size-5 text-secondary" />
+              {t("PJ.roadmap.title")}
+            </h3>
+            <p className="text-sm text-ink-muted">{t("PJ.roadmap.lead")}</p>
+            <ol className="space-y-3">
+              {PRACTICE_VERSIONS.map((v) => (
+                <li key={v.id} className="rounded-control border border-border px-3 py-3">
+                  <div className="font-bold text-ink">
+                    {v.label} — {v.goal}
+                  </div>
+                  <div className="text-sm text-ink-muted">{v.includes.join(" · ")}</div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
       )}
