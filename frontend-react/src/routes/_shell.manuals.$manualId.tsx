@@ -8,6 +8,7 @@ import { ebookById, type Ebook } from "@/data/ebooks";
 import { ebookChapters, type Chapter } from "@/data/ebookContent";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import {
   adaptEbook,
   adaptChapters,
@@ -57,13 +58,21 @@ function Page() {
           return;
         }
       } catch {
-        // Fallback for prototype/mock tests
+        // fail closed unless prototype seeds are enabled
       }
       if (active) {
-        const fallback = ebookById(manualId);
-        if (fallback) {
-          setBook(fallback);
-          setChapters(ebookChapters[manualId] ?? []);
+        if (seedFallbackEnabled()) {
+          const fallback = ebookById(manualId);
+          if (fallback) {
+            setBook(fallback);
+            setChapters(ebookChapters[manualId] ?? []);
+          } else {
+            setBook(null);
+            setChapters([]);
+          }
+        } else {
+          setBook(null);
+          setChapters([]);
         }
         setLoading(false);
       }

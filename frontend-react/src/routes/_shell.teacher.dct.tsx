@@ -23,6 +23,7 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { skills as registry, type Skill } from "@/data/skills";
 
 export const Route = createFileRoute("/_shell/teacher/dct")({
@@ -92,52 +93,64 @@ export function MicroLearningStudioPage() {
   const [publishing, setPublishing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  // Published Reels List
-  const [publishedReels, setPublishedReels] = useState<PublishedReel[]>([
-    {
-      id: "reel-dct-1",
-      title: "Mastering the Distributive Property",
-      topic: "Algebra I · Linear Equations",
-      category: "algebra",
-      target_skill: "Variables & Expressions",
-      duration: "45s",
-      takeaway:
-        "Multiply the outside term by every term inside parentheses before combining terms.",
-      question: "What is 3(x + 4)?",
-      options: ["3x + 4", "3x + 12", "7x", "x + 12"],
-      answer: "B",
-      status: "published",
-      created_at: "2026-11-20T10:00:00Z",
-    },
-    {
-      id: "reel-dct-2",
-      title: "Zero Product Property Simplified",
-      topic: "Algebra I · Quadratic Principles",
-      category: "algebra",
-      target_skill: "Linear Equations",
-      duration: "50s",
-      takeaway:
-        "If A × B = 0, then either A = 0 or B = 0 (or both). Factor equations first to find solutions quickly.",
-      question: "If (x - 2)(x + 5) = 0, what are the solutions for x?",
-      options: ["x = 2 or x = -5", "x = -2 or x = 5", "x = 0 only", "x = 10"],
-      answer: "A",
-      status: "published",
-      created_at: "2026-11-21T09:00:00Z",
-    },
-  ]);
+  // Published Reels List — seed demo only when VITE_SEED_FALLBACKS=true
+  const [publishedReels, setPublishedReels] = useState<PublishedReel[]>(() =>
+    seedFallbackEnabled()
+      ? [
+          {
+            id: "reel-dct-1",
+            title: "Mastering the Distributive Property",
+            topic: "Algebra I · Linear Equations",
+            category: "algebra",
+            target_skill: "Variables & Expressions",
+            duration: "45s",
+            takeaway:
+              "Multiply the outside term by every term inside parentheses before combining terms.",
+            question: "What is 3(x + 4)?",
+            options: ["3x + 4", "3x + 12", "7x", "x + 12"],
+            answer: "B",
+            status: "published",
+            created_at: "2026-11-20T10:00:00Z",
+          },
+          {
+            id: "reel-dct-2",
+            title: "Zero Product Property Simplified",
+            topic: "Algebra I · Quadratic Principles",
+            category: "algebra",
+            target_skill: "Linear Equations",
+            duration: "50s",
+            takeaway:
+              "If A × B = 0, then either A = 0 or B = 0 (or both). Factor equations first to find solutions quickly.",
+            question: "If (x - 2)(x + 5) = 0, what are the solutions for x?",
+            options: ["x = 2 or x = -5", "x = -2 or x = 5", "x = 0 only", "x = 10"],
+            answer: "A",
+            status: "published",
+            created_at: "2026-11-21T09:00:00Z",
+          },
+        ]
+      : [],
+  );
 
   const fetchPlans = () => {
     api
       .get<{ plans: PublishedReel[] }>("/api/v1/app/dct/plans")
       .then((res) => {
-        if (res && Array.isArray(res.plans) && res.plans.length > 0) {
-          setPublishedReels((prev) => [
-            ...res.plans,
-            ...prev.filter((p) => !res.plans.some((r) => r.id === p.id)),
-          ]);
+        if (res && Array.isArray(res.plans)) {
+          if (res.plans.length > 0) {
+            setPublishedReels((prev) => {
+              const seeded = seedFallbackEnabled()
+                ? prev.filter((p) => !res.plans.some((r) => r.id === p.id))
+                : [];
+              return [...res.plans, ...seeded];
+            });
+          } else if (!seedFallbackEnabled()) {
+            setPublishedReels([]);
+          }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!seedFallbackEnabled()) setPublishedReels([]);
+      });
   };
 
   useEffect(() => {

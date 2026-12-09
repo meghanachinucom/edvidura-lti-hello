@@ -1,6 +1,7 @@
 """Browser OIDC login for ops (Keycloak) — complements X-Admin-Key."""
 from __future__ import annotations
 
+import logging
 import secrets
 from urllib.parse import quote
 
@@ -24,6 +25,7 @@ from app.security_boot import safe_relative_next
 from app.settings import get_settings
 
 router = APIRouter(tags=["Auth"])
+logger = logging.getLogger("edvidura.auth")
 
 
 def _public_base(request: Request) -> str:
@@ -229,7 +231,7 @@ def demo_launch(request: Request, persona: str = "learner", next: str = ""):
                     if crs and crs.get("title"):
                         real_course_title = str(crs["title"])
     except Exception:
-        pass
+        logger.warning("demo launch class lookup failed", exc_info=True)
 
     if p in ("learner", "student", "alice"):
         quiz_ctx = {
@@ -299,8 +301,8 @@ def demo_launch(request: Request, persona: str = "learner", next: str = ""):
     quiz_ctx["quiz_token"] = quiz_token
     request.session[QUIZ_SESSION_KEY] = quiz_ctx
 
-    if next and str(next).startswith("/"):
-        dest = str(next)
+    if next:
+        dest = safe_relative_next(next, default=dest)
 
     exchange_code = create_exchange_code(quiz_ctx, ttl_sec=300)
     sep = "&" if "?" in dest else "?"

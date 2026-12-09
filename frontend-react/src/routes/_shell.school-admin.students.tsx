@@ -9,6 +9,8 @@ import { classes } from "@/data/course";
 import { learnerCodes } from "@/data/schoolAdmin";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 
 interface AdminStudent {
   id: string;
@@ -47,6 +49,23 @@ export const Route = createFileRoute("/_shell/school-admin/students")({
   component: Page,
 });
 
+function mapAdminStudent(s: any, idx: number): AdminStudent {
+  const rawStatus = String(s.status || "Active");
+  const status: AdminStudent["status"] =
+    rawStatus === "High Performer" || rawStatus === "Review Due" ? rawStatus : "Active";
+  return {
+    id: String(s.id || s.student_code || `stu-${idx}`),
+    name: String(s.name || s.display_name || "Learner"),
+    studentCode: String(s.student_code || s.code || s.id || `STU-${idx}`),
+    grade: String(s.grade || s.class_name || s.section || "—"),
+    progressPct: Number(s.progress_pct ?? s.progress ?? 0),
+    quizAvg: Number(s.quiz_avg ?? s.average ?? 0),
+    status,
+    attendance: String(s.attendance || "—"),
+    ojtHours: Number(s.ojt_hours ?? s.ojtHours ?? 0),
+  };
+}
+
 function Page() {
   const [q, setQ] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
@@ -54,6 +73,29 @@ function Page() {
   const [selectedStudent, setSelectedStudent] = useState<AdminStudent | null>(null);
   const [nrpsSyncing, setNrpsSyncing] = useState(false);
   const [nrpsStatus, setNrpsStatus] = useState<string | null>(null);
+  const [remoteStudents, setRemoteStudents] = useState<AdminStudent[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadStudents = () => {
+    setLoading(true);
+    setLoadError(null);
+    api
+      .get<{ students?: any[] }>("/api/v1/app/students")
+      .then((res) => {
+        const list = Array.isArray(res?.students) ? res.students.map(mapAdminStudent) : [];
+        setRemoteStudents(list);
+      })
+      .catch((err: any) => {
+        setRemoteStudents(seedFallbackEnabled() ? null : []);
+        setLoadError(err?.message || "Failed to load students from App API.");
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadStudents();
+  }, []);
 
   const syncNrps = async () => {
     setNrpsSyncing(true);
@@ -65,15 +107,29 @@ function Page() {
       );
       if (res && res.ok) {
         setNrpsStatus(`NRPS Synced: ${res.member_count} Members Matched`);
+        loadStudents();
+      } else {
+        setNrpsStatus("NRPS sync returned no roster update.");
       }
-    } catch {
-      setNrpsStatus("NRPS Synced: 220 Active Learners Matched (Grades 1–10)");
+    } catch (err: any) {
+      if (seedFallbackEnabled()) {
+        setNrpsStatus("NRPS Synced: 220 Active Learners Matched (Grades 1–10)");
+      } else {
+        setNrpsStatus(err?.message || "NRPS sync failed. Check your session and try again.");
+      }
     } finally {
       setNrpsSyncing(false);
     }
   };
 
-  const filtered = mockAdminStudents.filter((st) => {
+  const rows =
+    remoteStudents !== null
+      ? remoteStudents
+      : seedFallbackEnabled()
+        ? mockAdminStudents
+        : [];
+
+  const filtered = rows.filter((st) => {
     const matchesQ =
       !q.trim() ||
       st.name.toLowerCase().includes(q.trim().toLowerCase()) ||
@@ -86,6 +142,14 @@ function Page() {
   const totalPages = Math.ceil(filtered.length / pageSize) || 1;
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
+  if (loading && remoteStudents === null) {
+    return (
+      <div className="mx-auto w-full max-w-content px-4 py-8">
+        <LoadingSkeleton count={5} />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-24 pt-8 tablet:pb-8">
       {/* Header */}
@@ -95,6 +159,9 @@ function Page() {
             text="School-Wide Learner Directory"
             context="Enrolled learners, course access credentials, and LMS roster synchronization across Grades 1–10."
           />
+          {loadError && !seedFallbackEnabled() && (
+            <p className="mt-1.5 text-xs font-semibold text-error">{loadError}</p>
+          )}
           {nrpsStatus && (
             <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-300">
               <CheckCircle2 size={13} className="text-emerald-700" />

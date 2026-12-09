@@ -10,6 +10,7 @@ import { classAttempts, type Attempt } from "@/data/attempts";
 import { checkpointQuiz, historyQuizzes } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
 import { PercentageBar } from "@/components/shared/PercentageBar";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import {
   Download,
   Activity,
@@ -48,28 +49,33 @@ function Page() {
   const [remoteAttempts, setRemoteAttempts] = useState<Attempt[] | null>(null);
   const [remediationSent, setRemediationSent] = useState<string | null>(null);
 
+  const [analyticsMeta, setAnalyticsMeta] = useState<Record<string, unknown> | null>(null);
+
   useEffect(() => {
     let active = true;
-    api
-      .get<{ attempts: BackendAttemptCard[] }>("/api/v1/app/attempts")
-      .then((res) => {
-        if (active && res && Array.isArray(res.attempts) && res.attempts.length > 0) {
-          setRemoteAttempts(adaptAttempts(res.attempts));
-        }
+    Promise.all([
+      api.get<{ attempts: BackendAttemptCard[] }>("/api/v1/app/attempts"),
+      api.get<Record<string, unknown>>("/api/v1/app/analytics").catch(() => null),
+    ])
+      .then(([attemptsRes, analyticsRes]) => {
+        if (!active) return;
+        setRemoteAttempts(
+          adaptAttempts(Array.isArray(attemptsRes?.attempts) ? attemptsRes.attempts : []),
+        );
+        if (analyticsRes) setAnalyticsMeta(analyticsRes);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setRemoteAttempts(seedFallbackEnabled() ? null : []);
+      });
     return () => {
       active = false;
     };
   }, []);
 
   const rows =
-    remoteAttempts && remoteAttempts.length > 0
-      ? [
-          ...remoteAttempts,
-          ...classAttempts.filter((c) => !remoteAttempts.some((r) => r.id === c.id)),
-        ]
-      : state === "empty"
+    remoteAttempts !== null
+      ? remoteAttempts
+      : state === "empty" || !seedFallbackEnabled()
         ? []
         : classAttempts;
   const avg = rows.length

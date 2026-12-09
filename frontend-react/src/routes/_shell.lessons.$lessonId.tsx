@@ -23,8 +23,11 @@ import { LessonVideoMasterclass } from "@/components/shared/LessonVideoMastercla
 import { getLessonImage } from "@/components/shared/LessonList";
 import { VideoCheckpointCard } from "@/components/enterprise/VideoCheckpointCard";
 import { lessonById, lessons, type Lesson } from "@/data/lessons";
+import { interactiveChapterFor } from "@/data/interactiveLesson";
+import { InteractiveLesson } from "@/components/learner/InteractiveLesson";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptLesson } from "@/lib/adapters";
 
 export const Route = createFileRoute("/_shell/lessons/$lessonId")({
@@ -86,19 +89,24 @@ function Page() {
           return;
         }
       } catch (err) {
-        console.warn("Live lesson fetch fallback:", err);
+        console.warn("Live lesson fetch failed:", err);
       }
 
-      if (active) {
+      if (!active) return;
+      if (seedFallbackEnabled()) {
         const fallback = lessonById(lessonId);
         if (fallback) {
           setLesson(fallback);
           const i = lessons.findIndex((l) => l.id === fallback.id);
           setPrevId(lessons[i - 1]?.id ?? null);
           setNextId(lessons[i + 1]?.id ?? null);
+        } else {
+          setLesson(null);
         }
-        setLoading(false);
+      } else {
+        setLesson(null);
       }
+      setLoading(false);
     }
     loadLesson();
     return () => {
@@ -158,8 +166,11 @@ function Player({
       setDone((d) => !d);
     } catch (err) {
       console.warn("Complete lesson API error:", err);
-      if (mockState.lessons.save === "error") setError(true);
-      else setDone((d) => !d);
+      if (seedFallbackEnabled() && mockState.lessons.save !== "error") {
+        setDone((d) => !d);
+      } else {
+        setError(true);
+      }
     } finally {
       setSaving(false);
     }
@@ -168,6 +179,12 @@ function Player({
   const handleSaveNotes = () => {
     setSavedNotes(true);
     setTimeout(() => setSavedNotes(false), 2000);
+  };
+
+  const chapter = interactiveChapterFor(lesson.title);
+  const finishChapter = async () => {
+    if (done) return;
+    await toggle();
   };
 
   return (
@@ -185,6 +202,12 @@ function Player({
           context={`Class 8 Curriculum · ${t(`shared.lessonKind.${lesson.kind}`)} · Verified Formative Checkpoints`}
         />
       </div>
+
+      {chapter && (
+        <div className="mb-8">
+          <InteractiveLesson chapter={chapter} onComplete={finishChapter} />
+        </div>
+      )}
 
       {/* 2-Column Balanced Chapter Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

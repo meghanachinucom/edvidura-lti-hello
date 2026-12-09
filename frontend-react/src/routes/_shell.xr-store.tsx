@@ -1,4 +1,4 @@
-import { useState, useId } from "react";
+import { useEffect, useState, useId } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Box,
@@ -24,6 +24,8 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { VirtualTransferReadiness } from "@/components/enterprise/VirtualTransferReadiness";
 import { useRole } from "@/components/shell/RoleContext";
+import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 export const Route = createFileRoute("/_shell/xr-store")({
   head: () => ({
@@ -96,20 +98,46 @@ const XR_LABS: XrLabItem[] = [
   },
 ];
 
+function mapXrCategory(raw: string): XrLabItem["category"] {
+  const c = (raw || "").toLowerCase();
+  if (c.includes("spatial") || c.includes("math")) return "spatial-math";
+  if (c.includes("physics")) return "physics-lab";
+  if (c.includes("geometry") || c.includes("ar")) return "geometry-ar";
+  return "simulations";
+}
+
+function mapXrLab(app: any): XrLabItem {
+  const id = String(app.id || app.slug || "xr-lab");
+  const category = mapXrCategory(String(app.category || app.kind || ""));
+  let interactiveLabType: XrLabItem["interactiveLabType"];
+  if (id.includes("cartesian") || category === "spatial-math") interactiveLabType = "cartesian";
+  else if (id.includes("circuit") || category === "physics-lab") interactiveLabType = "circuit";
+  else if (category === "geometry-ar" || String(app.kind) === "ar") interactiveLabType = "ar-checklist";
+  return {
+    id,
+    name: String(app.name || "XR Lab"),
+    category,
+    tagline: String(app.tagline || app.description || ""),
+    heroImage: String(app.hero_image || app.heroImage || "/images/xr/cartesian-3d.svg"),
+    description: String(app.description || app.tagline || ""),
+    headsetReady: Boolean(
+      app.compatibility?.webxr ?? app.compatibility?.metaQuest ?? app.headsetReady ?? true,
+    ),
+    interactiveLabType,
+  };
+}
+
 export function XrStorePage() {
   const { session } = useRole();
   const isInstructor = Boolean(session?.isInstructor || session?.role === "instructor");
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [selectedLab, setSelectedLab] = useState<XrLabItem | null>(null);
+  const [labs, setLabs] = useState<XrLabItem[]>(() => (seedFallbackEnabled() ? XR_LABS : []));
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
   // Instructor Lab Assignment State
-  const [assignedLabs, setAssignedLabs] = useState<Record<string, boolean>>({
-    "cartesian-3d": true,
-    "substation-ar": true,
-    "circuit-vr": true,
-    "cnc-toolpath": false,
-  });
+  const [assignedLabs, setAssignedLabs] = useState<Record<string, boolean>>({});
   const [passThreshold, setPassThreshold] = useState<number>(75);
 
   // Cartesian lab interactive state
@@ -125,10 +153,60 @@ export function XrStorePage() {
     { id: 4, label: "Install protective earthing ground clamps on busbar", done: false },
   ]);
 
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get<{ apps?: any[] }>("/api/v1/app/xr/store").catch(() => null),
+      api.get<{ labs?: any[] }>("/api/v1/app/xr/labs").catch(() => null),
+      api.get<any>("/api/v1/app/xr/ar").catch(() => null),
+    ]).then(([storeRes, labsRes, arRes]) => {
+      if (!active) return;
+      const apps = [
+        ...(Array.isArray(storeRes?.apps) ? storeRes!.apps : []),
+        ...(Array.isArray(labsRes?.labs) ? labsRes!.labs : []),
+      ];
+      if (apps.length > 0) {
+        const mapped = apps.map(mapXrLab);
+        const dedup = new Map(mapped.map((l) => [l.id, l]));
+        const list = [...dedup.values()];
+        setLabs(list);
+        setAssignedLabs(Object.fromEntries(list.map((l) => [l.id, true])));
+        setCatalogError(null);
+      } else if (!seedFallbackEnabled()) {
+        setLabs([]);
+        setAssignedLabs({});
+        setCatalogError("No XR catalog returned for this tenant.");
+      } else {
+        setLabs(XR_LABS);
+        setAssignedLabs({
+          "cartesian-3d": true,
+          "substation-ar": true,
+          "circuit-vr": true,
+          "cnc-toolpath": false,
+        });
+      }
+
+      const checklist =
+        arRes?.checklist || arRes?.steps || arRes?.ar_checklist || arRes?.items || null;
+      if (Array.isArray(checklist) && checklist.length > 0) {
+        setArSteps(
+          checklist.map((step: any, idx: number) => ({
+            id: Number(step.id ?? idx + 1),
+            label: String(step.label || step.title || step.text || `Step ${idx + 1}`),
+            done: Boolean(step.done ?? step.completed ?? false),
+          })),
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const evalY = Number((slope * evalX + intercept).toFixed(2));
   const angleDeg = Number(((Math.atan(slope) * 180) / Math.PI).toFixed(1));
 
-  const filteredLabs = XR_LABS.filter((lab) => {
+  const filteredLabs = labs.filter((lab) => {
     if (activeCategory === "all") return true;
     return lab.category === activeCategory;
   });
@@ -144,7 +222,11 @@ export function XrStorePage() {
           />
           <div className="flex items-center gap-2 rounded-2xl bg-teal-50 border border-teal-200 px-4 py-2 text-xs font-semibold text-teal-800 shadow-xs">
             <Users size={16} className="text-teal-700" />
-            <span>Class 8 Algebra I · 24 Active Students</span>
+            <span>
+              {seedFallbackEnabled()
+                ? "Class 8 Algebra I · 24 Active Students"
+                : `${labs.length} XR catalog item(s)`}
+            </span>
           </div>
         </div>
 
@@ -155,23 +237,31 @@ export function XrStorePage() {
               Assigned 3D Labs
             </span>
             <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
-              {Object.values(assignedLabs).filter(Boolean).length} / {XR_LABS.length}
+              {Object.values(assignedLabs).filter(Boolean).length} / {labs.length}
             </p>
-            <p className="text-xs text-secondary mt-1 font-medium">Class 8 active curriculum</p>
+            <p className="text-xs text-secondary mt-1 font-medium">Live XR catalog assignments</p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Class Completion Rate
             </span>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-700">84%</p>
-            <p className="text-xs text-ink-muted mt-1 font-medium">20 of 24 students passed</p>
+            <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-700">
+              {seedFallbackEnabled() ? "84%" : "—"}
+            </p>
+            <p className="text-xs text-ink-muted mt-1 font-medium">
+              {seedFallbackEnabled() ? "20 of 24 students passed" : "Telemetry API not wired"}
+            </p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Avg Simulation Score
             </span>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">88.5%</p>
-            <p className="text-xs text-emerald-600 mt-1 font-medium">+6.2% above baseline</p>
+            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+              {seedFallbackEnabled() ? "88.5%" : "—"}
+            </p>
+            <p className="text-xs text-emerald-600 mt-1 font-medium">
+              {seedFallbackEnabled() ? "+6.2% above baseline" : "No live score feed"}
+            </p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
@@ -212,7 +302,7 @@ export function XrStorePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
-            {XR_LABS.map((lab) => {
+            {labs.map((lab) => {
               const isAssigned = Boolean(assignedLabs[lab.id]);
               return (
                 <div
@@ -441,11 +531,18 @@ export function XrStorePage() {
         </div>
       </div>
 
+      {catalogError && (
+        <p className="rounded-surface border border-border bg-surface px-4 py-3 text-sm text-ink-muted">
+          {catalogError}
+        </p>
+      )}
+
       {/* Hero Experience Card */}
+      {labs[0] && (
       <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white shadow-xl">
         <div className="absolute inset-0">
           <img
-            src={XR_LABS[0]!.heroImage}
+            src={labs[0].heroImage}
             alt="Hero Lab"
             className="w-full h-full object-cover opacity-35 filter blur-xs"
           />
@@ -456,14 +553,14 @@ export function XrStorePage() {
             Featured Interactive Lab
           </span>
           <h2 className="font-heading text-2xl tablet:text-3xl font-bold text-white">
-            {XR_LABS[0]!.name}
+            {labs[0].name}
           </h2>
-          <p className="text-xs tablet:text-sm text-slate-300">{XR_LABS[0]!.tagline}</p>
+          <p className="text-xs tablet:text-sm text-slate-300">{labs[0].tagline}</p>
           <div className="flex items-center gap-3 pt-2">
             <button
               id="launch-3d-lab-btn"
               type="button"
-              onClick={() => setSelectedLab(XR_LABS[0]!)}
+              onClick={() => setSelectedLab(labs[0]!)}
               className="inline-flex items-center gap-2 rounded-2xl bg-amber-500 px-6 py-3 font-bold text-slate-950 hover:bg-amber-400 transition shadow-lg"
             >
               <Rotate3d size={18} /> Launch 3D Lab Simulation
@@ -471,6 +568,7 @@ export function XrStorePage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Live Interactive Cartesian Coordinate Lab Workbench */}
       <section className="rounded-3xl border border-border bg-surface p-6 shadow-sm space-y-6">

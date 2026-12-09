@@ -16,6 +16,7 @@ import { quizTitle } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
 import { downloadBlob } from "@/lib/download";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 
 // LR-06 Quiz result.
@@ -69,15 +70,12 @@ function Page() {
           }
         }
       } catch (err) {
-        console.warn("Attempts fetch fallback:", err);
+        console.warn("Attempts fetch failed:", err);
       }
 
       if (active) {
-        const fallback = myAttempts.find((a) => a.id === attemptId);
-        if (fallback) {
-          setAttempt(fallback);
-        } else if (attemptAnswers[attemptId]) {
-          // If just submitted and answers exist in memory
+        if (attemptAnswers[attemptId]) {
+          // Just-submitted attempt still held in session memory
           setAttempt({
             id: attemptId,
             personId: "p-learner",
@@ -88,6 +86,10 @@ function Page() {
             moodleStatus: "waiting",
             submittedAt: new Date().toISOString(),
           });
+        } else if (seedFallbackEnabled()) {
+          setAttempt(myAttempts.find((a) => a.id === attemptId) ?? null);
+        } else {
+          setAttempt(null);
         }
         setLoading(false);
       }

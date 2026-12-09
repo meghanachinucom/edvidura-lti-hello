@@ -19,6 +19,7 @@ Import domain logic from `app.modules.*` — not from FastAPI route files.
 | `app.modules.analytics` | Tenant/learner KPIs, noisy LRS date×learner heatmap, per-student day/week/month/quarter series, Metabase/Yet | BI / reporting |
 | `app.modules.ai_assessment` | MCQs, 100+ test bank, PDF/MD export, essay grade vs instructor+RAG | Assessment authoring |
 | `app.modules.ai_authoring` | D13 teacher SME authoring assistant (grounded drafts) | Authoring |
+| `app.modules.papermorph` | Full chapter PDF → Papermorph chapter, narration, and MP4 export | Lesson video studio |
 | `app.modules.ai_tutor` | Student hints + Ask Vidura; portable `run_coach_turn` / feedback / flashcards | Tutoring (copy module) |
 | `app.modules.jev` | TypeSafe Jev System One decisions (coach strategy / on-topic + LLM cost routing + quiz coverage judge) | AI routing / gates |
 | `app.modules.skills` | C8 competency registry + D23 roles + D08 framework import / CAT mapper + 20+ TO question bank | Adaptive / gap / difference |

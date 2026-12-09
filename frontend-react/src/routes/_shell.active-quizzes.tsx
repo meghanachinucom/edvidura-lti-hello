@@ -12,6 +12,7 @@ import { checkpointQuiz, quizTitle } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
 import { formatIST } from "@/lib/time";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { AlgorithmicPracticeCard } from "@/components/enterprise/AlgorithmicPracticeCard";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
@@ -96,42 +97,34 @@ function Page() {
     let active = true;
     async function loadData() {
       setLoading(true);
+      const allowSeeds = seedFallbackEnabled();
       try {
         const [quizStatus, attemptsResp] = await Promise.all([
           api.get<QuizStatusResponse>("/api/v1/app/quiz").catch((err) => {
-            console.warn("Quiz status API fallback:", err);
+            console.warn("Quiz status API unavailable:", err);
             return null;
           }),
-          api.get<AttemptsResponse>("/api/v1/app/attempts").catch((err) => {
-            console.warn("Attempts API fallback:", err);
-            return null;
-          }),
+          api.get<AttemptsResponse>("/api/v1/app/attempts"),
         ]);
 
-        if (active) {
-          if (quizStatus) {
-            setCanSubmit(quizStatus.can_submit !== false);
-          }
-          if (attemptsResp?.attempts) {
-            setRows(
-              adaptAttempts(attemptsResp.attempts).sort((a, b) =>
-                b.submittedAt.localeCompare(a.submittedAt),
-              ),
-            );
-          } else {
-            setRows(
-              mockState.quiz.history === "empty"
-                ? []
-                : [...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
-            );
-          }
-          setLoading(false);
+        if (!active) return;
+        if (quizStatus) {
+          setCanSubmit(quizStatus.can_submit !== false);
         }
+        setRows(
+          adaptAttempts(attemptsResp?.attempts ?? []).sort((a, b) =>
+            b.submittedAt.localeCompare(a.submittedAt),
+          ),
+        );
+        setLoading(false);
       } catch (err) {
-        if (active) {
-          setRows(myAttempts);
-          setLoading(false);
-        }
+        if (!active) return;
+        setRows(
+          allowSeeds && mockState.quiz.history !== "empty"
+            ? [...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+            : [],
+        );
+        setLoading(false);
       }
     }
     loadData();

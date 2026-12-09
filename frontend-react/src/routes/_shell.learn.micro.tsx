@@ -24,6 +24,7 @@ import { useRole } from "@/components/shell/RoleContext";
 import { reels, type Reel } from "@/data/reels";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // LR-11 Micro-learning and Pravachana Episodic Audio Series Hub.
 export const Route = createFileRoute("/_shell/learn/micro")({
@@ -46,9 +47,13 @@ function Page() {
   const { session } = useRole();
   const [activeTab, setActiveTab] = useState<"reels" | "pravachana">("reels");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [remoteReels, setRemoteReels] = useState<Reel[]>([]);
+  const [remoteReels, setRemoteReels] = useState<Reel[] | null>(null);
   const baseList =
-    remoteReels.length > 0 ? remoteReels : mockState.micro.reels === "empty" ? [] : reels;
+    remoteReels !== null
+      ? remoteReels
+      : seedFallbackEnabled() && mockState.micro.reels !== "empty"
+        ? reels
+        : [];
   const list =
     selectedCategory === "All" ? baseList : baseList.filter((r) => r.category === selectedCategory);
 
@@ -71,35 +76,30 @@ function Page() {
         reels?: Array<any>;
       }>("/api/v1/app/micro")
       .then((data) => {
-        if (active && data) {
-          const items = data.items || data.reels;
-          if (items && items.length > 0) {
-            const combined: Reel[] = [...reels];
-            items.forEach((item: any, idx: number) => {
-              const id = item.id || item.skill_id || `remote-${idx}`;
-              if (!combined.some((r) => r.id === id)) {
-                combined.push({
-                  id,
-                  title: item.title || item.reel_title || item.label || `Concept Card ${idx + 1}`,
-                  idea:
-                    item.summary ||
-                    item.idea ||
-                    item.reel_caption ||
-                    item.description ||
-                    "Micro-concept key takeaway.",
-                  lessonId: item.lessonId || item.lesson_id || "1",
-                  category: item.category || "Class 8 Curriculum",
-                  diagramTitle: item.diagramTitle || item.reel_snippet || "Interactive Schematic",
-                  keyPoints: item.keyPoints ||
-                    item.reel_beats || ["Step-by-step verified beat", "Core formula check"],
-                });
-              }
-            });
-            setRemoteReels(combined);
-          }
+        if (!active || !data) return;
+        const items = data.items || data.reels || [];
+        const mapped: Reel[] = items.map((item: any, idx: number) => ({
+          id: item.id || item.skill_id || `remote-${idx}`,
+          title: item.title || item.reel_title || item.label || `Concept Card ${idx + 1}`,
+          idea:
+            item.summary ||
+            item.idea ||
+            item.reel_caption ||
+            item.description ||
+            "Micro-concept key takeaway.",
+          lessonId: item.lessonId || item.lesson_id || "1",
+          category: item.category || "Class 8 Curriculum",
+          diagramTitle: item.diagramTitle || item.reel_snippet || "Interactive Schematic",
+          keyPoints: item.keyPoints ||
+            item.reel_beats || ["Step-by-step verified beat", "Core formula check"],
+        }));
+        if (mapped.length > 0 || !seedFallbackEnabled()) {
+          setRemoteReels(mapped);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active && !seedFallbackEnabled()) setRemoteReels([]);
+      });
     return () => {
       active = false;
     };

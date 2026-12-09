@@ -18,6 +18,7 @@ import { instructorAccess } from "@/data/schoolAdmin";
 import { personById } from "@/data/people";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 export const Route = createFileRoute("/_shell/school-admin/teachers")({ component: Page });
 
@@ -59,17 +60,17 @@ function Page() {
   const [appointing, setAppointing] = useState(false);
   const [appointSuccess, setAppointSuccess] = useState<string | null>(null);
 
-  const [remoteTeachers, setRemoteTeachers] = useState<any[]>([]);
+  const [remoteTeachers, setRemoteTeachers] = useState<any[] | null>(null);
 
   const loadTeachers = () => {
     api
       .get<{ teachers?: any[] }>("/api/v1/app/teachers")
       .then((res) => {
-        if (res && Array.isArray(res.teachers)) {
-          setRemoteTeachers(res.teachers);
-        }
+        setRemoteTeachers(Array.isArray(res?.teachers) ? res.teachers : []);
       })
-      .catch(() => {});
+      .catch(() => {
+        setRemoteTeachers(seedFallbackEnabled() ? null : []);
+      });
   };
 
   useEffect(() => {
@@ -100,19 +101,22 @@ function Page() {
     }
   };
 
-  const combinedFaculty = [
-    ...faculty,
-    ...remoteTeachers.map((rt, idx) => ({
-      personId: rt.id || `remote-${idx}`,
-      name: rt.name || "Appointed Teacher",
-      email: rt.email || "faculty@edvidura.edu",
-      phone: "+91 98765 00000",
-      subject: "STEM and Sciences",
-      curricula: ["Industrial Automation"],
-      learners: 30,
-      classes: ["AUT-1"],
-    })),
-  ];
+  const remoteFaculty = (remoteTeachers ?? []).map((rt, idx) => ({
+    personId: rt.id || `remote-${idx}`,
+    name: rt.name || "Appointed Teacher",
+    email: rt.email || "faculty@edvidura.edu",
+    phone: "+91 98765 00000",
+    subject: "STEM and Sciences",
+    curricula: ["Industrial Automation"],
+    learners: 30,
+    classes: ["AUT-1"],
+  }));
+  const combinedFaculty =
+    remoteTeachers !== null
+      ? remoteFaculty
+      : seedFallbackEnabled()
+        ? [...faculty, ...remoteFaculty]
+        : [];
 
   const rows = combinedFaculty.filter(
     (f) =>

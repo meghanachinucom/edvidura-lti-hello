@@ -7,6 +7,7 @@ import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { checkpointQuiz } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // LR-08 AI hint. Never reveals the correct answer.
 export const Route = createFileRoute("/_shell/learn/ai/hint")({
@@ -47,12 +48,16 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend hint API unavailable, using fallback:", err);
+      console.warn("Backend hint API unavailable:", err);
     }
-    setTimeout(() => {
-      setHintText(s("hint"));
-      setPhase(m.state === "error" ? "error" : "shown");
-    }, m.loadingMs);
+    if (seedFallbackEnabled()) {
+      setTimeout(() => {
+        setHintText(s("hint"));
+        setPhase(m.state === "error" ? "error" : "shown");
+      }, m.loadingMs);
+      return;
+    }
+    setPhase("error");
   };
   return (
     <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">

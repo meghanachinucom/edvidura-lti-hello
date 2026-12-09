@@ -336,7 +336,7 @@ describe("Enterprise & Specialized Workflows Frontend Integration", () => {
           id: "tenant-new",
           slug: "poly-technic",
           name: "Polytechnic Institute",
-          segment: "polytechnic",
+          segment: "school",
         },
       };
 
@@ -347,10 +347,47 @@ describe("Enterprise & Specialized Workflows Frontend Integration", () => {
       const res = await api.post<any>("/admin/tenants", {
         slug: "poly-technic",
         name: "Polytechnic Institute",
-        segment: "polytechnic",
+        segment: "school",
       });
       expect(res.slug).toBe("poly-technic");
-      expect(res.segment).toBe("polytechnic");
+      expect(res.segment).toBe("school");
+    });
+
+    it("renames a tenant and applies its Lego block pack", async () => {
+      vi.spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(
+          mockJsonResponse({
+            id: "tenant-1",
+            slug: "poly-technic",
+            name: "Government Polytechnic",
+            segment: "school",
+          }) as any,
+        )
+        .mockResolvedValueOnce(
+          mockJsonResponse({
+            tenant: {
+              id: "tenant-1",
+              slug: "poly-technic",
+              name: "Government Polytechnic",
+              segment: "school",
+              enabled_blocks: ["core-lms", "ai-tutor"],
+            },
+            applied_blocks: ["core-lms", "ai-tutor"],
+            warnings: [],
+          }) as any,
+        );
+
+      await api.patch("/admin/tenants/tenant-1/name", {
+        name: "Government Polytechnic",
+      });
+      const pack = await api.patch<any>("/admin/tenants/tenant-1/blocks", {
+        blocks: ["core-lms", "ai-tutor"],
+        segment: "school",
+        replace: true,
+      });
+
+      expect(pack.applied_blocks).toEqual(["core-lms", "ai-tutor"]);
+      expect(pack.warnings).toEqual([]);
     });
   });
 

@@ -19,6 +19,13 @@ def connect() -> psycopg.Connection:
     )
 
 
+def ping() -> bool:
+    """True when Postgres accepts a connection and answers SELECT 1."""
+    with connect() as conn:
+        row = conn.execute("SELECT 1 AS ok").fetchone()
+        return bool(row and int(row["ok"]) == 1)
+
+
 @contextmanager
 def tenant_connection(tenant_id: UUID | str) -> Iterator[psycopg.Connection]:
     """Open a connection and SET LOCAL app.tenant_id for RLS on tenant-owned tables."""

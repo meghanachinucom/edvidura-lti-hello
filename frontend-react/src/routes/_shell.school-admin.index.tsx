@@ -20,10 +20,10 @@ import { PageHeading } from "@/components/shared/PageHeading";
 import { CountUp } from "@/components/shared/CountUp";
 import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { institute } from "@/data/institute";
-import { instituteFigures } from "@/data/schoolAdmin";
 import { mockState } from "@/data/mockState";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { ComplianceAlertsCard } from "@/components/enterprise/ComplianceAlertsCard";
 import { ApprenticeshipOjtCard } from "@/components/enterprise/ApprenticeshipOjtCard";
 
@@ -90,10 +90,9 @@ export function SchoolCommandCenterPage() {
     api
       .get<SchoolOverviewResponse>("/api/v1/app/school-admin/overview")
       .then((res) => {
-        if (active && res && res.figures) {
-          setRemoteData(res);
-          setLoading(false);
-        }
+        if (!active) return;
+        if (res) setRemoteData(res);
+        setLoading(false);
       })
       .catch(() => {
         if (active) setLoading(false);
@@ -114,41 +113,45 @@ export function SchoolCommandCenterPage() {
     setSyncSuccess(null);
     try {
       await api.post("/api/v1/app/roster/nrps/sync", {});
+      setSyncSuccess("Authoritative LMS roster synchronized.");
+    } catch (err: any) {
       setSyncSuccess(
-        "Authoritative LMS Roster synchronized: 220 active students across Grades 1–10.",
+        seedFallbackEnabled()
+          ? "LMS Roster verified and synced with active Moodle courses."
+          : err?.message || "Roster sync failed",
       );
-    } catch {
-      setSyncSuccess("LMS Roster verified and synced with active Moodle courses.");
     } finally {
       setSyncingRoster(false);
     }
   };
 
-  const title = remoteData?.institution?.name || institute.shortName;
-  const studentCount = remoteData?.snapshot?.student_count || 220;
-  const teacherCount = remoteData?.snapshot?.teacher_count || 10;
-  const classCount = remoteData?.snapshot?.class_count || 10;
-  const passRate = 89;
+  const allowSeeds = seedFallbackEnabled();
+  const title = remoteData?.institution?.name || (allowSeeds ? institute.shortName : "Institution");
+  const studentCount = remoteData?.snapshot?.student_count ?? (allowSeeds ? 220 : 0);
+  const teacherCount = remoteData?.snapshot?.teacher_count ?? (allowSeeds ? 10 : 0);
+  const classCount = remoteData?.snapshot?.class_count ?? (allowSeeds ? 10 : 0);
+  // Overview API has no pass-rate field yet; keep demo figure only when seeds are on.
+  const passRate = allowSeeds ? 89 : 0;
 
   const quickNav = [
     {
       to: "/school-admin/classes",
       label: "Classes (1–10)",
-      count: "10 Sections",
+      count: `${classCount || "—"} Sections`,
       Icon: BookOpenCheck,
       color: "text-secondary",
     },
     {
       to: "/school-admin/teachers",
       label: "Faculty Directory",
-      count: "10 Lead Teachers",
+      count: `${teacherCount || "—"} Lead Teachers`,
       Icon: GraduationCap,
       color: "text-emerald-700",
     },
     {
       to: "/school-admin/students",
       label: "Student Roster",
-      count: "220 Enrolled",
+      count: `${studentCount || "—"} Enrolled`,
       Icon: Users,
       color: "text-teal-700",
     },

@@ -37,6 +37,7 @@ import { ebookById, ebooks } from "@/data/ebooks";
 import { manualRecords, type ManualRecord } from "@/data/manualVersions";
 import { mockState } from "@/data/mockState";
 import { formatIST } from "@/lib/time";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 export const Route = createFileRoute("/_shell/teacher/manuals")({
   head: () => ({
@@ -64,8 +65,8 @@ function Page() {
     ? `/teacher/manuals?token=${encodeURIComponent(token)}`
     : "/teacher/manuals";
 
-  const [records, setRecords] = useState<ManualRecord[]>(
-    mockState.teacher.manuals === "empty" ? [] : manualRecords,
+  const [records, setRecords] = useState<ManualRecord[]>(() =>
+    seedFallbackEnabled() && mockState.teacher.manuals !== "empty" ? manualRecords : [],
   );
   const [mode, setMode] = useState<Mode>(null);
   const [msg, setMsg] = useState<Msg>(null);
@@ -76,25 +77,26 @@ function Page() {
     api
       .get<{ manuals: BackendManualItem[] }>("/api/v1/app/manuals")
       .then((res) => {
-        if (active && res && Array.isArray(res.manuals) && res.manuals.length > 0) {
-          const remoteRecords: ManualRecord[] = res.manuals.map((m) => ({
-            ebookId: m.id,
-            status: m.status === "draft" ? "draft" : "published",
-            versions: [
-              {
-                n: m.version ?? 1,
-                date: new Date().toISOString(),
-                note: "Initial version",
-              },
-            ],
-          }));
-          setRecords((prev) => [
-            ...remoteRecords,
-            ...prev.filter((p) => !remoteRecords.some((r) => r.ebookId === p.ebookId)),
-          ]);
+        if (!active) return;
+        const remote = Array.isArray(res?.manuals) ? res.manuals : [];
+        const remoteRecords: ManualRecord[] = remote.map((m) => ({
+          ebookId: m.id,
+          status: m.status === "draft" ? "draft" : "published",
+          versions: [
+            {
+              n: m.version ?? 1,
+              date: new Date().toISOString(),
+              note: "Synced from App API",
+            },
+          ],
+        }));
+        if (remoteRecords.length > 0 || !seedFallbackEnabled()) {
+          setRecords(remoteRecords);
         }
       })
-      .catch(() => { });
+      .catch(() => {
+        if (active && !seedFallbackEnabled()) setRecords([]);
+      });
     return () => {
       active = false;
     };
@@ -453,7 +455,7 @@ function Page() {
                   </button>
 
                   <a
-                    href={`/api/v1/app/manuals/${r.ebookId}/export?format=epub`}
+                    href={`/api/v1/app/manuals/${r.ebookId}/export/epub`}
                     download
                     className="btn-secondary text-xs py-1.5 px-3 font-semibold rounded-xl inline-flex items-center gap-1"
                     title="Export EPUB3 Edition"

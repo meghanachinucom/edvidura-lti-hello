@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { learnerActivity, type ActivityRow } from "@/data/activity";
 import { formatIST } from "@/lib/time";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 export const Route = createFileRoute("/_shell/learn/activity")({
   head: () => ({
@@ -80,7 +81,9 @@ export function Page() {
       detail: e.payload?.detail || "Recorded live in learning event stream.",
     }));
 
-  const allActivities = [...liveRows, ...learnerActivity];
+  const allActivities = seedFallbackEnabled()
+    ? [...liveRows, ...learnerActivity]
+    : liveRows;
   const filtered =
     filter === "all" ? allActivities : allActivities.filter((a) => a.kind === filter);
 

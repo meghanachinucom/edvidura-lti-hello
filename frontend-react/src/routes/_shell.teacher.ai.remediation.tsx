@@ -12,6 +12,7 @@ import { remediationDraft } from "@/data/aiDrafts";
 import { skills } from "@/data/skills";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // TC-09 Remediation. No learner names, grading or automatic assignment.
 export const Route = createFileRoute("/_shell/teacher/ai/remediation")({
@@ -65,7 +66,17 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend remediation API unavailable, using fallback:", err);
+      console.warn("Backend remediation API unavailable:", err);
+      if (!seedFallbackEnabled()) {
+        setDrafting(false);
+        setMsg("draftError");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setDrafting(false);
+      setMsg("draftError");
+      return;
     }
     setTimeout(() => {
       setDrafting(false);
@@ -90,7 +101,17 @@ function Page() {
       setMsg("saved");
       return;
     } catch (err) {
-      console.warn("Backend lesson save failed, falling back:", err);
+      console.warn("Backend lesson save failed:", err);
+      if (!seedFallbackEnabled()) {
+        setSaving(false);
+        setMsg("saveError");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setSaving(false);
+      setMsg("saveError");
+      return;
     }
     setTimeout(() => {
       setSaving(false);

@@ -17,6 +17,7 @@ import { mockState } from "@/data/mockState";
 import { Button } from "@/components/ui/button";
 import { confidenceCounts, type FlashcardConfidence } from "@/data/flashcards";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // LR-10 Flashcards. Confidence is local to this deck session.
 export const Route = createFileRoute("/_shell/learn/flashcards")({
@@ -36,9 +37,13 @@ export const Route = createFileRoute("/_shell/learn/flashcards")({
 const s = (k: string, v?: Record<string, string | number>) => t(`LR-10.${k}`, v);
 
 function Page() {
-  const [remoteCards, setRemoteCards] = useState<Flashcard[]>([]);
+  const [remoteCards, setRemoteCards] = useState<Flashcard[] | null>(null);
   const allCards =
-    remoteCards.length > 0 ? remoteCards : mockState.flashcards.deck === "empty" ? [] : flashcards;
+    remoteCards !== null
+      ? remoteCards
+      : seedFallbackEnabled() && mockState.flashcards.deck !== "empty"
+        ? flashcards
+        : [];
 
   useEffect(() => {
     let active = true;
@@ -53,17 +58,19 @@ function Page() {
         }>;
       }>("/api/v1/app/flashcards")
       .then((data) => {
-        if (active && data?.flashcards && data.flashcards.length > 0) {
-          setRemoteCards(
-            data.flashcards.map((fc, idx) => ({
-              id: fc.id || `fc-${idx + 1}`,
-              term: fc.term || fc.front || "Concept",
-              definition: fc.definition || fc.back || "Explanation",
-            })),
-          );
-        }
+        if (!active) return;
+        const list = Array.isArray(data?.flashcards) ? data.flashcards : [];
+        setRemoteCards(
+          list.map((fc, idx) => ({
+            id: fc.id || `fc-${idx + 1}`,
+            term: fc.term || fc.front || "Concept",
+            definition: fc.definition || fc.back || "Explanation",
+          })),
+        );
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setRemoteCards(seedFallbackEnabled() ? null : []);
+      });
     return () => {
       active = false;
     };

@@ -17,6 +17,7 @@ import { PageHeading } from "@/components/shared/PageHeading";
 import { CountUp } from "@/components/shared/CountUp";
 import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 export const Route = createFileRoute("/_shell/school-admin/analytics")({
   head: () => ({
@@ -58,10 +59,95 @@ interface FacultyMetric {
 }
 
 export function AdminAnalyticsDashboardPage() {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [selectedGrade, setSelectedGrade] = useState("all");
+  const [liveKpis, setLiveKpis] = useState<{
+    learnerCount: number;
+    attemptCount: number;
+    avgPercent: number;
+    passCount: number;
+  } | null>(null);
+  const [liveGrades, setLiveGrades] = useState<GradeMetric[] | null>(null);
+  const [liveFaculty, setLiveFaculty] = useState<FacultyMetric[] | null>(null);
 
-  const gradeMetrics: GradeMetric[] = [
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get<any>("/api/v1/app/analytics").catch(() => null),
+      api.get<{ students?: any[] }>("/api/v1/app/students").catch(() => null),
+      api.get<{ teachers?: any[]; staff?: any[] }>("/api/v1/app/teachers").catch(() => null),
+      api.get<any>("/api/v1/app/classes").catch(() => null),
+    ])
+      .then(([analyticsRes, studentsRes, teachersRes, classesRes]) => {
+        if (!active) return;
+        const dash = analyticsRes?.dashboard || analyticsRes?.tenant || analyticsRes || {};
+        const learnerCount = Number(
+          dash.learner_count ?? dash.learners ?? studentsRes?.students?.length ?? 0,
+        );
+        const attemptCount = Number(dash.attempt_count ?? dash.attempts ?? 0);
+        const avgPercent = Number(dash.avg_percent ?? dash.average_percent ?? dash.avg_score ?? 0);
+        const passCount = Number(dash.pass_count ?? dash.passes ?? 0);
+        setLiveKpis({ learnerCount, attemptCount, avgPercent, passCount });
+
+        const classes = Array.isArray(classesRes)
+          ? classesRes
+          : Array.isArray(classesRes?.classes)
+            ? classesRes.classes
+            : [];
+        if (classes.length > 0) {
+          setLiveGrades(
+            classes.map((c: any, idx: number) => {
+              const students = Number(c.student_count ?? c.students?.length ?? 0);
+              const avgScore = Number(c.avg_score ?? c.average ?? avgPercent ?? 0);
+              const passRate = Number(c.pass_rate ?? (avgScore >= 70 ? avgScore : Math.max(0, avgScore - 5)));
+              const status: GradeMetric["status"] =
+                avgScore >= 90 ? "Exceeding" : avgScore >= 75 ? "On Track" : "Needs Attention";
+              return {
+                code: String(c.code || c.class_code || `CLS-${idx + 1}`),
+                grade: String(c.name || c.title || c.grade || `Class ${idx + 1}`),
+                leadTeacher: String(c.lead_teacher || c.teacher_name || "—"),
+                students,
+                avgScore: Math.round(avgScore),
+                passRate: Math.round(passRate),
+                status,
+              };
+            }),
+          );
+        } else if (!seedFallbackEnabled()) {
+          setLiveGrades([]);
+        }
+
+        const teachers = Array.isArray(teachersRes?.teachers)
+          ? teachersRes!.teachers
+          : Array.isArray(teachersRes?.staff)
+            ? teachersRes!.staff
+            : Array.isArray(teachersRes)
+              ? teachersRes
+              : [];
+        if (teachers.length > 0) {
+          setLiveFaculty(
+            teachers.map((trow: any, idx: number) => ({
+              id: String(trow.id || `TCH-${idx + 1}`),
+              name: String(trow.name || trow.display_name || "Teacher"),
+              grade: String(trow.grade || trow.class_name || "—"),
+              turnaroundHours: String(trow.turnaround_hours || trow.turnaround || "—"),
+              feedbackGiven: Number(trow.feedback_given ?? trow.feedback ?? 0),
+              activeRate: String(trow.active_rate || "—"),
+            })),
+          );
+        } else if (!seedFallbackEnabled()) {
+          setLiveFaculty([]);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const seedGradeMetrics: GradeMetric[] = [
     {
       code: "RHS-C01",
       grade: "Grade 1",
@@ -154,7 +240,7 @@ export function AdminAnalyticsDashboardPage() {
     },
   ];
 
-  const facultyMetrics: FacultyMetric[] = [
+  const seedFacultyMetrics: FacultyMetric[] = [
     {
       id: "TCH-01",
       name: "Ananya Roy",
@@ -237,6 +323,19 @@ export function AdminAnalyticsDashboardPage() {
     },
   ];
 
+  const gradeMetrics =
+    liveGrades !== null
+      ? liveGrades
+      : seedFallbackEnabled()
+        ? seedGradeMetrics
+        : [];
+  const facultyMetrics =
+    liveFaculty !== null
+      ? liveFaculty
+      : seedFallbackEnabled()
+        ? seedFacultyMetrics
+        : [];
+
   const filteredGrades =
     selectedGrade === "all" ? gradeMetrics : gradeMetrics.filter((g) => g.code === selectedGrade);
 
@@ -272,8 +371,8 @@ export function AdminAnalyticsDashboardPage() {
       institution: "Riverside High School",
       academicYear: "2026–27",
       exportedAt: new Date().toISOString(),
-      schoolAvgMastery: "86%",
-      activeLearners: 220,
+      schoolAvgMastery: `${Math.round(liveKpis?.avgPercent ?? 0)}%`,
+      activeLearners: liveKpis?.learnerCount ?? gradeMetrics.reduce((n, g) => n + g.students, 0),
       gradeMetrics,
       facultyMetrics,
     };
@@ -319,8 +418,14 @@ export function AdminAnalyticsDashboardPage() {
             </span>
             <TrendingUp size={18} className="text-secondary" />
           </div>
-          <p className="mt-2 font-heading text-2xl sm:text-3xl font-extrabold text-ink">86%</p>
-          <span className="text-xs text-ink-muted font-medium">+4.2% Year-Over-Year Growth</span>
+          <p className="mt-2 font-heading text-2xl sm:text-3xl font-extrabold text-ink">
+            {liveKpis ? `${Math.round(liveKpis.avgPercent)}%` : loading ? "…" : "—"}
+          </p>
+          <span className="text-xs text-ink-muted font-medium">
+            {liveKpis
+              ? `${liveKpis.attemptCount} attempts · ${liveKpis.passCount} passes`
+              : "From App API analytics"}
+          </span>
         </div>
 
         <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
@@ -331,10 +436,12 @@ export function AdminAnalyticsDashboardPage() {
             <Users size={18} className="text-teal-700" />
           </div>
           <p className="mt-2 font-heading text-2xl sm:text-3xl font-extrabold text-teal-800">
-            220 / 220
+            {liveKpis
+              ? String(liveKpis.learnerCount)
+              : gradeMetrics.reduce((n, g) => n + g.students, 0) || (loading ? "…" : "0")}
           </p>
           <span className="text-xs text-ink-muted font-medium">
-            100% Active in LTI 1.3 Coursework
+            From GET /students + analytics
           </span>
         </div>
 

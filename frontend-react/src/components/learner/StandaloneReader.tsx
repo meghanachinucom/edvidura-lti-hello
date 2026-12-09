@@ -463,21 +463,14 @@ export function StandaloneReader({
           <div className="flex items-center gap-1.5 text-xs">
             <span className="font-semibold text-slate-500 mr-1">Download:</span>
             <a
-              href={`/api/v1/app/manuals/${book.id}/export?format=html`}
+              href={`/api/v1/app/manuals/${book.id}/export/epub`}
               download
               className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
             >
-              HTML
+              HTML / EPUB
             </a>
             <a
-              href={`/api/v1/app/manuals/${book.id}/export?format=epub`}
-              download
-              className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-            >
-              EPUB
-            </a>
-            <a
-              href={`/api/v1/app/manuals/${book.id}/export?format=scorm`}
+              href={`/api/v1/app/manuals/${book.id}/export/scorm`}
               download
               className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
             >

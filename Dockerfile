@@ -1,10 +1,11 @@
 # EdVidura — Container image (FastAPI backend + built React SPA)
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /fe
-COPY frontend-react/package.json frontend-react/package-lock.json* ./
-RUN npm install
+RUN corepack enable && corepack prepare pnpm@10.15.1 --activate
+COPY frontend-react/package.json frontend-react/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY frontend-react/ ./
-RUN npm run build
+RUN pnpm run build
 
 FROM python:3.11-slim
 

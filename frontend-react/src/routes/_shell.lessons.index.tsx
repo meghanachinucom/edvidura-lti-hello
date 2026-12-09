@@ -12,6 +12,7 @@ import { myAttempts, type Attempt } from "@/data/attempts";
 import { PercentageBar } from "@/components/shared/PercentageBar";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { AdaptivePathwayBanner } from "@/components/enterprise/AdaptivePathwayBanner";
 import { OfflineSyncPill } from "@/components/enterprise/OfflineSyncPill";
 import {
@@ -57,38 +58,30 @@ function Page() {
     async function loadLessons() {
       setLoading(true);
       setError(null);
+      const allowSeeds = seedFallbackEnabled();
       try {
         const [lessonsResp, attemptsResp] = await Promise.all([
-          api.get<LessonsApiResponse>("/api/v1/app/lessons").catch((err) => {
-            console.warn("Lessons API fallback:", err);
-            return null;
-          }),
+          api.get<LessonsApiResponse>("/api/v1/app/lessons"),
           api.get<AttemptsApiResponse>("/api/v1/app/attempts").catch((err) => {
-            console.warn("Attempts API fallback:", err);
+            console.warn("Attempts API unavailable:", err);
             return null;
           }),
         ]);
 
-        if (active) {
-          if (lessonsResp?.lessons) {
-            setList(adaptLessons(lessonsResp.lessons));
-          } else {
-            setList(mockState.lessons.list === "empty" ? [] : fallbackLessons);
-          }
-
-          if (attemptsResp?.attempts) {
-            setAttempts(adaptAttempts(attemptsResp.attempts));
-          } else {
-            setAttempts(myAttempts);
-          }
-          setLoading(false);
+        if (!active) return;
+        setList(adaptLessons(lessonsResp?.lessons ?? []));
+        if (attemptsResp?.attempts) {
+          setAttempts(adaptAttempts(attemptsResp.attempts));
+        } else {
+          setAttempts(allowSeeds ? myAttempts : []);
         }
+        setLoading(false);
       } catch (err: unknown) {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load lessons");
-          setList(fallbackLessons);
-          setLoading(false);
-        }
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to load lessons");
+        setList(allowSeeds && mockState.lessons.list !== "empty" ? fallbackLessons : []);
+        setAttempts(allowSeeds ? myAttempts : []);
+        setLoading(false);
       }
     }
     loadLessons();

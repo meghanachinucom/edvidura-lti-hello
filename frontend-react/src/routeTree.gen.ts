@@ -22,9 +22,9 @@ import { Route as ShellInstitutionsRouteImport } from "./routes/_shell.instituti
 import { Route as ShellLaunchHubRouteImport } from "./routes/_shell.launch-hub"
 import { Route as ShellLtiIntegrationRouteImport } from "./routes/_shell.lti-integration"
 import { Route as ShellOnboardRouteImport } from "./routes/_shell.onboard"
+import { Route as ShellPracticeJourneyRouteImport } from "./routes/_shell.practice-journey"
 import { Route as ShellStudentDirectoryRouteImport } from "./routes/_shell.student-directory"
 import { Route as ShellXrStoreRouteImport } from "./routes/_shell.xr-store"
-import { Route as ShellPracticeJourneyRouteImport } from "./routes/_shell.practice-journey"
 import { Route as LtiDeepLinkRouteImport } from "./routes/lti.deep-link"
 import { Route as OpsDashboardRouteImport } from "./routes/ops.dashboard"
 import { Route as OpsLoginRouteImport } from "./routes/ops.login"
@@ -56,6 +56,7 @@ import { Route as ShellTeacherDctRouteImport } from "./routes/_shell.teacher.dct
 import { Route as ShellTeacherManualsRouteImport } from "./routes/_shell.teacher.manuals"
 import { Route as ShellTeacherSkillsRouteImport } from "./routes/_shell.teacher.skills"
 import { Route as ShellTeacherSmeRouteImport } from "./routes/_shell.teacher.sme"
+import { Route as ShellTeacherStudioRouteImport } from "./routes/_shell.teacher.studio"
 import { Route as ShellWorkspaceFeatureIdRouteImport } from "./routes/_shell.workspace.$featureId"
 import { Route as ShellLearnAiHintRouteImport } from "./routes/_shell.learn.ai.hint"
 import { Route as ShellQuizResultAttemptIdRouteImport } from "./routes/_shell.quiz.result.$attemptId"
@@ -134,6 +135,11 @@ const ShellOnboardRoute = ShellOnboardRouteImport.update({
   path: "/onboard",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellPracticeJourneyRoute = ShellPracticeJourneyRouteImport.update({
+  id: "/practice-journey",
+  path: "/practice-journey",
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellStudentDirectoryRoute = ShellStudentDirectoryRouteImport.update({
   id: "/student-directory",
   path: "/student-directory",
@@ -142,11 +148,6 @@ const ShellStudentDirectoryRoute = ShellStudentDirectoryRouteImport.update({
 const ShellXrStoreRoute = ShellXrStoreRouteImport.update({
   id: "/xr-store",
   path: "/xr-store",
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellPracticeJourneyRoute = ShellPracticeJourneyRouteImport.update({
-  id: "/practice-journey",
-  path: "/practice-journey",
   getParentRoute: () => ShellRoute,
 } as any)
 const LtiDeepLinkRoute = LtiDeepLinkRouteImport.update({
@@ -309,6 +310,11 @@ const ShellTeacherSmeRoute = ShellTeacherSmeRouteImport.update({
   path: "/teacher/sme",
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellTeacherStudioRoute = ShellTeacherStudioRouteImport.update({
+  id: "/teacher/studio",
+  path: "/teacher/studio",
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellWorkspaceFeatureIdRoute = ShellWorkspaceFeatureIdRouteImport.update({
   id: "/workspace/$featureId",
   path: "/workspace/$featureId",
@@ -389,9 +395,9 @@ export interface FileRoutesByFullPath {
   "/launch-hub": typeof ShellLaunchHubRoute
   "/lti-integration": typeof ShellLtiIntegrationRoute
   "/onboard": typeof ShellOnboardRoute
+  "/practice-journey": typeof ShellPracticeJourneyRoute
   "/student-directory": typeof ShellStudentDirectoryRoute
   "/xr-store": typeof ShellXrStoreRoute
-  "/practice-journey": typeof ShellPracticeJourneyRoute
   "/lti/deep-link": typeof LtiDeepLinkRoute
   "/ops/dashboard": typeof OpsDashboardRoute
   "/ops/login": typeof OpsLoginRoute
@@ -419,6 +425,7 @@ export interface FileRoutesByFullPath {
   "/teacher/manuals": typeof ShellTeacherManualsRoute
   "/teacher/skills": typeof ShellTeacherSkillsRoute
   "/teacher/sme": typeof ShellTeacherSmeRoute
+  "/teacher/studio": typeof ShellTeacherStudioRoute
   "/workspace/$featureId": typeof ShellWorkspaceFeatureIdRoute
   "/lessons/": typeof ShellLessonsIndexRoute
   "/manuals/": typeof ShellManualsIndexRoute
@@ -449,9 +456,9 @@ export interface FileRoutesByTo {
   "/launch-hub": typeof ShellLaunchHubRoute
   "/lti-integration": typeof ShellLtiIntegrationRoute
   "/onboard": typeof ShellOnboardRoute
+  "/practice-journey": typeof ShellPracticeJourneyRoute
   "/student-directory": typeof ShellStudentDirectoryRoute
   "/xr-store": typeof ShellXrStoreRoute
-  "/practice-journey": typeof ShellPracticeJourneyRoute
   "/lti/deep-link": typeof LtiDeepLinkRoute
   "/ops/dashboard": typeof OpsDashboardRoute
   "/ops/login": typeof OpsLoginRoute
@@ -479,6 +486,7 @@ export interface FileRoutesByTo {
   "/teacher/manuals": typeof ShellTeacherManualsRoute
   "/teacher/skills": typeof ShellTeacherSkillsRoute
   "/teacher/sme": typeof ShellTeacherSmeRoute
+  "/teacher/studio": typeof ShellTeacherStudioRoute
   "/workspace/$featureId": typeof ShellWorkspaceFeatureIdRoute
   "/lessons": typeof ShellLessonsIndexRoute
   "/manuals": typeof ShellManualsIndexRoute
@@ -511,9 +519,9 @@ export interface FileRoutesById {
   "/_shell/launch-hub": typeof ShellLaunchHubRoute
   "/_shell/lti-integration": typeof ShellLtiIntegrationRoute
   "/_shell/onboard": typeof ShellOnboardRoute
+  "/_shell/practice-journey": typeof ShellPracticeJourneyRoute
   "/_shell/student-directory": typeof ShellStudentDirectoryRoute
   "/_shell/xr-store": typeof ShellXrStoreRoute
-  "/_shell/practice-journey": typeof ShellPracticeJourneyRoute
   "/lti/deep-link": typeof LtiDeepLinkRoute
   "/ops/dashboard": typeof OpsDashboardRoute
   "/ops/login": typeof OpsLoginRoute
@@ -541,6 +549,7 @@ export interface FileRoutesById {
   "/_shell/teacher/manuals": typeof ShellTeacherManualsRoute
   "/_shell/teacher/skills": typeof ShellTeacherSkillsRoute
   "/_shell/teacher/sme": typeof ShellTeacherSmeRoute
+  "/_shell/teacher/studio": typeof ShellTeacherStudioRoute
   "/_shell/workspace/$featureId": typeof ShellWorkspaceFeatureIdRoute
   "/_shell/lessons/": typeof ShellLessonsIndexRoute
   "/_shell/manuals/": typeof ShellManualsIndexRoute
@@ -573,9 +582,9 @@ export interface FileRouteTypes {
     | "/launch-hub"
     | "/lti-integration"
     | "/onboard"
+    | "/practice-journey"
     | "/student-directory"
     | "/xr-store"
-    | "/practice-journey"
     | "/lti/deep-link"
     | "/ops/dashboard"
     | "/ops/login"
@@ -603,6 +612,7 @@ export interface FileRouteTypes {
     | "/teacher/manuals"
     | "/teacher/skills"
     | "/teacher/sme"
+    | "/teacher/studio"
     | "/workspace/$featureId"
     | "/lessons/"
     | "/manuals/"
@@ -633,9 +643,9 @@ export interface FileRouteTypes {
     | "/launch-hub"
     | "/lti-integration"
     | "/onboard"
+    | "/practice-journey"
     | "/student-directory"
     | "/xr-store"
-    | "/practice-journey"
     | "/lti/deep-link"
     | "/ops/dashboard"
     | "/ops/login"
@@ -663,6 +673,7 @@ export interface FileRouteTypes {
     | "/teacher/manuals"
     | "/teacher/skills"
     | "/teacher/sme"
+    | "/teacher/studio"
     | "/workspace/$featureId"
     | "/lessons"
     | "/manuals"
@@ -694,9 +705,9 @@ export interface FileRouteTypes {
     | "/_shell/launch-hub"
     | "/_shell/lti-integration"
     | "/_shell/onboard"
+    | "/_shell/practice-journey"
     | "/_shell/student-directory"
     | "/_shell/xr-store"
-    | "/_shell/practice-journey"
     | "/lti/deep-link"
     | "/ops/dashboard"
     | "/ops/login"
@@ -724,6 +735,7 @@ export interface FileRouteTypes {
     | "/_shell/teacher/manuals"
     | "/_shell/teacher/skills"
     | "/_shell/teacher/sme"
+    | "/_shell/teacher/studio"
     | "/_shell/workspace/$featureId"
     | "/_shell/lessons/"
     | "/_shell/manuals/"
@@ -845,6 +857,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellOnboardRouteImport
       parentRoute: typeof ShellRoute
     }
+    "/_shell/practice-journey": {
+      id: "/_shell/practice-journey"
+      path: "/practice-journey"
+      fullPath: "/practice-journey"
+      preLoaderRoute: typeof ShellPracticeJourneyRouteImport
+      parentRoute: typeof ShellRoute
+    }
     "/_shell/student-directory": {
       id: "/_shell/student-directory"
       path: "/student-directory"
@@ -857,13 +876,6 @@ declare module "@tanstack/react-router" {
       path: "/xr-store"
       fullPath: "/xr-store"
       preLoaderRoute: typeof ShellXrStoreRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    "/_shell/practice-journey": {
-      id: "/_shell/practice-journey"
-      path: "/practice-journey"
-      fullPath: "/practice-journey"
-      preLoaderRoute: typeof ShellPracticeJourneyRouteImport
       parentRoute: typeof ShellRoute
     }
     "/lti/deep-link": {
@@ -1083,6 +1095,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ShellTeacherSmeRouteImport
       parentRoute: typeof ShellRoute
     }
+    "/_shell/teacher/studio": {
+      id: "/_shell/teacher/studio"
+      path: "/teacher/studio"
+      fullPath: "/teacher/studio"
+      preLoaderRoute: typeof ShellTeacherStudioRouteImport
+      parentRoute: typeof ShellRoute
+    }
     "/_shell/workspace/$featureId": {
       id: "/_shell/workspace/$featureId"
       path: "/workspace/$featureId"
@@ -1178,9 +1197,9 @@ interface ShellRouteChildren {
   ShellLaunchHubRoute: typeof ShellLaunchHubRoute
   ShellLtiIntegrationRoute: typeof ShellLtiIntegrationRoute
   ShellOnboardRoute: typeof ShellOnboardRoute
+  ShellPracticeJourneyRoute: typeof ShellPracticeJourneyRoute
   ShellStudentDirectoryRoute: typeof ShellStudentDirectoryRoute
   ShellXrStoreRoute: typeof ShellXrStoreRoute
-  ShellPracticeJourneyRoute: typeof ShellPracticeJourneyRoute
   ShellChar91__prototypeChar93AccessRoute: typeof ShellChar91__prototypeChar93AccessRoute
   ShellLearnActivityRoute: typeof ShellLearnActivityRoute
   ShellLearnAnalyticsRoute: typeof ShellLearnAnalyticsRoute
@@ -1205,6 +1224,7 @@ interface ShellRouteChildren {
   ShellTeacherManualsRoute: typeof ShellTeacherManualsRoute
   ShellTeacherSkillsRoute: typeof ShellTeacherSkillsRoute
   ShellTeacherSmeRoute: typeof ShellTeacherSmeRoute
+  ShellTeacherStudioRoute: typeof ShellTeacherStudioRoute
   ShellWorkspaceFeatureIdRoute: typeof ShellWorkspaceFeatureIdRoute
   ShellLessonsIndexRoute: typeof ShellLessonsIndexRoute
   ShellManualsIndexRoute: typeof ShellManualsIndexRoute
@@ -1231,9 +1251,9 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellLaunchHubRoute: ShellLaunchHubRoute,
   ShellLtiIntegrationRoute: ShellLtiIntegrationRoute,
   ShellOnboardRoute: ShellOnboardRoute,
+  ShellPracticeJourneyRoute: ShellPracticeJourneyRoute,
   ShellStudentDirectoryRoute: ShellStudentDirectoryRoute,
   ShellXrStoreRoute: ShellXrStoreRoute,
-  ShellPracticeJourneyRoute: ShellPracticeJourneyRoute,
   ShellChar91__prototypeChar93AccessRoute:
     ShellChar91__prototypeChar93AccessRoute,
   ShellLearnActivityRoute: ShellLearnActivityRoute,
@@ -1259,6 +1279,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellTeacherManualsRoute: ShellTeacherManualsRoute,
   ShellTeacherSkillsRoute: ShellTeacherSkillsRoute,
   ShellTeacherSmeRoute: ShellTeacherSmeRoute,
+  ShellTeacherStudioRoute: ShellTeacherStudioRoute,
   ShellWorkspaceFeatureIdRoute: ShellWorkspaceFeatureIdRoute,
   ShellLessonsIndexRoute: ShellLessonsIndexRoute,
   ShellManualsIndexRoute: ShellManualsIndexRoute,

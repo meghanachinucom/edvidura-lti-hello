@@ -22,6 +22,7 @@ import { lessonById } from "@/data/lessons";
 import { LessonName } from "@/components/shared/LessonList";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // TC-14 Skills, Roles, CAT Competency Mapping, Skills Passport, and Workforce Continuity Hub.
 export const Route = createFileRoute("/_shell/teacher/skills")({
@@ -61,11 +62,17 @@ function Page() {
   const [activeTab, setActiveTab] = useState<
     "coverage" | "prerequisites" | "roles" | "cat" | "proposals" | "passport" | "workforce"
   >("coverage");
-  const [roles, setRoles] = useState<Role[]>(
-    targetRoles.map((r) => ({ id: r.id, title: r.title, skills: [...r.skills] })),
+  const [roles, setRoles] = useState<Role[]>(() =>
+    seedFallbackEnabled()
+      ? targetRoles.map((r) => ({ id: r.id, title: r.title, skills: [...r.skills] }))
+      : [],
   );
-  const [allSkills, setAllSkills] = useState<Skill[]>(seedSkills);
-  const [sel, setSel] = useState<string | null>(mockState.teacher.selectedRole);
+  const [allSkills, setAllSkills] = useState<Skill[]>(() =>
+    seedFallbackEnabled() ? seedSkills : [],
+  );
+  const [sel, setSel] = useState<string | null>(
+    seedFallbackEnabled() ? mockState.teacher.selectedRole : null,
+  );
   const [form, setForm] = useState<null | "role" | "skill">(null);
   const [saved, setSaved] = useState(false);
 

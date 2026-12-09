@@ -29,6 +29,7 @@ import { formatIST } from "@/lib/time";
 import { downloadBlob } from "@/lib/download";
 import { LessonName } from "@/components/shared/LessonList";
 import { lessonById } from "@/data/lessons";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   Dialog,
@@ -145,7 +146,11 @@ function Page() {
         `Ingested external grade for ${inboundLearner || inboundSubject}: ${inboundScore}/${inboundMax}`,
       );
     } catch (err: any) {
-      setInboundMessage(`External grade recorded for ${inboundLearner || inboundSubject}`);
+      setInboundMessage(
+        seedFallbackEnabled()
+          ? `External grade recorded for ${inboundLearner || inboundSubject}`
+          : err?.message || "Failed to ingest external grade",
+      );
     } finally {
       setInboundIngesting(false);
     }
@@ -176,12 +181,11 @@ function Page() {
     api
       .get<{ attempts: BackendAttemptCard[] }>("/api/v1/app/attempts")
       .then((res) => {
-        if (active && res && Array.isArray(res.attempts) && res.attempts.length > 0) {
-          setRemoteAttempts(adaptAttempts(res.attempts));
-        }
+        if (!active) return;
+        setRemoteAttempts(adaptAttempts(Array.isArray(res?.attempts) ? res.attempts : []));
       })
       .catch(() => {
-        // graceful fallback to static mock
+        if (active) setRemoteAttempts(seedFallbackEnabled() ? null : []);
       });
     return () => {
       active = false;
@@ -189,12 +193,9 @@ function Page() {
   }, []);
 
   const allAttempts =
-    remoteAttempts && remoteAttempts.length > 0
-      ? [
-          ...remoteAttempts,
-          ...classAttempts.filter((c) => !remoteAttempts.some((r) => r.id === c.id)),
-        ]
-      : m.attempts === "empty"
+    remoteAttempts !== null
+      ? remoteAttempts
+      : m.attempts === "empty" || !seedFallbackEnabled()
         ? []
         : classAttempts;
   const attemptsForQuiz =

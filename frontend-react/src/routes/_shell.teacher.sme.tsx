@@ -22,6 +22,7 @@ import { ebooks } from "@/data/ebooks";
 import { ebookChapters } from "@/data/ebookContent";
 import { lessons } from "@/data/lessons";
 import { mockState } from "@/data/mockState";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { api } from "@/lib/api";
 
 // TC-15 Source documents, SME Document Search, AuditPro, and Air-Gap Pack Hub.
@@ -55,7 +56,7 @@ function Page() {
 
   // Sources state
   const [active, setActive] = useState<SourceDoc[]>(
-    mockState.teacher.sme === "empty" ? [] : smeSources,
+    seedFallbackEnabled() && mockState.teacher.sme !== "empty" ? smeSources : [],
   );
   const [archived, setArchived] = useState<SourceDoc[]>([]);
   const [saving, setSaving] = useState<null | "manual" | "lesson" | "boot">(null);

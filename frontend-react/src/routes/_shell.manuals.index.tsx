@@ -20,6 +20,7 @@ import { VoiceListenButton } from "@/components/shared/VoiceControls";
 import { type CoverTone, type EbookCategory, type Ebook, ebooks } from "@/data/ebooks";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptEbook, type BackendManualItem } from "@/lib/adapters";
 
 // LR-14 Living Interactive Textbooks Library
@@ -113,15 +114,12 @@ function Page() {
         }
         const res = await api.get<{ manuals: BackendManualItem[] }>("/api/v1/app/manuals");
         if (active) {
-          if (res && Array.isArray(res.manuals) && res.manuals.length > 0) {
-            setManuals(res.manuals.map(adaptEbook));
-          } else {
-            setManuals(ebooks);
-          }
+          const remote = Array.isArray(res?.manuals) ? res.manuals.map(adaptEbook) : [];
+          setManuals(remote.length > 0 ? remote : seedFallbackEnabled() ? ebooks : []);
         }
       } catch (err: unknown) {
         if (active) {
-          if (mockState.library.list !== "empty") {
+          if (seedFallbackEnabled()) {
             setManuals(ebooks);
           } else {
             setError(err instanceof Error ? err.message : "Failed to load manuals catalogue");

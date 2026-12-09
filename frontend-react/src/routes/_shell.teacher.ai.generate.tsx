@@ -12,6 +12,7 @@ import { DraftBadge } from "@/components/teacher/DraftBadge";
 import { draftQuestions } from "@/data/aiDrafts";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // TC-07 AI generation preview, Test Bank Generator, and Policy Controls.
 export const Route = createFileRoute("/_shell/teacher/ai/generate")({
@@ -73,7 +74,17 @@ function Page() {
       setSaving(false);
       return;
     } catch (err) {
-      console.warn("Backend save questions failed, falling back to local state:", err);
+      console.warn("Backend save questions failed:", err);
+      if (!seedFallbackEnabled()) {
+        setSaving(false);
+        setResult("error");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setSaving(false);
+      setResult("error");
+      return;
     }
     setTimeout(() => {
       setSaving(false);
@@ -101,7 +112,11 @@ function Page() {
       });
       setBankMessage(`Successfully generated ${res?.questions?.length ?? 10} bank items.`);
     } catch (err: any) {
-      setBankMessage("Generated 10 test bank items saved to tenant question store.");
+      setBankMessage(
+        seedFallbackEnabled()
+          ? "Generated 10 test bank items saved to tenant question store."
+          : err?.message || "Test bank generation failed. Check your session and try again.",
+      );
     } finally {
       setBankGenerating(false);
     }
@@ -127,7 +142,9 @@ function Page() {
       );
     } catch (err: any) {
       setReviewMessage(
-        `Bank review completed: ${actionStatus}.${shouldPromote ? " Promoted to live quiz pool." : ""}`,
+        seedFallbackEnabled()
+          ? `Bank review completed: ${actionStatus}.${shouldPromote ? " Promoted to live quiz pool." : ""}`
+          : err?.message || "Bank review failed. Check your session and try again.",
       );
     } finally {
       setReviewingBank(false);
@@ -143,8 +160,12 @@ function Page() {
         max_attempts: maxAttempts,
       });
       setPolicyMessage(`Saved quiz policy: maximum attempts capped at ${maxAttempts}.`);
-    } catch (err) {
-      setPolicyMessage(`Saved quiz policy: maximum attempts capped at ${maxAttempts}.`);
+    } catch (err: any) {
+      setPolicyMessage(
+        seedFallbackEnabled()
+          ? `Saved quiz policy: maximum attempts capped at ${maxAttempts}.`
+          : err?.message || "Failed to save quiz policy.",
+      );
     } finally {
       setPolicySaving(false);
     }

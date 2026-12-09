@@ -23,6 +23,7 @@ import { VoiceInputButton, VoiceListenButton } from "@/components/shared/VoiceCo
 import { coachExchanges, type CoachExchange } from "@/data/coach";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { ChatQuizMinter } from "@/components/enterprise/ChatQuizMinter";
 import { RevisionNotesSheet } from "@/components/enterprise/RevisionNotesSheet";
 
@@ -271,12 +272,16 @@ function Page() {
         setHintText(res.hint || res.feedback || "");
       }
     } catch {
-      const fallbacks = [
-        "Nudge: Look at the number added to the variable term (+5).",
-        "Step-by-Step: Subtract 5 from both 2x + 5 and 15 to get 2x = 10.",
-        "Worked Example: 2x = 10 implies x = 10 / 2 = 5.",
-      ];
-      setHintText(fallbacks[level - 1] ?? fallbacks[0] ?? "");
+      if (seedFallbackEnabled()) {
+        const fallbacks = [
+          "Nudge: Look at the number added to the variable term (+5).",
+          "Step-by-Step: Subtract 5 from both 2x + 5 and 15 to get 2x = 10.",
+          "Worked Example: 2x = 10 implies x = 10 / 2 = 5.",
+        ];
+        setHintText(fallbacks[level - 1] ?? fallbacks[0] ?? "");
+      } else {
+        setHintText("Hint service is temporarily unavailable. Try again in a moment.");
+      }
     }
   };
 
@@ -351,15 +356,19 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend coach API unavailable, using fallback:", err);
+      console.warn("Backend coach API unavailable:", err);
     }
 
-    const reply = pickReply(q, id);
-    setTurns((ts) =>
-      ts.map((x) =>
-        x.id !== id ? x : m.reply === "error" || !reply ? { ...x, failed: true } : { ...x, reply },
-      ),
-    );
+    if (seedFallbackEnabled()) {
+      const reply = pickReply(q, id);
+      setTurns((ts) =>
+        ts.map((x) =>
+          x.id !== id ? x : m.reply === "error" || !reply ? { ...x, failed: true } : { ...x, reply },
+        ),
+      );
+    } else {
+      setTurns((ts) => ts.map((x) => (x.id !== id ? x : { ...x, failed: true })));
+    }
     setBusy(false);
   };
 

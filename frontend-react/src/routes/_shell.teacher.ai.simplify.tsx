@@ -10,6 +10,7 @@ import { simplifyDrafts } from "@/data/aiDrafts";
 import { lessons, lessonById } from "@/data/lessons";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // TC-10 Simplify. No reading-level selector, score, translation or automatic apply.
 export const Route = createFileRoute("/_shell/teacher/ai/simplify")({
@@ -71,7 +72,17 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend simplify API unavailable, using fallback:", err);
+      console.warn("Backend simplify API unavailable:", err);
+      if (!seedFallbackEnabled()) {
+        setDrafting(false);
+        setMsg("draftError");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setDrafting(false);
+      setMsg("draftError");
+      return;
     }
     setTimeout(() => {
       setDrafting(false);

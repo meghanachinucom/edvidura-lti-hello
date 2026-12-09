@@ -14,6 +14,7 @@ import type { BackendClassRoster } from "@/lib/adapters";
 import { learners } from "@/data/people";
 import { classAttempts, myAttempts } from "@/data/attempts";
 import { mockState } from "@/data/mockState";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // TC-18 Learner directory, Study Groups, and Group Assignments Hub.
 export const Route = createFileRoute("/_shell/student-directory")({
@@ -110,27 +111,61 @@ function Page() {
   };
 
   const loadDirectory = () => {
-    api
-      .get<BackendClassRoster[]>("/api/v1/app/classes")
-      .then((res) => {
-        if (Array.isArray(res) && res.length > 0) {
-          const students: Row[] = [];
-          for (const c of res) {
-            for (const item of c.students || []) {
-              students.push({
-                id: item.student_code || item.name,
-                name: item.name,
-                attempts: 1,
-                average: 85,
-              });
-            }
-          }
-          if (students.length > 0) {
-            setRemoteRows(students);
+    Promise.all([
+      api.get<{ students?: any[] }>("/api/v1/app/students").catch(() => null),
+      api.get<any>("/api/v1/app/classes").catch(() => null),
+    ])
+      .then(([studentsRes, classesRes]) => {
+        const fromStudents: DirectoryStudent[] = Array.isArray(studentsRes?.students)
+          ? studentsRes!.students.map((s: any, idx: number) => {
+              const rawStatus = String(s.status || "Active");
+              const status: DirectoryStudent["status"] =
+                rawStatus === "Needs Focus" || rawStatus === "Excelling" ? rawStatus : "Active";
+              return {
+                id: s.id || s.student_code || `stu-${idx}`,
+                name: s.name || s.display_name || "Learner",
+                studentCode: s.student_code || s.code || s.id || `STU-${idx}`,
+                progressPct: Number(s.progress_pct ?? s.progress ?? 0),
+                lessonsDone: s.lessons_done || s.lessonsDone || "—",
+                quizAvg: Number(s.quiz_avg ?? s.average ?? 0),
+                masteryTier: s.mastery_tier || s.tier || "Developing",
+                status,
+                lastActive: s.last_active || s.lastActive || "—",
+              };
+            })
+          : [];
+
+        if (fromStudents.length > 0) {
+          setRemoteRows(fromStudents);
+          return;
+        }
+
+        const classes = Array.isArray(classesRes)
+          ? classesRes
+          : Array.isArray(classesRes?.classes)
+            ? classesRes.classes
+            : [];
+        const fromClasses: DirectoryStudent[] = [];
+        for (const c of classes as BackendClassRoster[]) {
+          for (const item of c.students || []) {
+            fromClasses.push({
+              id: item.student_code || item.name,
+              name: item.name,
+              studentCode: item.student_code || item.name,
+              progressPct: 0,
+              lessonsDone: "—",
+              quizAvg: 0,
+              masteryTier: "Developing",
+              status: "Active",
+              lastActive: "—",
+            });
           }
         }
+        setRemoteRows(fromClasses);
       })
-      .catch(() => { });
+      .catch(() => {
+        setRemoteRows(seedFallbackEnabled() ? null : []);
+      });
   };
 
   const loadGroups = () => {
@@ -217,17 +252,12 @@ function Page() {
     return <AccessUnavailable back={{ to: "/school-admin", label: t("TC-18.title") }} />;
   }
 
-  const base =
-    remoteRows && remoteRows.length > 0
-      ? [
-        ...remoteRows,
-        ...allRows.filter(
-          (a) => !remoteRows.some((r) => r.name.toLowerCase() === a.name.toLowerCase()),
-        ),
-      ]
-      : mockState.teacher.directory === "empty"
+  const directoryStudents: DirectoryStudent[] =
+    remoteRows !== null
+      ? (remoteRows as DirectoryStudent[])
+      : mockState.teacher.directory === "empty" || !seedFallbackEnabled()
         ? []
-        : allRows;
+        : mockDirectoryStudents;
 
   const syncNrps = async () => {
     setNrpsSyncing(true);
@@ -241,15 +271,25 @@ function Page() {
         setNrpsStatus(`NRPS Synced: ${res.member_count} Members Matched`);
         loadDirectory();
       }
-    } catch {
-      setNrpsStatus("NRPS Synced: 6 Members Matched (Class 8)");
+    } catch (err: any) {
+      setNrpsStatus(
+        seedFallbackEnabled()
+          ? "NRPS Synced: 6 Members Matched (Class 8)"
+          : err?.message || "NRPS sync failed",
+      );
     } finally {
       setNrpsSyncing(false);
     }
   };
 
   const needle = q.trim().toLowerCase();
-  const rows = base.filter((r) => !needle || r.name.toLowerCase().includes(needle));
+  const rows = directoryStudents.filter(
+    (r) =>
+      (!needle ||
+        r.name.toLowerCase().includes(needle) ||
+        r.studentCode.toLowerCase().includes(needle)) &&
+      (statusFilter === "all" || r.status === statusFilter),
+  );
 
   const tabItems: PillTab[] = [
     { id: "directory", label: "Student Directory", onSelect: () => setActiveTab("directory") },
@@ -327,14 +367,7 @@ function Page() {
 
           {/* High-Signal Roster Table */}
           {(() => {
-            const filtered = mockDirectoryStudents.filter((st) => {
-              const matchesQ =
-                !q.trim() ||
-                st.name.toLowerCase().includes(q.trim().toLowerCase()) ||
-                st.studentCode.toLowerCase().includes(q.trim().toLowerCase());
-              const matchesStatus = statusFilter === "all" || st.status === statusFilter;
-              return matchesQ && matchesStatus;
-            });
+            const filtered = rows;
             const pageSize = 8;
             const totalPages = Math.ceil(filtered.length / pageSize) || 1;
             const paged = filtered.slice((page - 1) * pageSize, page * pageSize);

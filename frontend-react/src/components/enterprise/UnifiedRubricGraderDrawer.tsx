@@ -248,9 +248,9 @@ export function UnifiedRubricGraderDrawer({
     setPublishing(true);
     setStatusMsg(null);
     try {
-      await api.post("/api/v1/grader/publish", {
+      await api.post("/api/v1/grader/publish-grades", {
         submission_id: activeStudent.submissionId,
-        publish_to_gradebook: true,
+        release_notification: true,
       });
       setIsMuted(false);
       setStatusMsg(

@@ -12,6 +12,7 @@ import { lessons } from "@/data/lessons";
 import { myAttempts, type Attempt } from "@/data/attempts";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { AlgorithmicPracticeCard } from "@/components/enterprise/AlgorithmicPracticeCard";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
@@ -76,7 +77,9 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
   const q = mockState.quiz;
   const [canSubmit, setCanSubmit] = useState(true);
   const [hasQuestions, setHasQuestions] = useState(true);
-  const [attempts, setAttempts] = useState<Attempt[]>(myAttempts);
+  const [attempts, setAttempts] = useState<Attempt[]>(() =>
+    seedFallbackEnabled() ? myAttempts : [],
+  );
   const [ghostCoachBlocked, setGhostCoachBlocked] = useState(false);
   const [ghostCoachMsg, setGhostCoachMsg] = useState<string>("");
   const [showBreakdown, setShowBreakdown] = useState(false);
@@ -100,27 +103,22 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
                 );
               }
             } else {
-              console.warn("Quiz gate API fallback:", err);
+              console.warn("Quiz gate API unavailable:", err);
             }
             return null;
           }),
-          api.get<AttemptsApiResponse>("/api/v1/app/attempts").catch((err) => {
-            console.warn("Quiz attempts fallback:", err);
-            return null;
-          }),
+          api.get<AttemptsApiResponse>("/api/v1/app/attempts"),
         ]);
 
-        if (active) {
-          if (quizResp) {
-            setCanSubmit(quizResp.can_submit !== false);
-            setHasQuestions((quizResp.count ?? 1) > 0);
-          }
-          if (attemptsResp?.attempts) {
-            setAttempts(adaptAttempts(attemptsResp.attempts));
-          }
+        if (!active) return;
+        if (quizResp) {
+          setCanSubmit(quizResp.can_submit !== false);
+          setHasQuestions((quizResp.count ?? 1) > 0);
         }
+        setAttempts(adaptAttempts(attemptsResp?.attempts ?? []));
       } catch (err) {
         console.warn("Quiz gate error:", err);
+        if (active && !seedFallbackEnabled()) setAttempts([]);
       }
     }
     checkGate();

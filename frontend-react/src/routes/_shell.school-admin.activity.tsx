@@ -17,6 +17,9 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { downloadBlob } from "@/lib/download";
 import { formatIST } from "@/lib/time";
+import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 
 interface AuditEvent {
   id: string;
@@ -116,11 +119,59 @@ export const Route = createFileRoute("/_shell/school-admin/activity")({
   component: Page,
 });
 
+function mapAuditRow(row: any, idx: number): AuditEvent {
+  return {
+    id: String(row.id || row.attempt_id || `aud-${idx}`),
+    category: "grade",
+    categoryLabel: "Grade / Seal",
+    action: String(row.action || row.event || row.summary || "Sealed attempt audit event"),
+    actor: String(row.actor || row.teacher || row.actor_name || "EdVidura"),
+    target: String(row.target || row.learner || row.attempt_id || "Attempt"),
+    timestamp: String(row.timestamp || row.created_at || new Date().toISOString()),
+    status: row.status === "Action Required" ? "Action Required" : row.verified === false ? "Logged" : "Verified",
+    hash: String(row.hash || row.seal || row.receipt || "—"),
+    details: String(row.details || row.message || row.note || "AuditPro sealed attempt trail"),
+  };
+}
+
 function Page() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [remoteEvents, setRemoteEvents] = useState<AuditEvent[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = mockAuditEvents.filter((ev) => {
+  useEffect(() => {
+    let active = true;
+    api
+      .get<{ events?: any[]; items?: any[]; rows?: any[] }>("/api/v1/app/audit-pro?limit=40")
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.events)
+          ? res.events
+          : Array.isArray(res?.items)
+            ? res.items
+            : Array.isArray(res?.rows)
+              ? res.rows
+              : Array.isArray(res)
+                ? res
+                : [];
+        setRemoteEvents(list.map(mapAuditRow));
+      })
+      .catch(() => {
+        if (active) setRemoteEvents(seedFallbackEnabled() ? null : []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const events =
+    remoteEvents !== null ? remoteEvents : seedFallbackEnabled() ? mockAuditEvents : [];
+
+  const filtered = events.filter((ev) => {
     const matchesCat = selectedCategory === "all" || ev.category === selectedCategory;
     const matchesSearch =
       !search.trim() ||
@@ -144,6 +195,14 @@ function Page() {
     const csv = [headers.join(","), ...lines.map((l) => l.join(","))].join("\n");
     downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), "school-audit-trail.csv");
   };
+
+  if (loading && remoteEvents === null) {
+    return (
+      <div className="mx-auto w-full max-w-content px-4 py-8">
+        <LoadingSkeleton count={5} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-24 pt-8 tablet:pb-8">

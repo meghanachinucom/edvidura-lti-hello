@@ -638,7 +638,6 @@ def app_manual_list_bookmarks(
 
 
 @router.delete("/manuals/{manual_id}/bookmarks/{bookmark_id}")
-@router.post("/manuals/{manual_id}/bookmarks/{bookmark_id}/delete")
 def app_manual_delete_bookmark(
     manual_id: UUID,
     bookmark_id: UUID,
@@ -2633,24 +2632,129 @@ def app_coach(payload: CoachAsk, session: LearnerSession, request: Request) -> A
     return ok(json_safe(payload_out))
 
 
-class VoiceCleanupRequest(BaseModel):
-    transcript: str = Field(..., min_length=1, max_length=10000)
-    language: str = "en-IN"
+class CoachShortcutItem(BaseModel):
+    label: str = Field(..., min_length=1, max_length=80)
+    prompt: str = Field(..., min_length=1, max_length=500)
 
 
-@router.post("/voice/cleanup")
-def app_voice_cleanup(payload: VoiceCleanupRequest) -> Any:
-    """Smart Voice Studio Cleanup — strips fillers, formats math, preserves names."""
-    from app.modules.voice_studio.service import clean_voice_transcript
+class CoachShortcutsReplace(BaseModel):
+    items: list[CoachShortcutItem] = Field(default_factory=list)
+    course_id: str | None = None
 
-    cleaned = clean_voice_transcript(payload.transcript, language=payload.language)
-    cleaned_text = cleaned.get("cleaned", "") if isinstance(cleaned, dict) else str(cleaned)
-    return {
-        "ok": True,
-        "data": cleaned,
-        "cleaned": cleaned_text,
-    }
 
+@router.get("/coach/shortcuts")
+def app_coach_shortcuts_list(session: LearnerSession) -> Any:
+    """List Ask Vidura coach shortcut chips for the active tenant/course."""
+    from app.modules.ai_tutor import shortcuts as coach_shortcuts
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    course_id = session.get("course_id") or session.get("bound_course_id")
+    if _is_staff(session):
+        rows = coach_shortcuts.list_shortcuts(tid, course_id=course_id or None)
+        items = [
+            {
+                "id": str(r.get("id") or ""),
+                "label": str(r.get("label") or ""),
+                "prompt": str(r.get("prompt") or ""),
+                "position": r.get("position"),
+            }
+            for r in rows
+            if str(r.get("label") or "").strip() and str(r.get("prompt") or "").strip()
+        ]
+        if not items:
+            items = [
+                {"id": f"default-{i}", "label": s["label"], "prompt": s["prompt"]}
+                for i, s in enumerate(coach_shortcuts.DEFAULT_SHORTCUTS)
+            ]
+    else:
+        items = coach_shortcuts.shortcuts_for_learner(
+            tid, course_id=course_id or None, limit=6
+        )
+    return ok({"shortcuts": json_safe(items)})
+
+
+@router.put("/coach/shortcuts")
+def app_coach_shortcuts_replace(
+    payload: CoachShortcutsReplace, session: LearnerSession
+) -> Any:
+    """Replace teacher-configured Ask Vidura shortcut chips (staff only)."""
+    if not _is_staff(session):
+        raise AppApiError(
+            "Staff access required for coach shortcuts",
+            code="staff_required",
+            status_code=403,
+        )
+    from app.modules.ai_tutor import shortcuts as coach_shortcuts
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    course_id = payload.course_id or session.get("course_id") or session.get("bound_course_id")
+    rows = coach_shortcuts.replace_shortcuts(
+        tid,
+        course_id=course_id or None,
+        items=[{"label": i.label, "prompt": i.prompt} for i in payload.items],
+    )
+    return ok(
+        {
+            "shortcuts": json_safe(
+                [
+                    {
+                        "id": str(r.get("id") or ""),
+                        "label": str(r.get("label") or ""),
+                        "prompt": str(r.get("prompt") or ""),
+                        "position": r.get("position"),
+                    }
+                    for r in rows
+                ]
+            )
+        }
+    )
+
+
+# In-process practice-journey snapshots (tenant+subject). Process-local until a DB table lands.
+_PRACTICE_JOURNEY_STATE: dict[str, dict[str, Any]] = {}
+
+
+class PracticeJourneyStateIn(BaseModel):
+    subject: str = Field("student-demo", min_length=1, max_length=120)
+    state: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("/practice-journey/state")
+def app_practice_journey_state_get(
+    session: LearnerSession,
+    subject: str = Query("student-demo", max_length=120),
+) -> Any:
+    """Load persisted practice-journey UI state for the active tenant/subject."""
+    tid = str(session.get("tenant_id") or "")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    key = f"{tid}:{subject.strip() or 'student-demo'}"
+    blob = _PRACTICE_JOURNEY_STATE.get(key) or {}
+    return ok({"subject": subject, "state": json_safe(blob), "persisted": bool(blob)})
+
+
+@router.put("/practice-journey/state")
+def app_practice_journey_state_put(
+    payload: PracticeJourneyStateIn, session: LearnerSession
+) -> Any:
+    """Persist practice-journey UI state for the active tenant/subject."""
+    tid = str(session.get("tenant_id") or "")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    subject = (payload.subject or "student-demo").strip() or "student-demo"
+    key = f"{tid}:{subject}"
+    _PRACTICE_JOURNEY_STATE[key] = dict(payload.state or {})
+    return ok(
+        {
+            "subject": subject,
+            "state": json_safe(_PRACTICE_JOURNEY_STATE[key]),
+            "persisted": True,
+        }
+    )
 
 
 @router.get("/health")

@@ -26,6 +26,8 @@ import { formatIST } from "@/lib/time";
 import { PercentageBar } from "@/components/shared/PercentageBar";
 import { LearnerFocusAnalytics } from "@/components/learner/LearnerFocusAnalytics";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { VerifiableCredentialCard } from "@/components/enterprise/VerifiableCredentialCard";
 import { AcademicCreditCard } from "@/components/enterprise/AcademicCreditCard";
 import { SkillBenchmarkWidget } from "@/components/enterprise/SkillBenchmarkWidget";
@@ -68,11 +70,21 @@ function Page() {
     "attempts",
   );
   const m = mockState.analytics;
-  const rows =
+  const [remoteAttempts, setRemoteAttempts] = useState<Attempt[] | null>(null);
+  const [completedLessonCount, setCompletedLessonCount] = useState<number | null>(null);
+  const seedRows =
     m.attempts === "empty"
       ? []
       : [...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
-  const done = lessons.filter((l) => l.markedDone).length;
+  const rows =
+    remoteAttempts !== null
+      ? [...remoteAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+      : seedFallbackEnabled()
+        ? seedRows
+        : [];
+  const done =
+    completedLessonCount ??
+    (seedFallbackEnabled() ? lessons.filter((l) => l.markedDone).length : 0);
   const pct = (a: Attempt) => (a.score / a.outOf) * 100;
   const avg = rows.length ? Math.round(rows.reduce((x, a) => x + pct(a), 0) / rows.length) : 0;
   const best = rows.reduce((x, a) => Math.max(x, a.score), 0);
@@ -82,6 +94,30 @@ function Page() {
   const [passportData, setPassportData] = useState<any>(null);
   const [catData, setCatData] = useState<any>(null);
   const [passportLoading, setPassportLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get<{ attempts: BackendAttemptCard[] }>("/api/v1/app/attempts"),
+      api.get<{ percent?: number; completed?: number; total?: number }>("/api/v1/app/progress").catch(() => null),
+    ])
+      .then(([attemptsRes, progressRes]) => {
+        if (!active) return;
+        setRemoteAttempts(adaptAttempts(Array.isArray(attemptsRes?.attempts) ? attemptsRes.attempts : []));
+        if (progressRes && typeof (progressRes as any).completed === "number") {
+          setCompletedLessonCount((progressRes as any).completed);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRemoteAttempts(seedFallbackEnabled() ? null : []);
+          if (!seedFallbackEnabled()) setCompletedLessonCount(0);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadPassport = () => {
     setPassportLoading(true);

@@ -20,6 +20,7 @@ import {
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // LR-09 Your Personalized Study Path & Connected Curriculum Engine
 export const Route = createFileRoute("/_shell/learn/gap")({
@@ -125,29 +126,84 @@ const STATUS_BADGES: Record<RoadmapSkill["status"], { bg: string; text: string; 
     },
   };
 
+function mapPathItem(item: any, idx: number): RoadmapSkill {
+  const level = Number(item?.current_level ?? item?.level ?? 1);
+  const status: RoadmapSkill["status"] =
+    level >= 4
+      ? "Mastered"
+      : level >= 3
+        ? "Almost Mastered"
+        : level >= 2
+          ? "Building Confidence"
+          : "Getting Started";
+  const steps = Array.isArray(item?.steps) ? item.steps : [];
+  const coachStep = steps.find((s: any) => String(s?.type || "").includes("coach"));
+  const quizStep = steps.find((s: any) => String(s?.type || "").includes("quiz"));
+  const reelStep = steps.find((s: any) => String(s?.type || "").includes("reel") || String(s?.type || "").includes("micro"));
+  return {
+    id: String(item?.id || `skill-${idx}`),
+    name: String(item?.title || item?.name || `Skill ${idx + 1}`),
+    status,
+    level,
+    reason: item?.has_gap
+      ? `Gap to target level ${item?.target_level ?? "—"}. Focus this skill next.`
+      : "On track for this competency.",
+    bookChapter: {
+      manualId: String(item?.manual_id || ""),
+      title: String(item?.chapter_title || item?.title || "Linked chapter"),
+      chapterNum: Number(item?.chapter_num ?? idx + 1),
+    },
+    reelId: String(reelStep?.id || reelStep?.route || `reel-${idx + 1}`),
+    coachTopic: String(coachStep?.label || coachStep?.title || item?.title || "Study coach"),
+    quizId: String(quizStep?.id || quizStep?.route || String(idx + 1)),
+    quizScore: item?.quiz_score != null ? Number(item.quiz_score) : undefined,
+  };
+}
+
 function Page() {
-  const [selectedSkillId, setSelectedSkillId] = useState<string>("solve-linear");
-  const [roadmap, setRoadmap] = useState<RoadmapSkill[]>(SAMPLE_ROADMAP);
+  const [selectedSkillId, setSelectedSkillId] = useState<string>("");
+  const [roadmap, setRoadmap] = useState<RoadmapSkill[]>(() =>
+    seedFallbackEnabled() ? SAMPLE_ROADMAP : [],
+  );
+  const [planMeta, setPlanMeta] = useState<{ progress_pct?: number; message?: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     let active = true;
-    api
-      .get<{ ok?: boolean; personalized_study_path?: any[] }>(
-        "/api/v1/app/ple/difference-plan?subject=6",
-      )
-      .then((data) => {
-        if (active && data && data.personalized_study_path) {
-          // Keep synchronized
-        }
-      })
-      .catch(() => {});
+    Promise.all([
+      api
+        .get<{ ok?: boolean; personalized_study_path?: any[] }>(
+          "/api/v1/app/ple/difference-plan?subject=6",
+        )
+        .catch(() => null),
+      api.get<{ progress_pct?: number; message?: string }>("/api/v1/app/plan").catch(() => null),
+    ]).then(([diff, plan]) => {
+      if (!active) return;
+      if (plan) setPlanMeta(plan);
+      const path = Array.isArray(diff?.personalized_study_path) ? diff!.personalized_study_path : [];
+      if (path.length > 0) {
+        const mapped = path.map(mapPathItem);
+        setRoadmap(mapped);
+        setSelectedSkillId(mapped.find((s) => s.status !== "Mastered")?.id || mapped[0]?.id || "");
+        return;
+      }
+      if (!seedFallbackEnabled()) {
+        setRoadmap([]);
+        setSelectedSkillId("");
+      } else if (!selectedSkillId) {
+        setSelectedSkillId("solve-linear");
+      }
+    });
     return () => {
       active = false;
     };
   }, []);
 
-  const selectedSkill: RoadmapSkill =
-    roadmap.find((s) => s.id === selectedSkillId) ?? SAMPLE_ROADMAP[1]!;
+  const selectedSkill: RoadmapSkill | undefined =
+    roadmap.find((s) => s.id === selectedSkillId) ?? roadmap[0];
+  const masteredCount = roadmap.filter((s) => s.status === "Mastered").length;
+  const focusSkill = roadmap.find((s) => s.status !== "Mastered") ?? roadmap[0];
 
   return (
     <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
@@ -168,8 +224,14 @@ function Page() {
               <CheckCircle2 size={16} />
             </span>
           </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-slate-900">1 of 3</div>
-          <p className="mt-1 text-xs text-slate-600">33% curriculum competency verified</p>
+          <div className="mt-2 text-2xl font-bold font-mono text-slate-900">
+            {masteredCount} of {roadmap.length || 0}
+          </div>
+          <p className="mt-1 text-xs text-slate-600">
+            {roadmap.length
+              ? `${Math.round((masteredCount / roadmap.length) * 100)}% curriculum competency verified`
+              : planMeta?.message || "No live difference-plan skills yet"}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-secondary/30 bg-secondary/5 p-5 shadow-xs">
@@ -182,22 +244,28 @@ function Page() {
             </span>
           </div>
           <div className="mt-2 text-lg font-bold text-slate-900 truncate">
-            Solving Linear Equations
+            {focusSkill?.name || "—"}
           </div>
-          <p className="mt-1 text-xs text-slate-600">Balance scale method & inverse steps</p>
+          <p className="mt-1 text-xs text-slate-600">
+            {focusSkill?.reason || "Waiting for personalized path from App API"}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Estimated Recovery Time
+              Study Plan Progress
             </span>
             <span className="size-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
               <Clock size={16} />
             </span>
           </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-slate-900">~15 Mins</div>
-          <p className="mt-1 text-xs text-slate-600">4 connected steps to reach Level 5</p>
+          <div className="mt-2 text-2xl font-bold font-mono text-slate-900">
+            {planMeta?.progress_pct != null ? `${Math.round(Number(planMeta.progress_pct))}%` : "—"}
+          </div>
+          <p className="mt-1 text-xs text-slate-600">
+            {planMeta?.message || "From GET /api/v1/app/plan when available"}
+          </p>
         </div>
       </div>
 
@@ -209,6 +277,13 @@ function Page() {
           </h2>
           <span className="text-xs font-medium text-slate-500">Tailored for Class 8 Algebra I</span>
         </div>
+
+        {roadmap.length === 0 && (
+          <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">
+            No personalized study path returned yet. Complete a quiz or wait for difference-plan
+            data from the App API.
+          </p>
+        )}
 
         <div className="space-y-4">
           {roadmap.map((sk, idx) => {
@@ -339,6 +414,7 @@ function Page() {
       </section>
 
       {/* Clean Visual Learning Map (4 Aligned Columns) */}
+      {selectedSkill && (
       <section
         aria-labelledby="map-heading"
         className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-xs space-y-4"
@@ -433,7 +509,7 @@ function Page() {
             Curriculum alignments are cryptographically backed by learning evidence records.
           </span>
           <a
-            href="/api/v1/app/ld/graph?format=jsonld"
+            href="/api/v1/ld/graph"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 font-semibold text-secondary hover:underline"
@@ -443,6 +519,7 @@ function Page() {
           </a>
         </div>
       </section>
+      )}
     </div>
   );
 }

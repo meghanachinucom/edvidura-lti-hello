@@ -1,14 +1,13 @@
-# Practice Journey versions (frontend-react)
+# Practice Journey (frontend-react)
 
 Feature route: `/practice-journey`  
 Branch: `feature/scenario-welding-auto-journey`
 
-| Version | Goal | UI tabs |
-|---------|------|---------|
-| **v1** | First working loop (welding) | Student, Instructor, Journey |
-| **v2** | Help loop + automotive + pretend | + Help plan, Pretend |
-| **v3** | Pilot polish | + Pilot (alerts, agreement, map, readiness) |
-| **v4+** | Live vendors / hub (later) | + Roadmap |
+Professional workflow (no version gates in UI):
+
+**Practice → Review → Improve → Progress → Insights → Simulate**
+
+Covers scenario-doc Must loop as client stubs: prerequisites, evidence gates, AI suggestion, instructor decide (per-finding accept/edit/reject), help plan, progression map, readiness (not a certificate), stall/agreement insights, pretend cohort off the live queue.
 
 ## Rollback
 

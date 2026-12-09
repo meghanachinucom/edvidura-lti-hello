@@ -15,6 +15,7 @@ import {
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 export const Route = createFileRoute("/_shell/teacher/coach/insights")({
   head: () => ({
@@ -52,66 +53,70 @@ interface TopDoubt {
   published?: boolean;
 }
 
+const SEED_DOUBTS: TopDoubt[] = [
+  {
+    id: "d-1",
+    rank: 1,
+    question:
+      "Why does the inequality sign flip when dividing or multiplying by a negative number?",
+    concept: "Inequalities & Directional Signs",
+    frequency: 7,
+    remediationTopic: "Inequality Sign Flips Explained",
+    takeaway:
+      "Multiplying or dividing by a negative mirrors the number line across zero, reversing which side is greater.",
+    published: false,
+  },
+  {
+    id: "d-2",
+    rank: 2,
+    question:
+      "How to isolate variables when terms with x appear on BOTH sides of the equals sign?",
+    concept: "Two-Sided Linear Equations",
+    frequency: 5,
+    remediationTopic: "Moving Variables to One Side",
+    takeaway:
+      "Collect all variable terms on one side by adding or subtracting the smaller variable term first.",
+    published: false,
+  },
+  {
+    id: "d-3",
+    rank: 3,
+    question: "What is the difference between -x² and (-x)² in algebraic order of operations?",
+    concept: "Exponents & Grouping Symbols",
+    frequency: 4,
+    remediationTopic: "Negative Base vs Negative Expression",
+    takeaway:
+      "Exponents apply only to what they touch directly unless parentheses group the negative sign inside.",
+    published: false,
+  },
+  {
+    id: "d-4",
+    rank: 4,
+    question: "How to distribute fractional multipliers like 1/2(4x - 6)?",
+    concept: "Distributive Property with Fractions",
+    frequency: 4,
+    remediationTopic: "Distributing Fractions Step-by-Step",
+    takeaway:
+      "Multiply the numerator into each term inside, then divide each term by the denominator.",
+    published: false,
+  },
+  {
+    id: "d-5",
+    rank: 5,
+    question: "Setting up equations from word problems involving rates and fixed entry fees.",
+    concept: "Algebraic Modeling & Word Problems",
+    frequency: 3,
+    remediationTopic: "Translating Words to Equation Form: Total = Flat Fee + (Rate × Quantity)",
+    takeaway:
+      "Identify the starting constant (flat fee) and attach the variable to the rate that varies per event.",
+    published: false,
+  },
+];
+
 export function CoachInsightsPage() {
-  const [doubts, setDoubts] = useState<TopDoubt[]>([
-    {
-      id: "d-1",
-      rank: 1,
-      question:
-        "Why does the inequality sign flip when dividing or multiplying by a negative number?",
-      concept: "Inequalities & Directional Signs",
-      frequency: 7,
-      remediationTopic: "Inequality Sign Flips Explained",
-      takeaway:
-        "Multiplying or dividing by a negative mirrors the number line across zero, reversing which side is greater.",
-      published: false,
-    },
-    {
-      id: "d-2",
-      rank: 2,
-      question:
-        "How to isolate variables when terms with x appear on BOTH sides of the equals sign?",
-      concept: "Two-Sided Linear Equations",
-      frequency: 5,
-      remediationTopic: "Moving Variables to One Side",
-      takeaway:
-        "Collect all variable terms on one side by adding or subtracting the smaller variable term first.",
-      published: false,
-    },
-    {
-      id: "d-3",
-      rank: 3,
-      question: "What is the difference between -x² and (-x)² in algebraic order of operations?",
-      concept: "Exponents & Grouping Symbols",
-      frequency: 4,
-      remediationTopic: "Negative Base vs Negative Expression",
-      takeaway:
-        "Exponents apply only to what they touch directly unless parentheses group the negative sign inside.",
-      published: false,
-    },
-    {
-      id: "d-4",
-      rank: 4,
-      question: "How to distribute fractional multipliers like 1/2(4x - 6)?",
-      concept: "Distributive Property with Fractions",
-      frequency: 4,
-      remediationTopic: "Distributing Fractions Step-by-Step",
-      takeaway:
-        "Multiply the numerator into each term inside, then divide each term by the denominator.",
-      published: false,
-    },
-    {
-      id: "d-5",
-      rank: 5,
-      question: "Setting up equations from word problems involving rates and fixed entry fees.",
-      concept: "Algebraic Modeling & Word Problems",
-      frequency: 3,
-      remediationTopic: "Translating Words to Equation Form: Total = Flat Fee + (Rate × Quantity)",
-      takeaway:
-        "Identify the starting constant (flat fee) and attach the variable to the rate that varies per event.",
-      published: false,
-    },
-  ]);
+  const [doubts, setDoubts] = useState<TopDoubt[]>(() =>
+    seedFallbackEnabled() ? SEED_DOUBTS : [],
+  );
 
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -135,9 +140,13 @@ export function CoachInsightsPage() {
       setSuccessMsg(
         `Published remedial concept reel "${doubt.remediationTopic}" directly to Class 8 student reels feed!`,
       );
-    } catch {
-      setDoubts((prev) => prev.map((d) => (d.id === doubt.id ? { ...d, published: true } : d)));
-      setSuccessMsg(`Published remedial reel "${doubt.remediationTopic}" to Class 8.`);
+    } catch (err: any) {
+      if (seedFallbackEnabled()) {
+        setDoubts((prev) => prev.map((d) => (d.id === doubt.id ? { ...d, published: true } : d)));
+        setSuccessMsg(`Published remedial reel "${doubt.remediationTopic}" to Class 8.`);
+      } else {
+        setSuccessMsg(err?.message || "Failed to publish remedial reel.");
+      }
     } finally {
       setPublishingId(null);
     }

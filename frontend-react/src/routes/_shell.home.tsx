@@ -19,10 +19,12 @@ import {
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { ProgressRing } from "@/components/shared/ProgressRing";
-import { lessons } from "@/data/lessons";
+import { lessons as seedLessons } from "@/data/lessons";
 import { getLessonImage } from "@/components/shared/LessonList";
 import { checkpointQuiz } from "@/data/quiz";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { adaptLessons, type BackendLessonItem } from "@/lib/adapters";
 
 export const Route = createFileRoute("/_shell/home")({
   head: () => ({
@@ -34,46 +36,84 @@ export const Route = createFileRoute("/_shell/home")({
   component: StudentHomePage,
 });
 
+interface HomeBootstrap {
+  lessons?: BackendLessonItem[];
+  progress?: { percent?: number; completed?: number; total?: number; next_lesson_id?: string };
+  course?: { title?: string };
+}
+
 export function StudentHomePage() {
   const navigate = useNavigate();
+  const [lessonList, setLessonList] = useState(() =>
+    seedFallbackEnabled() ? seedLessons : [],
+  );
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
   const [reviewsDue, setReviewsDue] = useState<
     Array<{ id: string; name: string; mastery_level: number }>
   >([]);
   const [quizScore, setQuizScore] = useState<{ correct: number; total: number }>({
-    correct: 4,
-    total: 5,
+    correct: seedFallbackEnabled() ? 4 : 0,
+    total: seedFallbackEnabled() ? 5 : 0,
   });
+  const [progressPct, setProgressPct] = useState<number | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("completed_lessons");
-      if (stored) {
-        setCompletedLessons(JSON.parse(stored));
-      } else {
-        setCompletedLessons(["lesson-1", "lesson-2"]);
-      }
-    } catch {
-      setCompletedLessons(["lesson-1", "lesson-2"]);
-    }
+    let active = true;
+    const allowSeeds = seedFallbackEnabled();
 
-    api
-      .get<{ ok: boolean; reviews: Array<{ id: string; name: string; mastery_level: number }> }>(
-        "/api/v1/app/tutor/reviews-due",
-      )
-      .then((res) => {
-        if (res && res.reviews) {
-          setReviewsDue(res.reviews);
+    Promise.all([
+      api.get<HomeBootstrap>("/api/v1/app/home"),
+      api
+        .get<{ reviews?: Array<{ id: string; name: string; mastery_level: number }> }>(
+          "/api/v1/app/tutor/reviews-due",
+        )
+        .catch(() => null),
+      api
+        .get<{ attempts?: Array<{ score?: number; out_of?: number; max_score?: number }> }>(
+          "/api/v1/app/attempts",
+        )
+        .catch(() => null),
+    ])
+      .then(([home, reviews, attemptsRes]) => {
+        if (!active) return;
+        const adapted = adaptLessons(Array.isArray(home?.lessons) ? home.lessons : []);
+        setLessonList(adapted);
+        setCompletedLessons(adapted.filter((l) => l.markedDone).map((l) => l.id));
+        if (typeof home?.progress?.percent === "number") {
+          setProgressPct(Math.round(home.progress.percent));
+        }
+        if (reviews?.reviews) setReviewsDue(reviews.reviews);
+        const attempts = attemptsRes?.attempts ?? [];
+        if (attempts.length > 0) {
+          const last = attempts[0]!;
+          setQuizScore({
+            correct: Number(last.score ?? 0),
+            total: Number(last.out_of ?? last.max_score ?? 5) || 5,
+          });
+        } else if (!allowSeeds) {
+          setQuizScore({ correct: 0, total: 0 });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active || allowSeeds) return;
+        setLessonList([]);
+        setCompletedLessons([]);
+        setQuizScore({ correct: 0, total: 0 });
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const totalLessons = lessons.length;
+  const totalLessons = lessonList.length;
   const doneCount = completedLessons.length;
-  const percentComplete = Math.min(100, Math.round((doneCount / Math.max(totalLessons, 1)) * 100));
+  const percentComplete =
+    progressPct ??
+    Math.min(100, Math.round((doneCount / Math.max(totalLessons, 1)) * 100));
 
-  const nextLesson = lessons.find((l) => !completedLessons.includes(l.id)) || lessons[0];
+  const nextLesson =
+    lessonList.find((l) => !completedLessons.includes(l.id)) || lessonList[0];
 
   const now = new Date();
   const hour = now.getHours();
@@ -314,11 +354,12 @@ export function StudentHomePage() {
                 Lesson {nextLesson?.order || 1}
               </div>
               <h3 className="font-heading text-lg font-bold text-ink leading-snug">
-                {nextLesson?.title || "Cartesian Graphs and Intercepts"}
+                {nextLesson?.title || "No lesson assigned yet"}
               </h3>
               <p className="text-xs text-ink-muted line-clamp-2">
-                Explore how varying slope and intercept shifts the coordinate trajectory in 2D and 3D
-                space.
+                {nextLesson
+                  ? "Continue your curriculum path with the next formative checkpoint."
+                  : "Lessons will appear here once your class course is bound."}
               </p>
             </div>
           </div>

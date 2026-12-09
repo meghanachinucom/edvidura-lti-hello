@@ -31,6 +31,7 @@ import { lessons as seedLessons, type LessonKind } from "@/data/lessons";
 import { getLessonImage } from "@/components/shared/LessonList";
 import { checkpointQuiz, type OptionKey } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import {
   Dialog,
   DialogContent,
@@ -77,24 +78,28 @@ interface StudioLesson {
   bodyMd?: string;
 }
 
+function seedStudioLessons(): StudioLesson[] {
+  return seedLessons.map((l, idx) => ({
+    id: l.id,
+    title: l.title,
+    kind: l.kind,
+    published: idx !== 3, // 1 draft, rest published
+    courseCode: l.courseCode,
+    topic: idx < 3 ? "Linear Equations" : idx < 5 ? "Variables & Expressions" : "Safety & Tools",
+    completionRate: 75 + ((idx * 4) % 25),
+    videoUrl:
+      (l as any).video ??
+      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    checkpointTimestamp: "01:45",
+    checkpointQuestion: "Isolate x by subtracting 3 from both sides",
+    bodyMd: `## ${l.title}\n\nStep-by-step curriculum module for Class 8 Algebra I.\n\n### Key Concept\nLinear equations maintain equality across both sides when equivalent operations are performed.\n\n- Step 1: Identify like terms\n- Step 2: Apply inverse operations\n- Step 3: Verify solution by substitution`,
+  }));
+}
+
 export function ContentStudioPage() {
   const { session } = useRole();
   const [lessons, setLessons] = useState<StudioLesson[]>(() =>
-    seedLessons.map((l, idx) => ({
-      id: l.id,
-      title: l.title,
-      kind: l.kind,
-      published: idx !== 3, // 1 draft, rest published
-      courseCode: l.courseCode,
-      topic: idx < 3 ? "Linear Equations" : idx < 5 ? "Variables & Expressions" : "Safety & Tools",
-      completionRate: 75 + ((idx * 4) % 25),
-      videoUrl:
-        (l as any).video ??
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-      checkpointTimestamp: "01:45",
-      checkpointQuestion: "Isolate x by subtracting 3 from both sides",
-      bodyMd: `## ${l.title}\n\nStep-by-step curriculum module for Class 8 Algebra I.\n\n### Key Concept\nLinear equations maintain equality across both sides when equivalent operations are performed.\n\n- Step 1: Identify like terms\n- Step 2: Apply inverse operations\n- Step 3: Verify solution by substitution`,
-    })),
+    seedFallbackEnabled() ? seedStudioLessons() : [],
   );
 
   const [search, setSearch] = useState("");
@@ -130,33 +135,33 @@ export function ContentStudioPage() {
     api
       .get<{ lessons: BackendLessonItem[] }>("/api/v1/app/lessons")
       .then((res) => {
-        if (active && res && Array.isArray(res.lessons) && res.lessons.length > 0) {
-          const adaptedList: StudioLesson[] = res.lessons.map((b, idx) => {
-            const adapted = adaptLesson(b);
-            return {
-              id: adapted.id,
-              title: adapted.title,
-              kind: adapted.kind,
-              published: (b as any).status ? (b as any).status === "published" : true,
-              courseCode: adapted.courseCode,
-              topic: "Algebra Fundamentals",
-              completionRate: 82,
-              videoUrl:
-                (b as any).video_url ||
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-              checkpointTimestamp: "02:00",
-              checkpointQuestion: "Check your understanding",
-              bodyMd: (b as any).body_md || `# ${adapted.title}\n\nCore curriculum content.`,
-            };
-          });
-          // Merge to prevent flicker
-          setLessons((prev) => [
-            ...adaptedList,
-            ...prev.filter((p) => !adaptedList.some((a) => a.id === p.id)),
-          ]);
+        if (!active) return;
+        const remote = Array.isArray(res?.lessons) ? res.lessons : [];
+        const adaptedList: StudioLesson[] = remote.map((b) => {
+          const adapted = adaptLesson(b);
+          return {
+            id: adapted.id,
+            title: adapted.title,
+            kind: adapted.kind,
+            published: (b as any).status ? (b as any).status === "published" : true,
+            courseCode: adapted.courseCode,
+            topic: "Algebra Fundamentals",
+            completionRate: 82,
+            videoUrl:
+              (b as any).video_url ||
+              "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+            checkpointTimestamp: "02:00",
+            checkpointQuestion: "Check your understanding",
+            bodyMd: (b as any).body_md || `# ${adapted.title}\n\nCore curriculum content.`,
+          };
+        });
+        if (adaptedList.length > 0 || !seedFallbackEnabled()) {
+          setLessons(adaptedList);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active && !seedFallbackEnabled()) setLessons([]);
+      });
     return () => {
       active = false;
     };

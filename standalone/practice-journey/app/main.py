@@ -10,12 +10,13 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import router
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
     title="Practice Journey",
     description="Welding & automotive learner loop — upload → AI suggest → instructor decide. Not EdVidura.",
-    version="0.1.0",
+    version="3.0.0-pilot",
 )
 app.add_middleware(
     CORSMiddleware,

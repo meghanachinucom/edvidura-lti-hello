@@ -9,6 +9,7 @@ import { DraftBadge } from "@/components/teacher/DraftBadge";
 import { gradeAssist as g } from "@/data/aiDrafts";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // TC-11 Grade assist. No score, no mark, nothing sent to Moodle, no learner names.
 export const Route = createFileRoute("/_shell/teacher/ai/grade-assist")({
@@ -62,7 +63,15 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend essay-grade API unavailable, falling back:", err);
+      console.warn("Backend essay-grade API unavailable:", err);
+      if (!seedFallbackEnabled()) {
+        setPhase("error");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setPhase("error");
+      return;
     }
     setTimeout(() => {
       if (m.draft === "error") {

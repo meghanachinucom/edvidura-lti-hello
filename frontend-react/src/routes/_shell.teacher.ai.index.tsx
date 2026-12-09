@@ -15,6 +15,7 @@ import {
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 export const Route = createFileRoute("/_shell/teacher/ai/")({
   head: () => ({
@@ -86,10 +87,10 @@ export function TeacherAIWorkspacePage() {
     if (!quizTopic.trim()) return;
     setQuizGenerating(true);
     try {
-      const res = await api.post<any>("/api/v1/app/quiz/generate", {
-        topic: quizTopic.trim(),
-        num_questions: quizCount,
-        difficulty: "Core",
+      const res = await api.post<any>("/api/v1/app/quiz/bank/generate", {
+        title: quizTopic.trim(),
+        count: quizCount,
+        difficulty: "core",
       });
       if (res && Array.isArray(res.questions) && res.questions.length > 0) {
         setGeneratedQuestions(
@@ -101,8 +102,10 @@ export function TeacherAIWorkspacePage() {
           })),
         );
       }
-    } catch {
-      // Keep rich fallback questions
+    } catch (err: any) {
+      if (seedFallbackEnabled()) return;
+      setGeneratedQuestions([]);
+      console.warn("Quiz bank generate failed:", err?.message || err);
     } finally {
       setQuizGenerating(false);
     }
@@ -122,7 +125,9 @@ export function TeacherAIWorkspacePage() {
       }
     } catch {
       setSimplifiedOutput(
-        "A linear equation is an equation that makes a straight line when graphed. Its highest exponent is always 1.",
+        seedFallbackEnabled()
+          ? "A linear equation is an equation that makes a straight line when graphed. Its highest exponent is always 1."
+          : "Simplify failed. Check your session and try again.",
       );
     } finally {
       setSimplifying(false);
@@ -134,24 +139,28 @@ export function TeacherAIWorkspacePage() {
     if (!translateText.trim()) return;
     setTranslating(true);
     try {
-      const res = await api.post<any>("/api/v1/app/ai/translate", {
+      const res = await api.post<any>("/api/v1/i18n/translate", {
         text: translateText.trim(),
-        target_lang: targetLang,
+        target_locale: targetLang,
       });
-      if (res && res.translation) {
-        setTranslatedOutput(res.translation);
+      if (res && res.translated_text) {
+        setTranslatedOutput(res.translated_text);
       }
     } catch {
-      const fallbacks: Record<string, string> = {
-        hi: "बराबर के चिह्न के दोनों तरफ विपरीत क्रिया करके चर को अलग करें।",
-        te: "సమాన గుర్తుకు రెండు వైపులా వ్యతిరేక ఆపరేషన్ చేయడం ద్వారా చరరాశిని వేరు చేయండి.",
-        ta: "சமக் குறியின் இருபுறமும் எதிர்ச் செயலைச் செய்வதன் மூலம் மாறியைத் தனிமைப்படுத்தவும்.",
-        mr: "समान चिन्हाच्या दोन्ही बाजूंना उलट क्रिया करून चल वेगळे करा.",
-        bn: "সমান চিহ্নের উভয় পাশে বিপরীত ক্রিয়াকলাপ সম্পাদন করে চলকটিকে আলাদা করুন।",
-      };
-      setTranslatedOutput(
-        fallbacks[targetLang] || "बराबर के चिह्न के दोनों तरफ विपरीत क्रिया करके चर को अलग करें।",
-      );
+      if (seedFallbackEnabled()) {
+        const fallbacks: Record<string, string> = {
+          hi: "बराबर के चिह्न के दोनों तरफ विपरीत क्रिया करके चर को अलग करें।",
+          te: "సమాన గుర్తుకు రెండు వైపులా వ్యతిరేక ఆపరేషన్ చేయడం ద్వారా చరరాశిని వేరు చేయండి.",
+          ta: "சமக் குறியின் இருபுறமும் எதிர்ச் செயலைச் செய்வதன் மூலம் மாறியைத் தனிமைப்படுத்தவும்.",
+          mr: "समान चिन्हाच्या दोन्ही बाजूंना उलट क्रिया करून चल वेगळे करा.",
+          bn: "সমান চিহ্নের উভয় পাশে বিপরীত ক্রিয়াকলাপ সম্পাদন করে চলকটিকে আলাদা করুন।",
+        };
+        setTranslatedOutput(
+          fallbacks[targetLang] || "बराबर के चिह्न के दोनों तरफ विपरीत क्रिया करके चर को अलग करें।",
+        );
+      } else {
+        setTranslatedOutput("Translation failed. Check your session and try again.");
+      }
     } finally {
       setTranslating(false);
     }
