@@ -2714,47 +2714,207 @@ def app_coach_shortcuts_replace(
     )
 
 
-# In-process practice-journey snapshots (tenant+subject). Process-local until a DB table lands.
-_PRACTICE_JOURNEY_STATE: dict[str, dict[str, Any]] = {}
-
-
-class PracticeJourneyStateIn(BaseModel):
+class PracticeJourneyPrereqIn(BaseModel):
     subject: str = Field("student-demo", min_length=1, max_length=120)
-    state: dict[str, Any] = Field(default_factory=dict)
+    theory: bool = True
+    safety: bool = True
+    drills: bool = True
+    safety_confirmed_by: str = Field("instructor-1", max_length=120)
+    consent_recording: bool = True
+    goal: str = Field("", max_length=255)
+    pace: str = Field("normal", pattern="^(slow|normal|fast)$")
 
 
-@router.get("/practice-journey/state")
-def app_practice_journey_state_get(
+class PracticeJourneySubmitIn(BaseModel):
+    task_id: str = Field(..., min_length=1, max_length=120)
+    subject: str = Field("student-demo", min_length=1, max_length=120)
+    media_ref: str = Field(..., min_length=1, max_length=500)
+    media_kind: str | None = Field(None, pattern="^(photo|video)$")
+    learner_name: str = Field("", max_length=255)
+    pretend: bool = False
+    attempt_meta: dict[str, Any] = Field(default_factory=dict)
+
+
+class PracticeJourneyDecideIn(BaseModel):
+    evidence_id: str = Field(..., min_length=1, max_length=64)
+    decision: str = Field(..., min_length=1, max_length=40)
+    message: str = Field("", max_length=2000)
+    skip_vr: bool = False
+    in_person_notes: str = Field("", max_length=2000)
+    finding_overrides: list[dict[str, Any]] = Field(default_factory=list)
+
+
+@router.get("/practice-journey/tasks")
+def app_practice_journey_tasks(session: LearnerSession) -> Any:
+    from app.modules import practice_journey as pj
+
+    return ok({"tasks": json_safe(pj.list_tasks(scenario="welding"))})
+
+
+@router.get("/practice-journey/learner")
+def app_practice_journey_learner(
     session: LearnerSession,
-    subject: str = Query("student-demo", max_length=120),
+    subject: str = Query("", max_length=120),
 ) -> Any:
-    """Load persisted practice-journey UI state for the active tenant/subject."""
-    tid = str(session.get("tenant_id") or "")
+    from app.modules import practice_journey as pj
+
+    tid = session.get("tenant_id")
     if not tid:
         raise AppApiError("Session required", code="unauthorized", status_code=401)
-    key = f"{tid}:{subject.strip() or 'student-demo'}"
-    blob = _PRACTICE_JOURNEY_STATE.get(key) or {}
-    return ok({"subject": subject, "state": json_safe(blob), "persisted": bool(blob)})
+    sub = (subject or session.get("subject") or "student-demo").strip()
+    return ok({"learner": json_safe(pj.get_learner(tid, sub))})
 
 
-@router.put("/practice-journey/state")
-def app_practice_journey_state_put(
-    payload: PracticeJourneyStateIn, session: LearnerSession
+@router.post("/practice-journey/prerequisites")
+def app_practice_journey_prereq(
+    payload: PracticeJourneyPrereqIn, session: LearnerSession
 ) -> Any:
-    """Persist practice-journey UI state for the active tenant/subject."""
-    tid = str(session.get("tenant_id") or "")
+    from app.modules import practice_journey as pj
+
+    tid = session.get("tenant_id")
     if not tid:
         raise AppApiError("Session required", code="unauthorized", status_code=401)
-    subject = (payload.subject or "student-demo").strip() or "student-demo"
-    key = f"{tid}:{subject}"
-    _PRACTICE_JOURNEY_STATE[key] = dict(payload.state or {})
+    learner = pj.complete_prerequisites(
+        tid,
+        payload.subject,
+        theory=payload.theory,
+        safety=payload.safety,
+        drills=payload.drills,
+        safety_confirmed_by=payload.safety_confirmed_by,
+        consent_recording=payload.consent_recording,
+        goal=payload.goal,
+        pace=payload.pace,
+    )
+    return ok({"learner": json_safe(learner)})
+
+
+@router.post("/practice-journey/submit")
+def app_practice_journey_submit(
+    payload: PracticeJourneySubmitIn, session: LearnerSession
+) -> Any:
+    from app.modules import practice_journey as pj
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    if payload.pretend and not _is_staff(session):
+        raise AppApiError("Staff only for pretend submissions", code="staff_required", status_code=403)
+    try:
+        result = pj.submit_evidence(
+            tid,
+            task_id=payload.task_id,
+            subject=payload.subject or str(session.get("subject") or "student-demo"),
+            media_ref=payload.media_ref,
+            media_kind=payload.media_kind,
+            learner_name=payload.learner_name or str(session.get("name") or ""),
+            pretend=payload.pretend,
+            attempt_meta=payload.attempt_meta,
+        )
+    except ValueError as exc:
+        raise AppApiError(str(exc), code="practice_submit_failed", status_code=400) from exc
+    return ok(json_safe(result))
+
+
+@router.get("/practice-journey/queue")
+def app_practice_journey_queue(
+    session: LearnerSession,
+    include_pretend: bool = Query(False),
+) -> Any:
+    from app.modules import practice_journey as pj
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    if not _is_staff(session):
+        raise AppApiError("Staff access required", code="staff_required", status_code=403)
     return ok(
         {
-            "subject": subject,
-            "state": json_safe(_PRACTICE_JOURNEY_STATE[key]),
-            "persisted": True,
+            "queue": json_safe(
+                pj.list_queue(tid, include_pretend=include_pretend and _is_staff(session))
+            )
         }
     )
+
+
+@router.get("/practice-journey/journey")
+def app_practice_journey_journey(
+    session: LearnerSession,
+    subject: str = Query("", max_length=120),
+) -> Any:
+    from app.modules import practice_journey as pj
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    sub = (subject or session.get("subject") or "student-demo").strip()
+    if not _is_staff(session) and sub != str(session.get("subject") or sub):
+        raise AppApiError("Forbidden", code="forbidden", status_code=403)
+    return ok({"items": json_safe(pj.journey_for_subject(tid, sub)), "subject": sub})
+
+
+@router.get("/practice-journey/evidence")
+def app_practice_journey_evidence(
+    session: LearnerSession,
+    subject: str = Query("", max_length=120),
+    include_pretend: bool = Query(False),
+) -> Any:
+    from app.modules import practice_journey as pj
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    sub = (subject or "").strip() or None
+    if not _is_staff(session):
+        sub = str(session.get("subject") or "student-demo")
+        include_pretend = False
+    return ok(
+        {
+            "items": json_safe(
+                pj.list_evidence(tid, subject=sub, include_pretend=include_pretend)
+            )
+        }
+    )
+
+
+@router.post("/practice-journey/decide")
+def app_practice_journey_decide(
+    payload: PracticeJourneyDecideIn, session: LearnerSession
+) -> Any:
+    from app.modules import practice_journey as pj
+
+    if not _is_staff(session):
+        raise AppApiError("Staff access required", code="staff_required", status_code=403)
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    try:
+        result = pj.decide_evidence(
+            tid,
+            evidence_id=payload.evidence_id,
+            instructor_subject=str(session.get("subject") or "instructor"),
+            decision=payload.decision,
+            message=payload.message,
+            skip_vr=payload.skip_vr,
+            finding_overrides=payload.finding_overrides,
+            in_person_notes=payload.in_person_notes,
+        )
+    except ValueError as exc:
+        raise AppApiError(str(exc), code="practice_decide_failed", status_code=400) from exc
+    return ok(json_safe(result))
+
+
+@router.get("/practice-journey/readiness")
+def app_practice_journey_readiness(
+    session: LearnerSession,
+    subject: str = Query("", max_length=120),
+) -> Any:
+    from app.modules import practice_journey as pj
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    sub = (subject or session.get("subject") or "student-demo").strip()
+    return ok({"readiness": json_safe(pj.readiness_report(tid, sub))})
 
 
 @router.get("/health")

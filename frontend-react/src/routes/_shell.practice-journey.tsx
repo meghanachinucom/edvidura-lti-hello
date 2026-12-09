@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
   CheckCircle2,
   Circle,
   ClipboardList,
   HardHat,
+  ImageIcon,
   MessageSquare,
   SkipForward,
   Sparkles,
@@ -17,20 +18,18 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { mapApiEvidence, mapApiLearner } from "@/lib/practiceJourneyApi";
 import {
   FINDING_SKILL_MAP,
   MEDIA_PRESETS,
   PRACTICE_TASKS,
   PROGRAMME,
   agreementSnapshot,
-  applyDecision,
   buildProgressionMap,
   buildReadinessReport,
   canUnlockNextLevel,
-  createEvidence,
   defaultLearner,
   detectStallAlerts,
-  maybeAutoEncourage,
   queueSorted,
   runPretendCohort,
   taskById,
@@ -46,6 +45,13 @@ import {
   waitHours,
 } from "@/data/practiceJourney";
 
+type Tab = "practice" | "review" | "improve" | "progress" | "insights" | "simulate";
+
+const WELDING_TASKS = PRACTICE_TASKS.filter((task) => task.scenario === "welding");
+const WELDING_MEDIA = MEDIA_PRESETS.filter((m) => m.startsWith("weld_"));
+const LEARNER_TABS: Tab[] = ["practice", "improve", "progress"];
+const INSTRUCTOR_TABS: Tab[] = ["review", "insights", "simulate"];
+
 export const Route = createFileRoute("/_shell/practice-journey")({
   head: () => ({
     meta: [
@@ -60,13 +66,13 @@ export const Route = createFileRoute("/_shell/practice-journey")({
   component: PracticeJourneyPage,
 });
 
-type Tab = "practice" | "review" | "improve" | "progress" | "insights" | "simulate";
-
 function PracticeJourneyPage() {
   const { role } = useRole();
-  const [tab, setTab] = useState<Tab>(role === "instructor" ? "review" : "practice");
+  const isInstructor = role === "instructor" || role === "trainingOfficer";
+  const allowedTabs = isInstructor ? INSTRUCTOR_TABS : LEARNER_TABS;
+  const [tab, setTab] = useState<Tab>(isInstructor ? "review" : "practice");
   const [subject, setSubject] = useState("student-demo");
-  const [taskId, setTaskId] = useState(PRACTICE_TASKS[0]?.id || "weld_fillet_flat");
+  const [taskId, setTaskId] = useState(WELDING_TASKS[0]?.id || "weld_fillet_flat");
   const [mediaRef, setMediaRef] = useState("weld_uneven_bead_01.jpg");
   const [learner, setLearner] = useState<LearnerState>(() => defaultLearner("student-demo"));
   const [items, setItems] = useState<EvidenceItem[]>([]);
@@ -85,78 +91,51 @@ function PracticeJourneyPage() {
   const [pretendSeed, setPretendSeed] = useState(7);
   const [pretendScenario, setPretendScenario] = useState<Scenario>("welding");
   const [requestDraft, setRequestDraft] = useState("");
-  const hydratedRef = useRef(false);
-  const [persistReady, setPersistReady] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const refreshEvidence = async (sub: string) => {
+    const [evidenceRes, learnerRes] = await Promise.all([
+      api
+        .get<{ items?: any[] }>(
+          `/api/v1/app/practice-journey/evidence?subject=${encodeURIComponent(sub)}&include_pretend=${isInstructor}`,
+        )
+        .catch(() => null),
+      api
+        .get<{ learner?: any }>(
+          `/api/v1/app/practice-journey/learner?subject=${encodeURIComponent(sub)}`,
+        )
+        .catch(() => null),
+    ]);
+    const mapped = Array.isArray(evidenceRes?.items)
+      ? evidenceRes!.items.map(mapApiEvidence)
+      : [];
+    setItems(mapped);
+    if (learnerRes?.learner) setLearner(mapApiLearner(learnerRes.learner, sub));
+  };
 
   useEffect(() => {
     let active = true;
-    hydratedRef.current = false;
-    setPersistReady(false);
-    api
-      .get<{ state?: Record<string, unknown>; persisted?: boolean }>(
-        `/api/v1/app/practice-journey/state?subject=${encodeURIComponent(subject)}`,
-      )
-      .then((res) => {
-        if (!active || !res?.state || typeof res.state !== "object") return;
-        const st = res.state as any;
-        if (st.taskId) setTaskId(String(st.taskId));
-        if (st.mediaRef) setMediaRef(String(st.mediaRef));
-        if (st.learner) setLearner(st.learner as LearnerState);
-        if (Array.isArray(st.items)) setItems(st.items as EvidenceItem[]);
-        if (Array.isArray(st.requests)) setRequests(st.requests as StudentRequest[]);
-        if (Array.isArray(st.levelUnlocked)) setLevelUnlocked(st.levelUnlocked as number[]);
-        if (st.autoRule) setAutoRule(st.autoRule as AutoRule);
-        if (Array.isArray(st.autoLogs)) setAutoLogs(st.autoLogs as AutoMessageLog[]);
-        if (typeof st.skipVrDefault === "boolean") setSkipVrDefault(st.skipVrDefault);
-        if (res.persisted) setStatusMsg(t("PJ.setupHint") + " · Synced from App API");
+    setLoading(true);
+    refreshEvidence(subject)
+      .then(() => {
+        if (active) setStatusMsg(t("PJ.setupHint") + " · Live App API");
       })
       .catch(() => {
-        /* keep local defaults when API unavailable */
+        if (active) setStatusMsg("Could not load practice journey from App API.");
       })
       .finally(() => {
-        if (!active) return;
-        hydratedRef.current = true;
-        setPersistReady(true);
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [subject]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subject, isInstructor]);
 
   useEffect(() => {
-    if (!persistReady || !hydratedRef.current) return;
-    const handle = window.setTimeout(() => {
-      api
-        .put("/api/v1/app/practice-journey/state", {
-          subject,
-          state: {
-            taskId,
-            mediaRef,
-            learner,
-            items,
-            requests,
-            levelUnlocked,
-            autoRule,
-            autoLogs,
-            skipVrDefault,
-          },
-        })
-        .catch(() => {});
-    }, 500);
-    return () => window.clearTimeout(handle);
-  }, [
-    persistReady,
-    subject,
-    taskId,
-    mediaRef,
-    learner,
-    items,
-    requests,
-    levelUnlocked,
-    autoRule,
-    autoLogs,
-    skipVrDefault,
-  ]);
+    if (!allowedTabs.includes(tab)) setTab(allowedTabs[0]!);
+  }, [allowedTabs, tab]);
 
   const selectedTask = taskById(taskId);
   const liveQueue = useMemo(() => queueSorted(items, false), [items]);
@@ -181,97 +160,149 @@ function PracticeJourneyPage() {
     learner.drillsDone &&
     Boolean(learner.safetyConfirmedBy);
 
-  const flowSteps = useMemo(
-    () => [
+  const flowSteps = useMemo(() => {
+    const all = [
       { id: "practice" as const, label: t("PJ.tabs.practice"), done: prereqReady && journey.length > 0, count: null as number | null },
       { id: "review" as const, label: t("PJ.tabs.review"), done: items.some((i) => i.status === "decided" && !i.pretend), count: liveQueue.length || null },
       { id: "improve" as const, label: t("PJ.tabs.improve"), done: Boolean(latestPlan?.plan?.some((s) => s.done || s.skipped)), count: latestPlan?.plan?.length || null },
       { id: "progress" as const, label: t("PJ.tabs.progress"), done: journey.some((i) => i.status === "decided"), count: journey.length || null },
       { id: "insights" as const, label: t("PJ.tabs.insights"), done: false, count: alerts.length || null },
       { id: "simulate" as const, label: t("PJ.tabs.simulate"), done: pretendRows.length > 0, count: pretendQueue.length || null },
-    ],
-    [prereqReady, journey, items, liveQueue.length, latestPlan, alerts.length, pretendRows.length, pretendQueue.length],
-  );
+    ];
+    return all.filter((s) => allowedTabs.includes(s.id));
+  }, [allowedTabs, prereqReady, journey, items, liveQueue.length, latestPlan, alerts.length, pretendRows.length, pretendQueue.length]);
 
   function syncSubject(next: string) {
     setSubject(next);
     setLearner((prev) => ({ ...prev, subject: next }));
   }
 
-  function markPrereqs() {
-    setLearner((prev) => ({
-      ...prev,
-      theoryDone: true,
-      safetyDone: true,
-      drillsDone: true,
-      safetyConfirmedBy: "instructor-demo",
-      consentRecording: true,
-      streakDays: Math.max(prev.streakDays, 1),
-    }));
-    setStatusMsg(t("PJ.prereqOk"));
+  async function markPrereqs() {
+    setBusy(true);
+    try {
+      const res = await api.post<{ learner?: any }>("/api/v1/app/practice-journey/prerequisites", {
+        subject,
+        theory: true,
+        safety: true,
+        drills: true,
+        safety_confirmed_by: "instructor-demo",
+        consent_recording: true,
+      });
+      if (res?.learner) setLearner(mapApiLearner(res.learner, subject));
+      setStatusMsg(t("PJ.prereqOk"));
+    } catch (err: any) {
+      setStatusMsg(err?.message || "Failed to save prerequisites.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function submitEvidence(pretend = false) {
-    const task = taskById(taskId);
-    if (!task) return;
-    const created = createEvidence(task, subject, mediaRef, {
-      pretend,
-      learner: pretend ? { ...learner, theoryDone: true, safetyDone: true, drillsDone: true, safetyConfirmedBy: "expert", consentRecording: true } : learner,
-    });
-    if (created.status === "rejected_media") {
-      setItems((prev) => [created, ...prev]);
-      setStatusMsg(created.qualityNote || t("PJ.rejectedMedia"));
+  async function submitEvidence(pretend = false) {
+    if (pretend && !isInstructor) {
+      setStatusMsg("Simulate is instructor-only.");
       return;
     }
-    const prev = items.find((i) => i.subject === subject && i.taskId === taskId && i.evaluation && !i.pretend);
-    if (!pretend && prev?.evaluation && created.evaluation) {
-      const prevBad = prev.evaluation.findings.filter((f) => f.severity !== "ok").length;
-      const curBad = created.evaluation.findings.filter((f) => f.severity !== "ok").length;
-      created.comparisonTrend = curBad < prevBad ? "better" : curBad > prevBad ? "worse" : "same";
+    const task = taskById(taskId);
+    if (!task) return;
+    setBusy(true);
+    try {
+      const res = await api.post<{
+        ok?: boolean;
+        reason?: string;
+        evidence?: any;
+        queued?: boolean;
+      }>("/api/v1/app/practice-journey/submit", {
+        task_id: taskId,
+        subject,
+        media_ref: mediaRef,
+        media_kind: task.mediaKind,
+        pretend,
+      });
+      if (res?.evidence) {
+        const mapped = mapApiEvidence(res.evidence);
+        setItems((prev) => [mapped, ...prev.filter((i) => i.id !== mapped.id)]);
+      } else {
+        await refreshEvidence(subject);
+      }
+      if (!res?.ok) {
+        setStatusMsg(res?.reason || t("PJ.rejectedMedia"));
+        return;
+      }
+      setStatusMsg(pretend ? t("PJ.simulate.queued") : t("PJ.queuedOk"));
+      setTab(pretend ? "simulate" : isInstructor ? "review" : "progress");
+      setLearner((prev) => ({ ...prev, streakDays: prev.streakDays + 1 }));
+    } catch (err: any) {
+      setStatusMsg(err?.message || "Submit failed.");
+    } finally {
+      setBusy(false);
     }
-
-    const priorAdvance = items.some(
-      (i) =>
-        !i.pretend &&
-        i.subject === subject &&
-        i.taskId === taskId &&
-        i.decision?.decision === "advance",
-    );
-    const auto = maybeAutoEncourage(created, autoRule, priorAdvance);
-    if (auto) {
-      setAutoLogs((prev) => [auto, ...prev]);
-      setStatusMsg(t("PJ.autoRule.released"));
-    }
-
-    setItems((prevItems) => [created, ...prevItems]);
-    setStatusMsg(pretend ? t("PJ.simulate.queued") : t("PJ.queuedOk"));
-    setTab(pretend ? "simulate" : "review");
-    setLearner((prev) => ({ ...prev, streakDays: prev.streakDays + 1 }));
   }
 
   function updateFinding(itemId: string, findingIndex: number, action: FindingAction, editedNote?: string) {
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== itemId || !item.evaluation) return item;
-        const findings = item.evaluation.findings.map((f, idx) =>
-          idx === findingIndex ? { ...f, action, editedNote: editedNote ?? f.editedNote } : f,
-        );
+        const findings = item.evaluation.findings.map((f, idx) => {
+          if (idx !== findingIndex) return f;
+          const next = { ...f, action };
+          const note = editedNote ?? f.editedNote;
+          if (note != null && note !== "") return { ...next, editedNote: note };
+          return next;
+        });
         return { ...item, evaluation: { ...item.evaluation, findings } };
       }),
     );
   }
 
-  function decide(item: EvidenceItem, decision: Decision, message: string) {
-    const next = applyDecision(item, decision, message, role === "instructor" ? "teacher-demo" : "expert-demo", skipVrDefault);
-    if ("error" in next) {
-      setStatusMsg(next.error);
+  async function decide(item: EvidenceItem, decision: Decision, message: string) {
+    if (!isInstructor) {
+      setStatusMsg("Only instructors can decide.");
       return;
     }
-    setItems((prev) => prev.map((i) => (i.id === item.id ? next : i)));
-    setStatusMsg(t("PJ.decided", { decision }));
-    if (!item.pretend) {
-      if (next.plan?.length) setTab("improve");
-      else setTab("progress");
+    setBusy(true);
+    try {
+      const overrides =
+        item.evaluation?.findings.map((f) => ({
+          skill: f.skill,
+          action: f.action || "accept",
+          edited_note: f.editedNote,
+        })) || [];
+      const res = await api.post<{ evidence?: any }>("/api/v1/app/practice-journey/decide", {
+        evidence_id: item.id,
+        decision,
+        message,
+        skip_vr: skipVrDefault,
+        finding_overrides: overrides,
+      });
+      if (res?.evidence) {
+        const mapped = mapApiEvidence(res.evidence);
+        setItems((prev) => prev.map((i) => (i.id === item.id ? mapped : i)));
+        setStatusMsg(t("PJ.decided", { decision }));
+        if (!item.pretend) {
+          if (mapped.plan?.length) {
+            setTab("improve");
+            // Stall reinforce → also open DCT micro feed for learners
+            api
+              .post("/api/v1/app/dct/plans", {
+                title: mapped.plan[0]?.label || "Practice reinforce",
+                topic: `Welding · ${mapped.plan[0]?.skill || "bead"}`,
+                category: "welding",
+                target_skill: mapped.plan[0]?.skill || "welding",
+                takeaway: mapped.plan[0]?.reason || "Reinforce before next live attempt",
+                question: "Ready for bench retry?",
+                options: ["Yes", "Need another micro", "Ask instructor", "Skip VR"],
+                answer: "A",
+              })
+              .catch(() => {});
+          } else setTab("insights");
+        }
+      } else {
+        await refreshEvidence(subject);
+      }
+    } catch (err: any) {
+      setStatusMsg(err?.message || "Decide failed.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -293,27 +324,30 @@ function PracticeJourneyPage() {
       return;
     }
     const latest = journey[0];
-    setRequests((prev) => [
-      {
-        id: `req-${Date.now()}`,
-        subject,
-        kind,
-        message: requestDraft.trim(),
-        evidenceId: latest?.id,
-        createdAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+    const req: StudentRequest = {
+      id: `req-${Date.now()}`,
+      subject,
+      kind,
+      message: requestDraft.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    if (latest?.id) req.evidenceId = latest.id;
+    setRequests((prev) => [req, ...prev]);
     setRequestDraft("");
     setStatusMsg(t("PJ.requests.sent"));
-    if (role === "instructor") setTab("review");
+    if (isInstructor) setTab("review");
   }
 
-  const guide = selectedTask?.scenario === "automotive" ? PROGRAMME.videoGuide : PROGRAMME.photoGuide;
+  const guide = PROGRAMME.photoGuide;
 
   return (
     <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
       <PageHeading text={t("PJ.title")} subtitle={t("PJ.lead")} />
+      {loading && (
+        <p className="rounded-surface border border-border bg-surface px-4 py-3 text-sm text-ink-muted">
+          Loading practice journey…
+        </p>
+      )}
 
       <nav aria-label={t("PJ.flow.label")} className="overflow-x-auto rounded-surface border border-border bg-surface shadow-sm">
         <ol className="flex min-w-max divide-x divide-border">
@@ -369,7 +403,7 @@ function PracticeJourneyPage() {
               ))}
             </ul>
             {!prereqReady ? (
-              <Button type="button" variant="edviduraPrimary" size="edvidura" onClick={markPrereqs}>
+              <Button type="button" variant="edviduraPrimary" size="edvidura" onClick={markPrereqs} disabled={busy}>
                 {t("PJ.student.prereq")}
               </Button>
             ) : (
@@ -437,35 +471,21 @@ function PracticeJourneyPage() {
                 value={taskId}
                 onChange={(e) => setTaskId(e.target.value)}
               >
-                {PRACTICE_TASKS.map((task) => (
+                {WELDING_TASKS.map((task) => (
                   <option key={task.id} value={task.id}>
-                    {task.scenario}: {task.title}
+                    {task.title}
                   </option>
                 ))}
               </select>
             </label>
             {selectedTask && (
               <div className="rounded-control border border-border bg-surface-container-low/50 px-3 py-2 text-xs text-ink-muted space-y-1">
+                <div>{t("PJ.student.photoMeta")}</div>
                 <div>
-                  {selectedTask.mediaKind === "photo" ? t("PJ.student.photoMeta") : t("PJ.student.videoMeta")}
+                  {String(selectedTask.meta["process"])} · {String(selectedTask.meta["weld_type"])} ·{" "}
+                  {String(selectedTask.meta["position"])} · {String(selectedTask.meta["material"])} ·{" "}
+                  {String(selectedTask.meta["thickness_mm"])}mm
                 </div>
-                {selectedTask.scenario === "welding" && (
-                  <div>
-                    {String(selectedTask.meta.process)} · {String(selectedTask.meta.weld_type)} ·{" "}
-                    {String(selectedTask.meta.position)} · {String(selectedTask.meta.material)} ·{" "}
-                    {String(selectedTask.meta.thickness_mm)}mm
-                  </div>
-                )}
-                {selectedTask.scenario === "automotive" && Array.isArray(selectedTask.meta.steps) && (
-                  <ol className="list-decimal pl-4 space-y-0.5">
-                    {(selectedTask.meta.steps as { n: number; label: string; safetyCritical: boolean }[]).map((s) => (
-                      <li key={s.n}>
-                        {s.label}
-                        {s.safetyCritical ? ` · ${t("PJ.student.safetyStep")}` : ""}
-                      </li>
-                    ))}
-                  </ol>
-                )}
               </div>
             )}
             <div className="rounded-control border border-border px-3 py-2">
@@ -486,14 +506,21 @@ function PracticeJourneyPage() {
                 required
               />
               <datalist id="pj-media">
-                {MEDIA_PRESETS.map((m) => (
+                {WELDING_MEDIA.map((m) => (
                   <option key={m} value={m} />
                 ))}
               </datalist>
             </label>
+            <MediaPreview mediaRef={mediaRef} />
             <p className="text-xs text-ink-muted">{t("PJ.student.mediaTip")}</p>
-            <Button type="submit" variant="edviduraPrimary" size="edvidura" className="w-full" disabled={!prereqReady}>
-              {t("PJ.student.submit")}
+            <Button
+              type="submit"
+              variant="edviduraPrimary"
+              size="edvidura"
+              className="w-full"
+              disabled={!prereqReady || busy}
+            >
+              {busy ? "Submitting…" : t("PJ.student.submit")}
             </Button>
             {statusMsg && <p className="text-sm text-ink-muted">{statusMsg}</p>}
           </form>
@@ -544,6 +571,7 @@ function PracticeJourneyPage() {
                     setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, inPersonNotes: notes } : i)))
                   }
                   onDecide={(decision, message) => decide(item, decision, message)}
+                  busy={busy}
                 />
               ))}
             </div>
@@ -729,9 +757,14 @@ function PracticeJourneyPage() {
               ) : (
                 <ul className="space-y-2 text-sm text-ink">
                   {alerts.map((a, i) => (
-                    <li key={`${a.kind}-${a.subject}-${i}`} className="rounded-control border border-border px-3 py-2">
-                      <strong>{a.subject}</strong> — {a.message}
-                      <div className="text-ink-muted">{a.suggestedAction}</div>
+                    <li key={`${a.kind}-${a.subject}-${i}`} className="rounded-control border border-border px-3 py-2 space-y-2">
+                      <div>
+                        <strong>{a.subject}</strong> — {a.message}
+                        <div className="text-ink-muted">{a.suggestedAction}</div>
+                      </div>
+                      <Button asChild size="sm" variant="edviduraSecondary">
+                        <Link to="/learn/micro">Open DCT micro feed</Link>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -820,93 +853,130 @@ function PracticeJourneyPage() {
 
       {tab === "simulate" && (
         <section className="space-y-4">
-          <div>
-            <h2 className="font-heading text-lg font-bold text-ink">{t("PJ.simulate.title")}</h2>
-            <p className="text-sm text-ink-muted">{t("PJ.simulate.lead")}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3 rounded-surface border border-border bg-surface p-4 shadow-sm">
-            <label className="grid gap-1 text-sm font-semibold">
-              {t("PJ.simulate.seed")}
-              <input
-                type="number"
-                className="min-h-11 w-24 rounded-control border border-border-control px-3"
-                value={pretendSeed}
-                onChange={(e) => setPretendSeed(Number(e.target.value) || 7)}
-              />
-            </label>
-            <label className="grid gap-1 text-sm font-semibold">
-              {t("PJ.simulate.scenario")}
-              <select
-                className="min-h-11 rounded-control border border-border-control px-3"
-                value={pretendScenario}
-                onChange={(e) => setPretendScenario(e.target.value as Scenario)}
-              >
-                <option value="welding">{t("PJ.simulate.welding")}</option>
-                <option value="automotive">{t("PJ.simulate.automotive")}</option>
-              </select>
-            </label>
-            <Button
-              type="button"
-              variant="edviduraPrimary"
-              size="edvidura"
-              onClick={() => setPretendRows(runPretendCohort(pretendSeed, pretendScenario))}
-            >
-              <Users className="size-4" />
-              {t("PJ.simulate.run")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="edvidura"
-              onClick={() => {
-                const task = PRACTICE_TASKS.find((x) => x.scenario === pretendScenario);
-                if (!task) return;
-                setTaskId(task.id);
-                setMediaRef(pretendScenario === "welding" ? "weld_uneven_bead_01.jpg" : "clip_miss_isolation.mp4");
-                submitEvidence(true);
-              }}
-            >
-              {t("PJ.simulate.submitPretend")}
-            </Button>
-          </div>
-          {!pretendRows.length ? (
-            <EmptyState title={t("PJ.simulate.empty")} help={t("PJ.simulate.emptyHint")} />
+          {!isInstructor ? (
+            <EmptyState title="Instructor only" help="Simulate pretend cohorts is staff-only." />
           ) : (
-            <ul className="grid gap-3 tablet:grid-cols-2">
-              {pretendRows.map((row) => (
-                <li key={row.type} className="rounded-surface border border-border bg-surface p-4 shadow-sm">
-                  <div className="font-bold text-ink">{row.type}</div>
-                  <div className="text-sm text-ink-muted">
-                    {t("PJ.simulate.stall")}: {row.stallStage || t("PJ.simulate.none")}
-                  </div>
-                  <div className="text-sm text-ink-muted">
-                    {t("PJ.simulate.decisions")}: {row.decisions} · {t("PJ.simulate.loops")}: {row.loops}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          {pretendQueue.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="font-heading font-bold text-ink">{t("PJ.simulate.expertQueue")}</h3>
-              {pretendQueue.map((item) => (
-                <ReviewCard
-                  key={item.id}
-                  item={item}
-                  history={[]}
-                  pretend
-                  onFinding={updateFinding}
-                  onNotes={(notes) =>
-                    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, inPersonNotes: notes } : i)))
+            <>
+              <div>
+                <h2 className="font-heading text-lg font-bold text-ink">{t("PJ.simulate.title")}</h2>
+                <p className="text-sm text-ink-muted">{t("PJ.simulate.lead")}</p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3 rounded-surface border border-border bg-surface p-4 shadow-sm">
+                <label className="grid gap-1 text-sm font-semibold">
+                  {t("PJ.simulate.seed")}
+                  <input
+                    type="number"
+                    className="min-h-11 w-24 rounded-control border border-border-control px-3"
+                    value={pretendSeed}
+                    onChange={(e) => setPretendSeed(Number(e.target.value) || 7)}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm font-semibold">
+                  {t("PJ.simulate.scenario")}
+                  <select
+                    className="min-h-11 rounded-control border border-border-control px-3"
+                    value={pretendScenario}
+                    onChange={(e) => setPretendScenario(e.target.value as Scenario)}
+                  >
+                    <option value="welding">{t("PJ.simulate.welding")}</option>
+                    <option value="automotive">{t("PJ.simulate.automotive")}</option>
+                  </select>
+                </label>
+                <Button
+                  type="button"
+                  variant="edviduraPrimary"
+                  size="edvidura"
+                  disabled={busy}
+                  onClick={() => setPretendRows(runPretendCohort(pretendSeed, pretendScenario))}
+                >
+                  <Users className="size-4" />
+                  {t("PJ.simulate.run")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="edvidura"
+                  disabled={busy || pretendScenario !== "welding"}
+                  title={
+                    pretendScenario !== "welding"
+                      ? "Live pretend submit is welding-first on App API"
+                      : undefined
                   }
-                  onDecide={(decision, message) => decide(item, decision, message)}
-                />
-              ))}
-            </div>
+                  onClick={() => {
+                    const task = WELDING_TASKS[0];
+                    if (!task) return;
+                    setTaskId(task.id);
+                    setMediaRef("weld_uneven_bead_01.jpg");
+                    submitEvidence(true);
+                  }}
+                >
+                  {t("PJ.simulate.submitPretend")}
+                </Button>
+              </div>
+              {!pretendRows.length ? (
+                <EmptyState title={t("PJ.simulate.empty")} help={t("PJ.simulate.emptyHint")} />
+              ) : (
+                <ul className="grid gap-3 tablet:grid-cols-2">
+                  {pretendRows.map((row) => (
+                    <li key={row.type} className="rounded-surface border border-border bg-surface p-4 shadow-sm">
+                      <div className="font-bold text-ink">{row.type}</div>
+                      <div className="text-sm text-ink-muted">
+                        {t("PJ.simulate.stall")}: {row.stallStage || t("PJ.simulate.none")}
+                      </div>
+                      <div className="text-sm text-ink-muted">
+                        {t("PJ.simulate.decisions")}: {row.decisions} · {t("PJ.simulate.loops")}: {row.loops}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {pretendQueue.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="font-heading font-bold text-ink">{t("PJ.simulate.expertQueue")}</h3>
+                  {pretendQueue.map((item) => (
+                    <ReviewCard
+                      key={item.id}
+                      item={item}
+                      history={[]}
+                      pretend
+                      busy={busy}
+                      onFinding={updateFinding}
+                      onNotes={(notes) =>
+                        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, inPersonNotes: notes } : i)))
+                      }
+                      onDecide={(decision, message) => decide(item, decision, message)}
+                    />
+                  ))}
+                </div>
+              )}
+              <p className="text-xs text-ink-muted">{t("PJ.simulate.note")}</p>
+            </>
           )}
-          <p className="text-xs text-ink-muted">{t("PJ.simulate.note")}</p>
         </section>
       )}
+    </div>
+  );
+}
+
+function MediaPreview({ mediaRef }: { mediaRef: string }) {
+  const label = mediaRef.trim() || "No media selected";
+  const unusable = /blur|dark|unusable/i.test(mediaRef);
+  const safety = /unsafe|ppe_missing/i.test(mediaRef);
+  return (
+    <div className="flex items-start gap-3 rounded-control border border-border bg-surface-container-low/40 px-3 py-3">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-control bg-surface text-secondary">
+        <ImageIcon className="size-5" />
+      </span>
+      <div className="min-w-0 space-y-1">
+        <p className="truncate text-sm font-semibold text-ink">{label}</p>
+        <p className="text-xs text-ink-muted">
+          {unusable
+            ? "Likely rejected — retake a clearer photo"
+            : safety
+              ? "May flag workshop safety for instructor review"
+              : "Photo preview stub — instructor still decides"}
+        </p>
+      </div>
     </div>
   );
 }
@@ -915,6 +985,7 @@ function ReviewCard({
   item,
   history,
   pretend,
+  busy,
   onFinding,
   onNotes,
   onDecide,
@@ -922,6 +993,7 @@ function ReviewCard({
   item: EvidenceItem;
   history: EvidenceItem[];
   pretend?: boolean;
+  busy?: boolean;
   onFinding: (itemId: string, findingIndex: number, action: FindingAction, editedNote?: string) => void;
   onNotes: (notes: string) => void;
   onDecide: (decision: Decision, message: string) => void;
@@ -963,6 +1035,7 @@ function ReviewCard({
           )}
         </div>
       </header>
+      <MediaPreview mediaRef={item.mediaRef} />
       {history.length > 0 && (
         <p className="text-xs text-ink-muted">{t("PJ.instructor.history", { count: history.length })}</p>
       )}
@@ -992,6 +1065,7 @@ function ReviewCard({
                   type="button"
                   size="sm"
                   variant={f.action === action ? "edviduraSecondary" : "outline"}
+                  disabled={busy}
                   onClick={() => {
                     if (action === "edit") {
                       const note = window.prompt(t("PJ.instructor.editPrompt"), f.editedNote || f.whatSeen);
@@ -1016,9 +1090,10 @@ function ReviewCard({
           value={item.inPersonNotes || ""}
           onChange={(e) => onNotes(e.target.value)}
           placeholder={t("PJ.instructor.inPersonHint")}
+          disabled={busy}
         />
       </label>
-      <DecideForm defaultMessage={draft} onDecide={onDecide} />
+      <DecideForm defaultMessage={draft} onDecide={onDecide} busy={Boolean(busy)} />
     </article>
   );
 }
@@ -1026,9 +1101,11 @@ function ReviewCard({
 function DecideForm({
   defaultMessage,
   onDecide,
+  busy = false,
 }: {
   defaultMessage: string;
   onDecide: (decision: Decision, message: string) => void;
+  busy?: boolean;
 }) {
   const [message, setMessage] = useState(defaultMessage);
   return (
@@ -1039,6 +1116,7 @@ function DecideForm({
           className="min-h-24 rounded-control border border-border-control bg-surface px-3 py-2"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
+          disabled={busy}
         />
       </label>
       <div className="flex flex-wrap gap-2">
@@ -1055,6 +1133,7 @@ function DecideForm({
             type="button"
             size="sm"
             variant={id === "reinforce" ? "edviduraPrimary" : "outline"}
+            disabled={busy}
             onClick={() => onDecide(id, message)}
           >
             {label}

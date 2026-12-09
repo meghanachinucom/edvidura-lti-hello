@@ -23,6 +23,8 @@ Take `app/modules/` + migrations into another project; provide `app.db` / `app.s
 | `app.modules.ai_assessment` | MCQs, 100+ test bank, PDF/MD export, essay grade vs instructor+RAG, simplify, suggestions | Assessment authoring |
 | `app.modules.ai_authoring` | D13 teacher SME authoring assistant (grounded drafts) | Authoring |
 | `app.modules.papermorph` | Full chapter PDF → Papermorph chapter + Edge narration + MP4 (`export.py`) | Lesson video studio |
+| `app.modules.practice_journey` | Welding-first evidence loop (submit→evaluate→decide) with RLS persistence | Scenario practice |
+
 | `app.modules.ai_tutor` | Student hints + Ask Vidura (citations, voice, shortcuts, clarify-once, integrity refuse, flashcards) | Tutoring — portable domain; routes stay thin |
 | `app.modules.jev` | TypeSafe Jev System One: coach on-topic/strategy + LLM cost routing + quiz coverage judge | AI gates |
 | `app.modules.skills` | C8 competency registry + D23 roles + D08 framework import / CAT mapper + 20+ TO question bank | Adaptive / gap / difference |
