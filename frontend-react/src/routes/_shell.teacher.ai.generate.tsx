@@ -13,6 +13,7 @@ import { draftQuestions } from "@/data/aiDrafts";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-07 AI generation preview, Test Bank Generator, and Policy Controls.
 export const Route = createFileRoute("/_shell/teacher/ai/generate")({
@@ -172,7 +173,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div>
         <div className="flex items-center justify-between gap-2">
           <PageHeading text={s("title")} />

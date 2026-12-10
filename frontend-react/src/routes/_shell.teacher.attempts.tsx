@@ -3,12 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertCircle,
   CheckCircle2,
-  Clock3,
   Download,
   Eye,
   Search,
   Sparkles,
-  XCircle,
 } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
@@ -39,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { UnifiedRubricGraderDrawer } from "@/components/enterprise/UnifiedRubricGraderDrawer";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/attempts")({
   head: () => ({
@@ -127,6 +126,7 @@ function Page() {
   const [inboundSource, setInboundSource] = useState("moodle-external");
   const [inboundIngesting, setInboundIngesting] = useState(false);
   const [inboundMessage, setInboundMessage] = useState<string | null>(null);
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
 
   const handleIngestGrade = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,22 +305,23 @@ function Page() {
     },
     {
       key: "integrity",
-      header: "Integrity Status",
-      cell: (row) => {
-        const clean = row.scorePercent >= 70;
-        return (
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
-              clean
-                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                : "bg-amber-50 text-amber-800 border-amber-200"
-            }`}
-          >
-            {clean ? <CheckCircle2 size={13} className="text-emerald-600" /> : <AlertCircle size={13} className="text-amber-600" />}
-            <span>{clean ? "Clean (100% Focused)" : "1 Focus Alert"}</span>
-          </span>
-        );
-      },
+      header: "Review flag",
+      cell: (row) => (
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
+            row.status === "review"
+              ? "bg-amber-50 text-amber-800 border-amber-200"
+              : "bg-surface-sunken text-ink-muted border-border"
+          }`}
+        >
+          {row.status === "review" ? (
+            <AlertCircle size={13} className="text-amber-600" />
+          ) : (
+            <CheckCircle2 size={13} className="text-ink-muted" />
+          )}
+          <span>{row.status === "review" ? "Needs review" : "No flag"}</span>
+        </span>
+      ),
     },
     { key: "points", header: s("colPoints"), cell: (row) => <span className="font-mono font-bold text-xs">{row.points} pts</span> },
     {
@@ -397,98 +398,133 @@ function Page() {
     setConfirmRow(null);
   };
 
-  const summaryCards = [
-    { label: s("synced"), count: syncedCount, icon: CheckCircle2, tone: "text-secondary" },
-    { label: s("review"), count: reviewCount, icon: AlertCircle, tone: "text-accent" },
-    { label: s("pending"), count: pendingCount, icon: Clock3, tone: "text-ink-muted" },
-  ];
-
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-col gap-4 tablet:flex-row tablet:items-start tablet:justify-between">
         <PageHeading
-          text="Class Results & Grading Hub"
-          context="Authoritative summative scores, double-blind peer grading rubrics, and LMS Gradebook sync."
+          text="Class Today"
+          context="Review attempts, grade open responses, and export scores for LMS sync."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-1.5 text-sm"}
+                onClick={() => setRubricGraderOpen(true)}
+              >
+                <Sparkles aria-hidden size={16} />
+                Grade
+              </button>
+              <button
+                type="button"
+                className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"}
+                onClick={downloadCsv}
+              >
+                <Download aria-hidden size={16} />
+                {s("csv")}
+              </button>
+            </div>
+          }
         />
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none inline-flex items-center gap-1.5"
-            onClick={() => setInboundOpen(true)}
-          >
-            <Download aria-hidden size={18} className="text-accent" />
-            Ingest Grade
-          </button>
-          <button
-            type="button"
-            className="btn-primary flex-1 tablet:flex-none inline-flex items-center gap-1.5"
-            onClick={() => setRubricGraderOpen(true)}
-          >
-            <Sparkles aria-hidden size={18} />
-            Unified Rubric Grader
-          </button>
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none inline-flex items-center gap-1.5"
-            onClick={() => setEssayGraderOpen(true)}
-          >
-            <Sparkles aria-hidden size={18} className="text-secondary" />
-            AI Essay Grader
-          </button>
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none"
-            onClick={() => setPreviewOpen(true)}
-          >
-            <Eye aria-hidden size={18} />
-            {s("preview")}
-          </button>
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none"
-            onClick={downloadCsv}
-          >
-            <Download aria-hidden size={18} />
-            {s("csv")}
-          </button>
-        </div>
       </div>
-      <p className="max-w-reading text-ink-muted">{s("guidance")}</p>
 
-      {/* 4 Top KPI Cards */}
-      <section aria-label="Class Performance KPIs" className="grid grid-cols-2 gap-3.5 tablet:grid-cols-4">
-        <article className="rounded-2xl border border-border border-l-4 border-l-secondary bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Class Average</p>
+      <section
+        aria-label="Class today summary"
+        className={`${DESIGN_PRESETS.card} flex flex-wrap items-center justify-between gap-3 border-secondary/20 bg-secondary/[0.03]`}
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Class today</p>
+          <p className="mt-0.5 font-heading text-base font-bold text-ink">
+            {rows.length} learners · {reviewCount} need review · {pendingCount} pending sync
+          </p>
+        </div>
+        <div className="relative">
+          <button
+            type="button"
+            className={DESIGN_PRESETS.btnSecondary + " text-xs"}
+            aria-expanded={moreToolsOpen}
+            onClick={() => setMoreToolsOpen((open) => !open)}
+          >
+            More tools
+          </button>
+          {moreToolsOpen && (
+            <div className="absolute right-0 z-20 mt-2 w-56 rounded-control border border-border bg-surface p-1 shadow-md">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-container-low"
+                onClick={() => {
+                  setEssayGraderOpen(true);
+                  setMoreToolsOpen(false);
+                }}
+              >
+                <Sparkles size={14} className="text-secondary" aria-hidden />
+                AI Essay Grader
+              </button>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-container-low"
+                onClick={() => {
+                  setInboundOpen(true);
+                  setMoreToolsOpen(false);
+                }}
+              >
+                <Download size={14} className="text-accent" aria-hidden />
+                Ingest grade
+              </button>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-container-low"
+                onClick={() => {
+                  setPreviewOpen(true);
+                  setMoreToolsOpen(false);
+                }}
+              >
+                <Eye size={14} aria-hidden />
+                {s("preview")}
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section aria-label="Class Performance KPIs" className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Class average</p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
-            <CountUp value={classMean} suffix="%" />
+            {rows.length ? <CountUp value={classMean} suffix="%" /> : "—"}
           </p>
           <div className="mt-2 h-1.5 w-full bg-border rounded-full overflow-hidden">
-            <div className="h-full bg-secondary rounded-full" style={{ width: `${classMean}%` }} />
+            <div className="h-full bg-secondary rounded-full" style={{ width: `${rows.length ? classMean : 0}%` }} />
           </div>
         </article>
 
-        <article className="rounded-2xl border border-border border-l-4 border-l-emerald-500 bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pass Rate</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-700">
-            <CountUp value={passRate} suffix="%" />
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pass rate</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            {gradedAttempts.length ? <CountUp value={passRate} suffix="%" /> : "—"}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {gradedAttempts.filter((a) => a.score / a.outOf >= 0.6).length} of {gradedAttempts.length} passed
+            {gradedAttempts.length
+              ? `${gradedAttempts.filter((a) => a.score / a.outOf >= 0.6).length} of ${gradedAttempts.length} passed`
+              : "No graded attempts yet"}
           </p>
         </article>
 
-        <article className="rounded-2xl border border-border border-l-4 border-l-accent bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pending Reviews</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-accent">
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pending reviews</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
             <CountUp value={reviewCount + pendingCount} />
           </p>
-          <p className="mt-1 text-xs text-ink-muted">{reviewCount} require manual rubric check</p>
+          <p className="mt-1 text-xs text-ink-muted">
+            {reviewCount} flagged · {pendingCount} awaiting sync
+          </p>
         </article>
 
-        <article className="rounded-2xl border border-border border-l-4 border-l-teal-600 bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Integrity Status</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-teal-800">98% Clean</p>
-          <p className="mt-1 text-xs text-ink-muted">Zero critical proctoring flags</p>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Learners submitted</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            <CountUp value={rows.length} />
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">{syncedCount} synced to LMS</p>
         </article>
       </section>
 

@@ -1,16 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Award,
-  CheckCircle2,
-  ShieldCheck,
-  RefreshCw,
-  Briefcase,
-  Target,
-  ArrowRight,
-  Sparkles,
-  Compass,
-} from "lucide-react";
+import { Award, CheckCircle2, RefreshCw, Briefcase, Target, ArrowRight } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
@@ -31,6 +21,7 @@ import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { VerifiableCredentialCard } from "@/components/enterprise/VerifiableCredentialCard";
 import { AcademicCreditCard } from "@/components/enterprise/AcademicCreditCard";
 import { SkillBenchmarkWidget } from "@/components/enterprise/SkillBenchmarkWidget";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-12 My analytics and Learner Skills Passport Hub.
 export const Route = createFileRoute("/_shell/learn/analytics")({
@@ -158,11 +149,11 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
           titleKey="pages.learnAnalytics"
-          context="Longitudinal performance metrics, learning engagement, verified credentials, and competency analytics."
+          context="Attempt history, credentials, and study goals from your learning record."
         />
         <div className="flex items-center gap-2">
           <PillTabs items={tabItems} active={activeTab} label="Analytics Navigation" />
@@ -174,43 +165,61 @@ function Page() {
           <p className="max-w-reading text-ink">{s("lead")}</p>
           <LearnerFocusAnalytics />
 
-          <section aria-label={s("summary")}>
-            <dl className="grid grid-cols-2 gap-4 tablet:flex tablet:flex-wrap tablet:gap-10">
-              {stats.map((x) => (
-                <div key={x.label} className="kpi-figure tablet:min-w-36">
-                  <dt className="text-sm text-ink-muted">{x.label}</dt>
-                  <dd>
-                    <CountUp value={x.value} />
-                  </dd>
-                  {x.value.endsWith("%") && (
-                    <div className="mt-2">
-                      <PercentageBar value={Number.parseFloat(x.value)} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </dl>
-            {rows.length > 0 && <p className="mt-3 text-ink">{s("passMark", { n: m.passMark })}</p>}
+          <section aria-label={s("summary")} className={DESIGN_PRESETS.kpiGrid}>
+            {stats.map((x) => (
+              <article key={x.label} className={DESIGN_PRESETS.kpiCard}>
+                <p className="text-sm text-ink-muted">{x.label}</p>
+                <p className="mt-1">
+                  <CountUp value={x.value} />
+                </p>
+                {x.value.endsWith("%") && (
+                  <div className="mt-2">
+                    <PercentageBar value={Number.parseFloat(x.value)} />
+                  </div>
+                )}
+              </article>
+            ))}
           </section>
+          {rows.length > 0 && <p className="text-ink">{s("passMark", { n: m.passMark })}</p>}
 
-          {rows.length > 0 && (
-            <BarChartTable
-              title={s("recent")}
-              summary={s("passMark", { n: m.passMark })}
-              rows={[...rows]
-                .reverse()
-                .map((a) => ({ label: quizTitle(a.quizId), value: Math.round(pct(a)) }))}
-              colLabel={t("LR-03.colQuiz")}
-              valueLabel={t("LR-03.colScore")}
-              format={(v) => `${v}%`}
-              percentage
+          {rows.length > 0 ? (
+            <>
+              <BarChartTable
+                title={s("recent")}
+                summary={s("passMark", { n: m.passMark })}
+                rows={[...rows]
+                  .reverse()
+                  .map((a) => ({ label: quizTitle(a.quizId), value: Math.round(pct(a)) }))}
+                colLabel={t("LR-03.colQuiz")}
+                valueLabel={t("LR-03.colScore")}
+                format={(v) => `${v}%`}
+                percentage
+              />
+              <DataTable
+                caption={s("recent")}
+                columns={columns}
+                rows={rows}
+                rowKey={(a) => a.id}
+              />
+            </>
+          ) : (
+            <EmptyState
+              title="No attempts yet"
+              help="Take a practice or graded quiz to see scores and trends here."
+              action={
+                <Link to="/quiz" className={DESIGN_PRESETS.btnPrimary}>
+                  {s("takeQuiz")}
+                </Link>
+              }
             />
           )}
 
           <div className="flex flex-col gap-2 tablet:flex-row tablet:flex-wrap tablet:items-center tablet:gap-4">
-            <Link to="/quiz" className="btn-primary">
-              {s("takeQuiz")}
-            </Link>
+            {rows.length > 0 && (
+              <Link to="/quiz" className={DESIGN_PRESETS.btnPrimary}>
+                {s("takeQuiz")}
+              </Link>
+            )}
             <Link to="/learn/gap" className="inline-flex min-h-11 items-center text-ink underline">
               {s("plan")}
             </Link>
@@ -266,34 +275,40 @@ function Page() {
             {passportLoading && !passportData ? (
               <p className="mt-4 text-sm text-ink-muted">Loading your skills credentials...</p>
             ) : (
-              <div className="mt-6 grid gap-4 tablet:grid-cols-3">
-                <div className="rounded-surface border border-border p-4 bg-surface">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Verified Competencies
+              <div className={`mt-6 ${DESIGN_PRESETS.kpiGrid}`}>
+                <article className={DESIGN_PRESETS.kpiCard}>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Verified competencies
                   </span>
                   <p className="mt-2 text-2xl font-bold text-ink">
-                    {catData?.competencies?.length ?? 8}
+                    {catData?.competencies?.length != null
+                      ? catData.competencies.length
+                      : passportData
+                        ? "—"
+                        : "—"}
                   </p>
-                  <p className="text-xs text-ink-muted mt-1">Industrial benchmark certified</p>
-                </div>
-                <div className="rounded-surface border border-border p-4 bg-surface">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Passport Status
+                  <p className="mt-1 text-xs text-ink-muted">From passport / CAT when available</p>
+                </article>
+                <article className={DESIGN_PRESETS.kpiCard}>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Passport status
                   </span>
-                  <p className="mt-2 text-2xl font-bold text-success">Active & Compliant</p>
-                  <p className="text-xs text-ink-muted mt-1">Tamper-proof verifiable credential</p>
-                </div>
-                <div className="rounded-surface border border-border p-4 bg-surface">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Remediation Required
+                  <p className="mt-2 text-2xl font-bold text-ink">
+                    {passportData ? "Loaded" : "—"}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-muted">Credential payload from API</p>
+                </article>
+                <article className={DESIGN_PRESETS.kpiCard}>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Below pass mark
                   </span>
-                  <p className="mt-2 text-2xl font-bold text-secondary">{below} Topics</p>
-                  <p className="text-xs text-ink-muted mt-1">
+                  <p className="mt-2 text-2xl font-bold text-ink">{below}</p>
+                  <p className="mt-1 text-xs text-ink-muted">
                     <Link to="/learn/gap" className="underline">
-                      View personalized study plan
+                      View study plan
                     </Link>
                   </p>
-                </div>
+                </article>
               </div>
             )}
           </div>

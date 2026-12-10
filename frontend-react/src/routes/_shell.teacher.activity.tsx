@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { LiveEventStreamViewer } from "@/components/enterprise/LiveEventStreamViewer";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-04 Activity: Pure Real-Time Learning Event Feed
 export const Route = createFileRoute("/_shell/teacher/activity")({
@@ -20,13 +21,12 @@ export const Route = createFileRoute("/_shell/teacher/activity")({
 
 function Page() {
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <PageHeading
-        text="Real-Time Learning Event Feed"
-        context="Authoritative live telemetry, formative question masteries, checkpoint completions, and student engagement."
+        text="Class activity"
+        context="Live learning events for your classes — quiz progress, reading, and coach sessions."
       />
 
-      {/* Pure Hero: Real-Time Telemetry & Event Stream Viewer */}
       <LiveEventStreamViewer />
     </div>
   );

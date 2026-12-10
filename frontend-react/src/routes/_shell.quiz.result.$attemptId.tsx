@@ -18,6 +18,7 @@ import { downloadBlob } from "@/lib/download";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-06 Quiz result.
 export const Route = createFileRoute("/_shell/quiz/result/$attemptId")({
@@ -102,7 +103,7 @@ function Page() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-content px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <LoadingSkeleton count={4} />
       </div>
     );
@@ -167,7 +168,7 @@ function Result({ attempt }: { attempt: Attempt }) {
   const scorePercent = Math.round((score / maxScore) * 100);
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div>
         <PageHeading text={s("title")} context={quizTitle(attempt.quizId)} />
         <p className="mt-4 font-heading text-[28px] font-extrabold leading-tight text-metric">
@@ -254,20 +255,23 @@ function Result({ attempt }: { attempt: Attempt }) {
         )}
       </section>
 
-      <section aria-labelledby="next-steps" className="space-y-4">
-        <h2 id="next-steps" className="font-heading text-[22px] text-ink">
+      <section aria-labelledby="next-steps" className={`${DESIGN_PRESETS.card} space-y-4`}>
+        <h2 id="next-steps" className="font-heading text-xl font-extrabold text-ink">
           {s("nextSteps")}
         </h2>
-        {missed && <LoopStepper current={1} />}
-        {!missed && <p className="text-ink">{s("allRight")}</p>}
-        <div className="flex flex-col gap-3 tablet:flex-row tablet:flex-wrap">
-          <Link to="/active-quizzes" className="btn-primary">
+        {missed ? (
+          <LoopStepper current={1} />
+        ) : (
+          <p className="text-ink-muted">{s("allRight")}</p>
+        )}
+        <div className="flex flex-col gap-2 tablet:flex-row tablet:flex-wrap">
+          <Link to={missed ? "/learn/gap" : "/lessons"} className={DESIGN_PRESETS.btnPrimary}>
+            {missed ? s("fullPlan") : "Continue lessons"}
+          </Link>
+          <Link to="/active-quizzes" className={DESIGN_PRESETS.btnSecondary}>
             {s("retryMissed")}
           </Link>
-          <Link to="/learn/gap" className="btn-secondary">
-            {s("fullPlan")}
-          </Link>
-          <Link to="/learn/coach" className="btn-secondary">
+          <Link to="/learn/coach" className={DESIGN_PRESETS.btnSecondary}>
             {s("coach")}
           </Link>
         </div>

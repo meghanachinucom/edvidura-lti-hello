@@ -21,6 +21,7 @@ import { PageHeading } from "@/components/shared/PageHeading";
 import { useRole } from "@/components/shell/RoleContext";
 import { VoiceInputButton } from "@/components/shared/VoiceControls";
 import { api } from "@/lib/api";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/workspace/$featureId")({
   component: WorkspaceFeatureScreen,
@@ -115,7 +116,7 @@ export function WorkspaceFeatureScreen() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <PageHeading text="Connecting Workspace Capability..." />
         <div className="flex h-64 items-center justify-center rounded-surface border border-border bg-surface">
           <RefreshCw className="size-6 animate-spin text-secondary" />
@@ -126,7 +127,7 @@ export function WorkspaceFeatureScreen() {
 
   if (!feature) {
     return (
-      <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <PageHeading text={`Workspace Capability: ${featureId}`} />
         <div className="rounded-surface border border-border bg-surface p-8 text-center">
           <Sparkles className="mx-auto size-10 text-secondary mb-3" />
@@ -146,7 +147,7 @@ export function WorkspaceFeatureScreen() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       {/* Header and Category Badge */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

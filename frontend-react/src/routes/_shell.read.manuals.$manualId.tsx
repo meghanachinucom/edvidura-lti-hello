@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptEbook, adaptChapters, type BackendManualDetail } from "@/lib/adapters";
 import { ChapterDoubtTutorDrawer } from "@/components/enterprise/ChapterDoubtTutorDrawer";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-16 Standalone reader (read-only).
 export const Route = createFileRoute("/_shell/read/manuals/$manualId")({
@@ -76,7 +77,7 @@ function Page() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-content px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <LoadingSkeleton count={6} />
       </div>
     );

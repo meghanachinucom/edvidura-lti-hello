@@ -8,6 +8,7 @@ import { checkpointQuiz } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-08 AI hint. Never reveals the correct answer.
 export const Route = createFileRoute("/_shell/learn/ai/hint")({
@@ -60,7 +61,7 @@ function Page() {
     setPhase("error");
   };
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex items-center justify-between">
         <Link
           to="/quiz/result/$attemptId"

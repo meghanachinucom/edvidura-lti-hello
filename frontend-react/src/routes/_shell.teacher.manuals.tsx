@@ -38,6 +38,7 @@ import { manualRecords, type ManualRecord } from "@/data/manualVersions";
 import { mockState } from "@/data/mockState";
 import { formatIST } from "@/lib/time";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/manuals")({
   head: () => ({
@@ -193,11 +194,24 @@ function Page() {
   const activeReaders = 220;
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-col gap-4 tablet:flex-row tablet:items-center tablet:justify-between border-b border-border pb-4">
         <PageHeading
-          text="eBook Publishing Studio"
-          context="Create, edit, convert PDFs, and publish interactive multi-chapter digital textbooks for Class 8."
+          text="Manuals"
+          context="Publish eBooks for learners. Lessons stay under Content; drafting tools under Studio."
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/teacher/content"
+                className={DESIGN_PRESETS.btnSecondary + " text-xs"}
+              >
+                Content
+              </Link>
+              <Link to="/teacher/studio" className={DESIGN_PRESETS.btnSecondary + " text-xs"}>
+                Studio
+              </Link>
+            </div>
+          }
         />
         <div className="flex flex-wrap gap-2.5">
           <button
@@ -206,10 +220,10 @@ function Page() {
               setMsg(null);
               setMode("create");
             }}
-            className="btn-primary inline-flex items-center gap-1.5 text-xs font-bold py-2.5 px-4 shadow-xs"
+            className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-1.5 text-xs"}
           >
-            <PlusCircle size={15} />
-            <span>+ Create New eBook (Rich-Text)</span>
+            <PlusCircle size={15} aria-hidden />
+            <span>New eBook</span>
           </button>
           <button
             type="button"
@@ -217,45 +231,42 @@ function Page() {
               setMsg(null);
               setMode("import");
             }}
-            className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold py-2.5 px-3.5 border-secondary/40 text-secondary bg-secondary/5 hover:bg-secondary/10"
+            className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-xs"}
           >
-            <Sparkles size={15} />
-            <span>Upload & Convert PDF</span>
+            <Sparkles size={15} aria-hidden />
+            <span>Upload PDF</span>
           </button>
           <Link
             to="/manuals"
-            className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold py-2.5 px-3.5"
+            className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-xs"}
           >
-            <Library size={15} />
-            <span>Student Reader View</span>
+            <Library size={15} aria-hidden />
+            <span>Learner view</span>
           </Link>
         </div>
       </div>
 
-      {/* 3 KPI Summary Cards */}
-      <section aria-label="eBook Studio KPIs" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <article className="rounded-2xl border border-border border-l-4 border-l-secondary bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Published Textbooks</p>
+      <section aria-label="Manual KPIs" className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Published</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{publishedCount}</p>
+          <p className="mt-1 text-xs text-ink-muted">Live manuals</p>
+        </article>
+
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Chapters</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{totalChapters}</p>
+          <p className="mt-1 text-xs text-ink-muted">Across published manuals</p>
+        </article>
+
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Active readers</p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
-            {publishedCount} Textbooks
+            {activeReaders > 0 ? activeReaders : "—"}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">Fully interactive with formative concept checks</p>
-        </article>
-
-        <article className="rounded-2xl border border-border border-l-4 border-l-emerald-500 bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Total Chapters</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-800">
-            {totalChapters} Chapters
+          <p className="mt-1 text-xs text-ink-muted">
+            {activeReaders > 0 ? "From reading telemetry" : "No reader counts yet"}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">With synchronous audio narration & doubt assistant</p>
-        </article>
-
-        <article className="rounded-2xl border border-border border-l-4 border-l-accent bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Active Readers</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-accent">
-            {activeReaders} Learners
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">Enrolled in Class 8 sections with reading telemetry</p>
         </article>
       </section>
 

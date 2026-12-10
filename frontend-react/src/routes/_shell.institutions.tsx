@@ -2,36 +2,33 @@ import { useEffect, useState, useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Building2,
-  ExternalLink,
   PlusCircle,
   Search,
   Radio,
   Users,
-  GraduationCap,
   CheckCircle2,
-  Clock,
   ArrowRight,
-  School,
 } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { api } from "@/lib/api";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/institutions")({
   head: () => ({
     meta: [
-      { title: "Multi-Campus Institutions Directory" + t("app.titleSuffix") },
+      { title: "Campus directory" + t("app.titleSuffix") },
       {
         name: "description",
-        content: "Directory of partner schools, campus deployments, and LTI 1.3 LMS bindings.",
+        content: "Setup directory for partner campuses and LTI 1.3 LMS bindings.",
       },
       {
         property: "og:title",
-        content: "Multi-Campus Institutions Directory" + t("app.titleSuffix"),
+        content: "Campus directory" + t("app.titleSuffix"),
       },
       {
         property: "og:description",
-        content: "Directory of partner schools, campus deployments, and LTI 1.3 LMS bindings.",
+        content: "Setup directory for partner campuses and LTI 1.3 LMS bindings.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -134,108 +131,117 @@ export function MultiCampusDirectoryPage() {
   const activeLtiCount = campuses.filter((c) => c.status === "Active").length;
   const syncedBlueprints = campuses.filter((c) => c.blueprintSynced).length;
 
+  const onboardingCount = campuses.filter((c) => c.status === "Onboarding").length;
+
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHeading
-          text="Multi-Campus Institutions Directory"
-          context="Institutional network management, campus blueprint deployments, and LTI 1.3 LMS integration status."
-        />
-        <div className="flex items-center gap-2">
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <PageHeading
+        text="Campus directory"
+        context="Setup for partner campuses and LTI 1.3 bindings. Available under More — not day-to-day navigation."
+        action={
           <Link
             to="/onboard"
-            className="btn-primary inline-flex items-center gap-1.5 text-xs font-bold shadow-xs"
+            className={`${DESIGN_PRESETS.btnPrimary} inline-flex items-center gap-1.5 text-xs`}
           >
-            <PlusCircle size={15} />
-            <span>+ Onboard Institution</span>
+            <PlusCircle size={15} aria-hidden />
+            <span>Onboard institution</span>
           </Link>
-        </div>
-      </div>
+        }
+      />
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+      <div className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Total Campuses
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Campuses
             </span>
-            <Building2 size={18} className="text-secondary" />
+            <Building2 size={16} className="text-ink-muted" aria-hidden />
           </div>
           <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{totalCampuses}</p>
-          <span className="text-xs text-ink-muted font-medium">Affiliated Partner Campuses</span>
-        </div>
+          <span className="text-xs text-ink-muted">In this directory</span>
+        </article>
 
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <article className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Total Learners
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Learners
             </span>
-            <Users size={18} className="text-teal-700" />
+            <Users size={16} className="text-ink-muted" aria-hidden />
           </div>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-teal-800">{totalLearners}</p>
-          <span className="text-xs text-ink-muted font-medium">Across Network Classes</span>
-        </div>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{totalLearners}</p>
+          <span className="text-xs text-ink-muted">Across listed campuses</span>
+        </article>
 
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <article className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Synced Blueprints
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Synced blueprints
             </span>
-            <CheckCircle2 size={18} className="text-emerald-700" />
+            <CheckCircle2 size={16} className="text-ink-muted" aria-hidden />
           </div>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-800">
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
             {syncedBlueprints} / {totalCampuses}
           </p>
-          <span className="text-xs text-ink-muted font-medium">Master Curriculum Synced</span>
-        </div>
+          <span className="text-xs text-ink-muted">Curriculum sync status</span>
+        </article>
 
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <article className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Active LTI Connections
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Active LTI
             </span>
-            <Radio size={18} className="text-emerald-600" />
+            <Radio size={16} className="text-ink-muted" aria-hidden />
           </div>
           <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{activeLtiCount}</p>
-          <span className="text-xs text-ink-muted font-medium">IMS Global 1.3 Certified</span>
-        </div>
+          <span className="text-xs text-ink-muted">LTI 1.3 connections</span>
+        </article>
       </div>
 
-      {/* Search & Status Filter */}
-      <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className={`${DESIGN_PRESETS.sectionCard} space-y-3`}>
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
+            <Search
+              size={16}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+              aria-hidden
+            />
             <input
-              type="text"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search campuses by name, code, or city..."
-              className="w-full min-h-10 rounded-control border border-border bg-page-bg pl-9 pr-3 text-xs sm:text-sm text-ink outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
+              placeholder="Search campuses by name, code, or city…"
+              className={`${DESIGN_PRESETS.input} pl-9`}
             />
           </div>
 
-          <div className="flex items-center rounded-control border border-border bg-page-bg p-0.5 text-xs font-semibold">
+          <div
+            role="group"
+            aria-label="Filter campuses by status"
+            className="flex items-center rounded-control border border-border bg-page-bg p-0.5 text-xs font-semibold"
+          >
             <button
               type="button"
+              aria-pressed={statusFilter === "all"}
               onClick={() => setStatusFilter("all")}
-              className={`px-3 py-1.5 rounded-control transition-all ${statusFilter === "all" ? "bg-surface font-bold text-ink shadow-2xs" : "text-ink-muted hover:text-ink"}`}
+              className={`rounded-control px-3 py-1.5 transition-all ${statusFilter === "all" ? "bg-surface font-bold text-ink" : "text-ink-muted hover:text-ink"}`}
             >
               All ({campuses.length})
             </button>
             <button
               type="button"
+              aria-pressed={statusFilter === "Active"}
               onClick={() => setStatusFilter("Active")}
-              className={`px-3 py-1.5 rounded-control transition-all ${statusFilter === "Active" ? "bg-emerald-50 text-emerald-800 font-bold shadow-2xs" : "text-ink-muted hover:text-ink"}`}
+              className={`rounded-control px-3 py-1.5 transition-all ${statusFilter === "Active" ? "bg-surface font-bold text-ink" : "text-ink-muted hover:text-ink"}`}
             >
               Active ({activeLtiCount})
             </button>
             <button
               type="button"
+              aria-pressed={statusFilter === "Onboarding"}
               onClick={() => setStatusFilter("Onboarding")}
-              className={`px-3 py-1.5 rounded-control transition-all ${statusFilter === "Onboarding" ? "bg-amber-50 text-amber-800 font-bold shadow-2xs" : "text-ink-muted hover:text-ink"}`}
+              className={`rounded-control px-3 py-1.5 transition-all ${statusFilter === "Onboarding" ? "bg-surface font-bold text-ink" : "text-ink-muted hover:text-ink"}`}
             >
-              Onboarding (1)
+              Onboarding ({onboardingCount})
             </button>
           </div>
         </div>
@@ -303,13 +309,13 @@ export function MultiCampusDirectoryPage() {
               </div>
             </div>
 
-            <div className="pt-4 mt-3 border-t border-border flex items-center justify-between">
+            <div className="mt-3 flex items-center justify-between border-t border-border pt-4">
               <Link
                 to="/institution-detail"
-                className="btn-primary text-xs font-bold w-full justify-center inline-flex items-center gap-1.5 py-2"
+                className={`${DESIGN_PRESETS.btnPrimary} inline-flex w-full items-center justify-center gap-1.5 py-2 text-xs`}
               >
-                <span>Inspect Campus Profile</span>
-                <ArrowRight size={13} />
+                <span>Open campus profile</span>
+                <ArrowRight size={13} aria-hidden />
               </Link>
             </div>
           </div>

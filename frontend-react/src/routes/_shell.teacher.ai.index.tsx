@@ -16,6 +16,7 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/ai/")({
   head: () => ({
@@ -173,7 +174,7 @@ export function TeacherAIWorkspacePage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <PageHeading
           text="Instructor AI Tools Workspace"
@@ -188,6 +189,58 @@ export function TeacherAIWorkspacePage() {
           </Link>
         </div>
       </div>
+
+      <section aria-label="AI tool routes" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {(
+          [
+            {
+              to: "/teacher/ai/generate" as const,
+              label: "Generate quiz",
+              hint: "Question bank",
+              Icon: HelpCircle,
+            },
+            {
+              to: "/teacher/ai/simplify" as const,
+              label: "Simplify",
+              hint: "Reading level",
+              Icon: BookOpen,
+            },
+            {
+              to: "/teacher/ai/author" as const,
+              label: "Author assist",
+              hint: "SME drafting",
+              Icon: FileText,
+            },
+            {
+              to: "/teacher/ai/grade-assist" as const,
+              label: "Grade assist",
+              hint: "Rubric help",
+              Icon: CheckCircle2,
+            },
+            {
+              to: "/teacher/ai/remediation" as const,
+              label: "Remediation",
+              hint: "Gap plans",
+              Icon: RotateCcw,
+            },
+          ] as const
+        ).map(({ to, label, hint, Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className={`${DESIGN_PRESETS.card} flex items-center gap-3 hover:border-secondary/40 transition-colors`}
+          >
+            <span className="flex size-9 items-center justify-center rounded-control bg-secondary-container text-secondary">
+              <Icon size={16} aria-hidden />
+            </span>
+            <span>
+              <span className="block text-sm font-bold text-ink">{label}</span>
+              <span className="block text-xs text-ink-muted">{hint}</span>
+            </span>
+            <ArrowRight size={14} className="ml-auto text-ink-muted" aria-hidden />
+          </Link>
+        ))}
+      </section>
 
       {/* 3 Main Action Tabs */}
       <div className="flex border-b border-border text-sm font-semibold">

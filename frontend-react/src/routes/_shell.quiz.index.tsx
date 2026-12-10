@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, CheckCircle2, XCircle, Clock, Award, ChevronDown, ChevronUp, Sparkles, AlertCircle } from "lucide-react";
+import { ChevronRight, CheckCircle2, Clock, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { AccessUnavailable } from "@/components/shared/AccessUnavailable";
@@ -18,6 +18,7 @@ import { AlgorithmicPracticeCard } from "@/components/enterprise/AlgorithmicPrac
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
 import { PeerReviewStudio } from "@/components/enterprise/PeerReviewStudio";
 import { formatIST } from "@/lib/time";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/quiz/")({
   head: () => ({
@@ -82,7 +83,7 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
   );
   const [ghostCoachBlocked, setGhostCoachBlocked] = useState(false);
   const [ghostCoachMsg, setGhostCoachMsg] = useState<string>("");
-  const [showBreakdown, setShowBreakdown] = useState(false);
+  const [showPracticeTools, setShowPracticeTools] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -128,7 +129,6 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
   }, []);
 
   if (q.gate === "unavailable") return <AccessUnavailable />;
-  const done = lessons.filter((l) => l.markedDone).length;
   const gradedAttempts = attempts.filter((a) => a.kind === "graded");
   const lastGraded = gradedAttempts.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0] || attempts[0];
   const next = lessons.find((l) => !l.markedDone && l.kind !== "quiz");
@@ -137,24 +137,21 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
   const isPassed = scorePct >= 70;
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
-      {/* Top Header */}
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
           text={checkpointQuiz.title}
-          context="Linear equations and Cartesian coordinate system mastery checkpoint."
+          context="Take the graded checkpoint, or practice without submitting a score."
         />
         <QuizModeBadge kind={q.gateType} />
       </div>
 
-      {/* Rich Quiz Attempt History & Performance Panel */}
       {lastGraded && (
-        <section aria-label="Latest Attempt Performance" className="rounded-2xl border border-border bg-surface p-6 shadow-xs space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-4">
+        <section aria-label="Latest attempt" className={`${DESIGN_PRESETS.card} space-y-4`}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              {/* Circular Score Badge */}
               <div
-                className={`flex size-14 shrink-0 items-center justify-center rounded-2xl font-heading font-extrabold text-xl shadow-xs border ${
+                className={`flex size-14 shrink-0 items-center justify-center rounded-control font-heading font-extrabold text-xl border ${
                   isPassed
                     ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                     : "bg-amber-50 text-amber-800 border-amber-300"
@@ -165,8 +162,8 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
 
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                    Latest Graded Checkpoint
+                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Latest graded attempt
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
@@ -175,98 +172,29 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
                         : "bg-amber-100 text-amber-800 border-amber-300"
                     }`}
                   >
-                    {isPassed ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
-                    {isPassed ? "Passed · Certified" : "Needs Review"}
+                    {isPassed ? <CheckCircle2 size={12} aria-hidden /> : <AlertCircle size={12} aria-hidden />}
+                    {isPassed ? "Passed" : "Needs review"}
                   </span>
                 </div>
-                <h3 className="text-base sm:text-lg font-heading font-extrabold text-ink">
-                  Score: {lastGraded.score} of {lastGraded.outOf || 5} Questions Correct
+                <h3 className="text-base font-heading font-extrabold text-ink">
+                  {lastGraded.score} of {lastGraded.outOf || 5} correct
                 </h3>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-ink-muted">
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-ink-muted">
               <div className="flex items-center gap-1.5">
-                <Clock size={14} className="text-secondary" />
-                <span>Submitted: {formatIST(lastGraded.submittedAt)}</span>
+                <Clock size={14} className="text-secondary" aria-hidden />
+                <span>Submitted {formatIST(lastGraded.submittedAt)}</span>
               </div>
-              <div className="flex items-center gap-1.5 bg-surface-sunken px-3 py-1.5 rounded-lg border border-border">
-                <span>Duration: 12m 45s</span>
-              </div>
+              <Link
+                to="/quiz/result/$attemptId"
+                params={{ attemptId: lastGraded.id }}
+                className={DESIGN_PRESETS.btnSecondary + " text-xs"}
+              >
+                View full result
+              </Link>
             </div>
-          </div>
-
-          {/* Interactive Review Breakdown Toggle */}
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => setShowBreakdown((prev) => !prev)}
-              className="inline-flex items-center gap-2 text-xs font-bold text-secondary hover:text-secondary-hover transition"
-            >
-              <span>{showBreakdown ? "Hide Question Breakdown" : "Review Question Breakdown"}</span>
-              {showBreakdown ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            </button>
-
-            {showBreakdown && (
-              <div className="space-y-2 pt-2 border-t border-border animate-in fade-in duration-200">
-                {[
-                  {
-                    q: "1. Solve 3x + 12 = 45. What is the value of x?",
-                    ans: "x = 11",
-                    correct: true,
-                    time: "1m 12s",
-                  },
-                  {
-                    q: "2. Which operation eliminates +7 on the left side of 2x + 7 = 19?",
-                    ans: "Subtract 7 from both sides",
-                    correct: true,
-                    time: "48s",
-                  },
-                  {
-                    q: "3. If 5(x - 4) = 30, what is the first step in reverse PEMDAS?",
-                    ans: "Divide both sides by 5 or distribute",
-                    correct: true,
-                    time: "1m 40s",
-                  },
-                  {
-                    q: "4. Verify balance equilibrium for x = 6 in 4x - 8 = 16.",
-                    ans: "4(6) - 8 = 24 - 8 = 16 (LHS = RHS)",
-                    correct: true,
-                    time: "1m 05s",
-                  },
-                  {
-                    q: "5. Find the slope of the line representing y = 3x - 5.",
-                    ans: "m = 3",
-                    correct: lastGraded.score >= 5,
-                    time: "2m 10s",
-                  },
-                ].map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start justify-between gap-4 p-3 rounded-xl bg-page-bg border border-border text-xs"
-                  >
-                    <div className="space-y-1">
-                      <p className="font-semibold text-ink">{item.q}</p>
-                      <p className="text-ink-muted">
-                        Selected Answer: <span className="font-mono text-ink font-bold">{item.ans}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-ink-muted text-[11px]">{item.time}</span>
-                      {item.correct ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                          <CheckCircle2 size={12} /> Correct
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-red-700 font-bold bg-red-50 px-2 py-0.5 rounded-md border border-red-200">
-                          <XCircle size={12} /> Review Needed
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </section>
       )}
@@ -345,16 +273,34 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
         </div>
       )}
 
-      {/* Enterprise Suite: Integrity Proctoring Monitor */}
-      <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
+      <section className={DESIGN_PRESETS.card}>
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-3 text-left"
+          aria-expanded={showPracticeTools}
+          onClick={() => setShowPracticeTools((open) => !open)}
+        >
+          <div>
+            <p className="font-heading text-sm font-bold text-ink">More practice tools</p>
+            <p className="text-xs text-ink-muted">
+              Optional integrity, algorithmic practice, and peer review widgets.
+            </p>
+          </div>
+          {showPracticeTools ? (
+            <ChevronUp size={18} className="shrink-0 text-ink-muted" aria-hidden />
+          ) : (
+            <ChevronDown size={18} className="shrink-0 text-ink-muted" aria-hidden />
+          )}
+        </button>
+        {showPracticeTools && (
+          <div className="mt-4 space-y-6 border-t border-border pt-4">
+            <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
+            <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
+            <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
+          </div>
+        )}
+      </section>
 
-      {/* Enterprise Suite: Algorithmic Math Generator */}
-      <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
-
-      {/* Enterprise Suite: Double-Blind Calibrated Peer Review */}
-      <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
-
-      {/* Other Resources */}
       <section aria-labelledby="gate-other" className="pt-2 border-t border-border">
         <h2 id="gate-other" className="font-heading text-sm font-bold text-ink mb-2">
           {s("other")}
@@ -368,6 +314,11 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
           <li>
             <Link to="/manuals" className="inline-flex min-h-11 items-center text-secondary hover:underline">
               {s("ebooks")}
+            </Link>
+          </li>
+          <li>
+            <Link to="/active-quizzes" className="inline-flex min-h-11 items-center text-secondary hover:underline">
+              Attempt history
             </Link>
           </li>
         </ul>

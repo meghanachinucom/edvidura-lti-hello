@@ -1,23 +1,14 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  Download,
-  BarChart3,
-  TrendingUp,
-  Award,
-  Users,
-  CheckCircle2,
-  BookOpen,
-  GraduationCap,
-  Sparkles,
-} from "lucide-react";
+import { Download, TrendingUp, Award, Users, BookOpen, GraduationCap } from "lucide-react";
 import { t } from "@/i18n";
 import { downloadBlob } from "@/lib/download";
 import { PageHeading } from "@/components/shared/PageHeading";
-import { CountUp } from "@/components/shared/CountUp";
-import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
+import { DataTable, type Column } from "@/components/shared/DataTable";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/school-admin/analytics")({
   head: () => ({
@@ -362,13 +353,13 @@ export function AdminAnalyticsDashboardPage() {
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     downloadBlob(
       new Blob([csvContent], { type: "text/csv;charset=utf-8" }),
-      "riverside-grade-analytics.csv",
+      "grade-analytics.csv",
     );
   };
 
   const exportJson = () => {
     const payload = {
-      institution: "Riverside High School",
+      institution: "School",
       academicYear: "2026–27",
       exportedAt: new Date().toISOString(),
       schoolAvgMastery: `${Math.round(liveKpis?.avgPercent ?? 0)}%`,
@@ -378,120 +369,151 @@ export function AdminAnalyticsDashboardPage() {
     };
     downloadBlob(
       new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }),
-      "riverside-executive-summary.json",
+      "school-analytics-summary.json",
     );
   };
 
-  return (
-    <div className="mx-auto w-full max-w-content space-y-7 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHeading
-          text="Institutional Analytics Dashboard"
-          context="School-wide academic trends across Grades 1–10, syllabus adoption, and faculty turnaround benchmarks."
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold"
-          >
-            <Download size={14} />
-            <span>Export Executive Summary (CSV)</span>
-          </button>
-          <button
-            type="button"
-            onClick={exportJson}
-            className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold"
-          >
-            <Download size={14} />
-            <span>Export JSON</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Top KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              School Avg Mastery
-            </span>
-            <TrendingUp size={18} className="text-secondary" />
+  const gradeColumns: Column<GradeMetric>[] = [
+    {
+      key: "code",
+      header: "Section",
+      cell: (g) => <span className="font-mono text-xs font-semibold text-ink">{g.code}</span>,
+    },
+    { key: "grade", header: "Grade", cell: (g) => <span className="font-medium text-ink">{g.grade}</span> },
+    {
+      key: "leadTeacher",
+      header: "Lead teacher",
+      cell: (g) => <span className="text-ink-muted">{g.leadTeacher}</span>,
+    },
+    {
+      key: "students",
+      header: "Students",
+      cell: (g) => <span className="font-medium text-ink">{g.students}</span>,
+    },
+    {
+      key: "avgScore",
+      header: "Average score",
+      cell: (g) => (
+        <div className="flex items-center gap-2">
+          <div className="h-2 w-16 overflow-hidden rounded-full bg-border" aria-hidden>
+            <div className="h-full rounded-full bg-secondary" style={{ width: `${g.avgScore}%` }} />
           </div>
-          <p className="mt-2 font-heading text-2xl sm:text-3xl font-extrabold text-ink">
+          <span className="text-xs font-semibold text-ink">{g.avgScore}%</span>
+        </div>
+      ),
+    },
+    {
+      key: "passRate",
+      header: "Pass rate",
+      cell: (g) => <span className="font-semibold text-ink">{g.passRate}%</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (g) => <span className="text-xs font-semibold text-ink">{g.status}</span>,
+    },
+  ];
+
+  return (
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <PageHeading
+        text="School analytics"
+        context="Grade performance, learner activity, and faculty turnaround from school operations data."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={exportCsv}
+              className={`${DESIGN_PRESETS.btnSecondary} inline-flex items-center gap-1.5 text-xs`}
+            >
+              <Download size={14} aria-hidden />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={exportJson}
+              className={`${DESIGN_PRESETS.btnSecondary} inline-flex items-center gap-1.5 text-xs`}
+            >
+              <Download size={14} aria-hidden />
+              <span>Export JSON</span>
+            </button>
+          </div>
+        }
+      />
+
+      <div className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              School avg mastery
+            </span>
+            <TrendingUp size={16} className="text-ink-muted" aria-hidden />
+          </div>
+          <p className="mt-2 font-heading text-2xl font-extrabold text-ink">
             {liveKpis ? `${Math.round(liveKpis.avgPercent)}%` : loading ? "…" : "—"}
           </p>
-          <span className="text-xs text-ink-muted font-medium">
+          <span className="text-xs text-ink-muted">
             {liveKpis
               ? `${liveKpis.attemptCount} attempts · ${liveKpis.passCount} passes`
-              : "From App API analytics"}
+              : "From analytics API"}
           </span>
-        </div>
+        </article>
 
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <article className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Active Weekly Learners
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Active learners
             </span>
-            <Users size={18} className="text-teal-700" />
+            <Users size={16} className="text-ink-muted" aria-hidden />
           </div>
-          <p className="mt-2 font-heading text-2xl sm:text-3xl font-extrabold text-teal-800">
+          <p className="mt-2 font-heading text-2xl font-extrabold text-ink">
             {liveKpis
               ? String(liveKpis.learnerCount)
               : gradeMetrics.reduce((n, g) => n + g.students, 0) || (loading ? "…" : "0")}
           </p>
-          <span className="text-xs text-ink-muted font-medium">
-            From GET /students + analytics
-          </span>
-        </div>
+          <span className="text-xs text-ink-muted">From roster and analytics</span>
+        </article>
 
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <article className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              eBook & Lab Adoption
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              eBook & lab adoption
             </span>
-            <BookOpen size={18} className="text-emerald-700" />
+            <BookOpen size={16} className="text-ink-muted" aria-hidden />
           </div>
-          <p className="mt-2 font-heading text-2xl sm:text-3xl font-extrabold text-emerald-800">
-            94%
-          </p>
-          <span className="text-xs text-ink-muted font-medium">Interactive Readers & 3D Labs</span>
-        </div>
+          <p className="mt-2 font-heading text-2xl font-extrabold text-ink">—</p>
+          <span className="text-xs text-ink-muted">Not available from analytics API yet</span>
+        </article>
 
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <article className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Statutory Compliance
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Compliance score
             </span>
-            <Award size={18} className="text-amber-600" />
+            <Award size={16} className="text-ink-muted" aria-hidden />
           </div>
-          <p className="mt-2 font-heading text-2xl sm:text-3xl font-extrabold text-ink">98%</p>
-          <span className="text-xs text-ink-muted font-medium">
-            Safety Credentials & Filings Current
-          </span>
-        </div>
+          <p className="mt-2 font-heading text-2xl font-extrabold text-ink">—</p>
+          <span className="text-xs text-ink-muted">Not available from analytics API yet</span>
+        </article>
       </div>
 
-      {/* Grade-by-Grade Performance Table (Grades 1–10) */}
-      <div className="rounded-surface border border-border bg-surface p-5 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
+      <section className={`${DESIGN_PRESETS.sectionCard} space-y-4`}>
+        <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-heading font-bold text-base text-ink">
-              Grade-by-Grade Academic Performance (Grades 1–10)
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Live metrics across all 10 Riverside High School grade cohorts.
-            </p>
+            <h2 className="font-heading text-base font-bold text-ink">Grade performance</h2>
+            <p className="text-xs text-ink-muted">Class cohorts currently linked to this school.</p>
           </div>
-
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-ink-muted">Filter Grade:</label>
+            <label htmlFor="grade-filter" className="text-xs font-semibold text-ink-muted">
+              Filter grade
+            </label>
             <select
+              id="grade-filter"
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="rounded-control border border-border bg-page-bg px-2.5 py-1 text-xs font-bold text-ink outline-none"
+              className={DESIGN_PRESETS.select + " w-auto min-w-[10rem] text-xs"}
             >
-              <option value="all">All Grades (1–10)</option>
+              <option value="all">All grades</option>
               {gradeMetrics.map((g) => (
                 <option key={g.code} value={g.code}>
                   {g.grade} ({g.code})
@@ -501,101 +523,61 @@ export function AdminAnalyticsDashboardPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-border bg-page-bg/60 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                <th className="py-2.5 px-3">Section Code</th>
-                <th className="py-2.5 px-3">Grade Level</th>
-                <th className="py-2.5 px-3">Lead Teacher</th>
-                <th className="py-2.5 px-3">Students</th>
-                <th className="py-2.5 px-3">Average Score</th>
-                <th className="py-2.5 px-3">Quiz Pass Rate</th>
-                <th className="py-2.5 px-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filteredGrades.map((g) => (
-                <tr key={g.code} className="hover:bg-page-bg/40 transition-colors">
-                  <td className="py-3 px-3 font-mono font-bold text-secondary text-xs">{g.code}</td>
-                  <td className="py-3 px-3 font-bold text-ink">{g.grade}</td>
-                  <td className="py-3 px-3 text-ink-muted font-medium">{g.leadTeacher}</td>
-                  <td className="py-3 px-3 text-ink font-semibold">{g.students}</td>
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-20 bg-slate-200 rounded-full h-2 overflow-hidden">
-                        <div
-                          className="bg-secondary h-full rounded-full"
-                          style={{ width: `${g.avgScore}%` }}
-                        />
-                      </div>
-                      <span className="font-bold text-xs">{g.avgScore}%</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3 font-bold text-emerald-700">{g.passRate}%</td>
-                  <td className="py-3 px-3">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${
-                        g.status === "Exceeding"
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                          : g.status === "On Track"
-                            ? "bg-teal-50 text-teal-800 border-teal-200"
-                            : "bg-amber-50 text-amber-800 border-amber-200"
-                      }`}
-                    >
-                      {g.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <DataTable
+          caption="Grade-by-grade academic performance"
+          columns={gradeColumns}
+          rows={filteredGrades}
+          rowKey={(g) => g.code}
+          empty={
+            <EmptyState
+              title="No grade metrics yet"
+              help="Class performance appears here once classes and analytics are available."
+            />
+          }
+        />
+      </section>
 
-      {/* Faculty Engagement & Grading Turnaround Summary */}
-      <div className="rounded-surface border border-border bg-surface p-5 shadow-2xs space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
+      <section className={`${DESIGN_PRESETS.sectionCard} space-y-4`}>
+        <div className="flex flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-lg bg-teal-50 text-teal-700">
-              <GraduationCap size={18} />
-            </span>
+            <GraduationCap size={18} className="text-ink-muted" aria-hidden />
             <div>
-              <h2 className="font-heading font-bold text-base text-ink">
-                Faculty Engagement & Grading Turnaround
+              <h2 className="font-heading text-base font-bold text-ink">
+                Faculty engagement & turnaround
               </h2>
               <p className="text-xs text-ink-muted">
-                10 certified faculty members across Grades 1–10.
+                {facultyMetrics.length
+                  ? `${facultyMetrics.length} teachers in the current roster.`
+                  : "Teachers appear here when the roster is available."}
               </p>
             </div>
           </div>
-          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-            Average Turnaround: 1.4 Hours
-          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {facultyMetrics.map((f) => (
-            <div
-              key={f.id}
-              className="rounded-control border border-border bg-page-bg p-3.5 space-y-1.5 hover:border-secondary/40 transition-all"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-ink-muted">{f.id}</span>
-                <span className="text-xs font-bold text-emerald-700">{f.activeRate} Active</span>
+        {facultyMetrics.length === 0 ? (
+          <EmptyState
+            title="No faculty metrics yet"
+            help="Teacher engagement data appears after the faculty roster loads."
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {facultyMetrics.map((f) => (
+              <div key={f.id} className={`${DESIGN_PRESETS.card} space-y-1.5 p-3.5`}>
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-semibold text-ink-muted">{f.id}</span>
+                  <span className="text-xs font-medium text-ink-muted">{f.activeRate} active</span>
+                </div>
+                <h3 className="truncate font-heading text-sm font-bold text-ink">{f.name}</h3>
+                <p className="text-xs text-ink-muted">{f.grade}</p>
+                <div className="flex items-center justify-between border-t border-border pt-1.5 text-xs text-ink-muted">
+                  <span>Avg turnaround</span>
+                  <span className="font-semibold text-ink">{f.turnaroundHours}</span>
+                </div>
               </div>
-              <h4 className="font-heading font-bold text-xs sm:text-sm text-ink truncate">
-                {f.name}
-              </h4>
-              <p className="text-xs text-secondary font-medium">{f.grade}</p>
-              <div className="pt-1.5 border-t border-border flex items-center justify-between text-xs text-ink-muted">
-                <span>Avg Turnaround:</span>
-                <span className="font-bold text-ink">{f.turnaroundHours}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

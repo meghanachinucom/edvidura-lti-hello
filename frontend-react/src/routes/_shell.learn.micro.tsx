@@ -25,6 +25,7 @@ import { reels, type Reel } from "@/data/reels";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-11 Micro-learning and Pravachana Episodic Audio Series Hub.
 export const Route = createFileRoute("/_shell/learn/micro")({
@@ -234,11 +235,11 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-4 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
           titleKey="pages.micro"
-          context="Bite-sized 60-second video concepts, interactive audio reels, and rapid audio-visual refreshers."
+          context="Short concept reels and audio episodes for quick refresh."
         />
         <div className="flex items-center gap-2">
           <PillTabs items={tabItems} active={activeTab} label="Micro Learning Navigation" />
@@ -247,37 +248,39 @@ function Page() {
 
       {activeTab === "reels" && (
         <>
-          {/* Category Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 justify-center pb-2">
-            {[
-              "All",
-              "Class 8 Algebra",
-              "Physical Science",
-              "Railways Safety",
-              "Digital & AI",
-              "Life Values",
-            ].map((cat) => {
-              const count =
-                cat === "All" ? baseList.length : baseList.filter((r) => r.category === cat).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    go(0);
-                  }}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                    selectedCategory === cat
-                      ? "bg-secondary text-white shadow-xs"
-                      : "bg-surface border border-slate-200 text-slate-600 hover:text-secondary hover:border-secondary"
-                  }`}
-                >
-                  <span>{cat}</span>
-                  <span className="ml-1 opacity-75 text-xs">({count})</span>
-                </button>
-              );
-            })}
+          <div
+            role="group"
+            aria-label="Filter reels by category"
+            className="flex flex-wrap items-center gap-1.5 pb-2"
+          >
+            {(["All", ...Array.from(new Set(baseList.map((r) => r.category).filter(Boolean)))] as string[]).map(
+              (cat) => {
+                const count =
+                  cat === "All"
+                    ? baseList.length
+                    : baseList.filter((r) => r.category === cat).length;
+                const pressed = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    aria-pressed={pressed}
+                    onClick={() => {
+                      setSelectedCategory(cat);
+                      go(0);
+                    }}
+                    className={`rounded-control px-3 py-1.5 text-xs font-semibold transition-all border ${
+                      pressed
+                        ? "bg-secondary text-white border-secondary"
+                        : "bg-surface border-border text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    <span>{cat}</span>
+                    <span className="ml-1 opacity-75">({count})</span>
+                  </button>
+                );
+              },
+            )}
           </div>
 
           {!reel ? (
@@ -297,7 +300,7 @@ function Page() {
                   if (Math.abs(d) > 50) go(i + (d > 0 ? 1 : -1));
                   startY.current = null;
                 }}
-                className="mx-auto flex w-full max-w-md flex-col justify-between rounded-3xl border border-slate-200 bg-surface p-6 text-slate-900 shadow-lg min-h-[560px]"
+                className={`${DESIGN_PRESETS.card} mx-auto flex w-full max-w-md flex-col justify-between min-h-[min(560px,70vh)]`}
               >
                 {/* Reel Header & Audio Bar */}
                 <div className="space-y-3">

@@ -4,8 +4,8 @@ import { t } from "@/i18n";
 import { questionFailRates, skillGaps } from "@/data/teacherInsights";
 
 /**
- * M4 Quiet Class Radar: item fail rates as bars. Hover or focus a bar to see
- * the exact percentage. Counts and rates only — never learner names.
+ * M4 Quiet Class Radar: item fail rates as bars with always-visible values.
+ * Counts and rates only — never learner names.
  */
 export function QuietClassRadar({
   onSkillHighlight,
@@ -27,7 +27,6 @@ export function QuietClassRadar({
         {questionFailRates.map((q) => (
           <li
             key={q.id}
-            className="group/radar"
             onMouseEnter={() => onSkillHighlight?.(q.skillCode)}
             onMouseLeave={() => onSkillHighlight?.(null)}
             onFocus={() => onSkillHighlight?.(q.skillCode)}
@@ -37,24 +36,22 @@ export function QuietClassRadar({
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-ink">{q.label}</span>
+              <span className="tabular-nums text-sm font-semibold text-ink">
+                {s("radarPct", { pct: q.failRate })}
+              </span>
             </div>
             <div
               tabIndex={0}
               role="img"
               aria-label={s("radarBar", { label: q.label, pct: q.failRate })}
-              title={s("radarPct", { pct: q.failRate })}
-              className="group mt-1 h-6 w-full rounded-surface bg-page-bg outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="mt-1 h-6 w-full rounded-surface bg-page-bg outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <div
-                className="flex h-full items-center rounded-surface bg-accent px-2"
-                style={{ width: `${q.failRate}%` }}
-              >
-                <span className="text-sm font-semibold text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
-                  {s("radarPct", { pct: q.failRate })}
-                </span>
-              </div>
+                className="h-full rounded-surface bg-accent"
+                style={{ width: `${Math.max(q.failRate, 2)}%` }}
+              />
             </div>
-            <div className="mt-1 flex min-h-8 flex-wrap items-center gap-x-3 text-sm invisible group-hover/radar:visible group-focus-within/radar:visible">
+            <div className="mt-1 flex min-h-8 flex-wrap items-center gap-x-3 text-sm">
               <span className="font-semibold text-accent">
                 {skillGaps.find((skill) => skill.code === q.skillCode)?.title}
               </span>
@@ -68,6 +65,33 @@ export function QuietClassRadar({
           </li>
         ))}
       </ul>
+      <table className="mt-4 w-full border-collapse text-sm text-ink">
+        <caption className="sr-only">{s("radarTitle")}</caption>
+        <thead>
+          <tr className="border-b border-border text-left">
+            <th scope="col" className="py-2 pr-2 font-semibold">
+              Item
+            </th>
+            <th scope="col" className="py-2 pr-2 font-semibold">
+              Skill
+            </th>
+            <th scope="col" className="py-2 font-semibold">
+              Fail rate
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {questionFailRates.map((q) => (
+            <tr key={`row-${q.id}`} className="border-b border-border last:border-0">
+              <td className="py-2 pr-2">{q.label}</td>
+              <td className="py-2 pr-2">
+                {skillGaps.find((skill) => skill.code === q.skillCode)?.title ?? q.skillCode}
+              </td>
+              <td className="py-2 tabular-nums">{s("radarPct", { pct: q.failRate })}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

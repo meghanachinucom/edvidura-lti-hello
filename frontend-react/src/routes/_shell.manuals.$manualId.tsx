@@ -9,6 +9,7 @@ import { ebookChapters, type Chapter } from "@/data/ebookContent";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 import {
   adaptEbook,
   adaptChapters,
@@ -85,7 +86,7 @@ function Page() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-content px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <LoadingSkeleton count={6} />
       </div>
     );

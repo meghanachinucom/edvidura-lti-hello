@@ -197,7 +197,10 @@
     "menu": "Menu",
     "closeMenu": "Close menu",
     "backToMoodle": "Back to Moodle",
-    "primary": "Main",
+    "primary": "Primary navigation",
+    "primarySection": "Daily",
+    "moreSection": "More",
+    "openFullCoach": "Open full Ask Vidura",
     "signOut": "Sign out"
   },
   "sidebar": {
@@ -318,9 +321,6 @@
       "open": "Show details",
       "title": "Details"
     },
-    "tabs": {
-      "label": "Quick links"
-    },
     "moodleStatus": {
       "sent": "Sent to Moodle",
       "waiting": "Waiting to send",
@@ -334,13 +334,23 @@
       "quiz": "Quiz"
     },
     "scoreOf": "{n} of 5",
+    "tabs": {
+      "label": "Primary tabs"
+    },
     "learnerTabs": {
-      "dashboard": "Dashboard",
+      "dashboard": "Home",
       "lessons": "Lessons",
-      "xrLabs": "3D Spatial Labs",
+      "xrLabs": "Labs",
       "quizzes": "Quizzes",
-      "plan": "My plan",
+      "plan": "Plan",
       "coach": "Coach"
+    },
+    "teacherTabs": {
+      "results": "Results",
+      "content": "Content",
+      "analytics": "Analytics",
+      "ai": "AI",
+      "directory": "Students"
     },
     "quizMode": {
       "practice": "Practice lane — questions unique to you",
@@ -1427,8 +1437,9 @@
   },
   "SA-tabs": {
     "home": "Home",
-    "instructors": "Instructors",
+    "instructors": "Teachers",
     "classes": "Classes",
+    "students": "Students",
     "analytics": "Analytics"
   },
   "SA-01": {

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
 import { mapApiEvidence, mapApiLearner } from "@/lib/practiceJourneyApi";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 import {
   FINDING_SKILL_MAP,
   MEDIA_PRESETS,
@@ -341,8 +342,20 @@ function PracticeJourneyPage() {
   const guide = PROGRAMME.photoGuide;
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
-      <PageHeading text={t("PJ.title")} subtitle={t("PJ.lead")} />
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <PageHeading
+        text={t("PJ.title")}
+        subtitle={`${t("PJ.lead")} Workshop track — separate from classroom lessons and quizzes.`}
+      />
+      <div className={`${DESIGN_PRESETS.card} border-secondary/25 bg-secondary/[0.03] text-sm text-ink-muted`}>
+        <span className="inline-flex items-center gap-2 font-semibold text-ink">
+          <HardHat size={16} className="text-secondary" aria-hidden />
+          Workshop practice track
+        </span>
+        <p className="mt-1">
+          Evidence, instructor review, and welding scenarios live here. Course lessons stay under Lessons.
+        </p>
+      </div>
       {loading && (
         <p className="rounded-surface border border-border bg-surface px-4 py-3 text-sm text-ink-muted">
           Loading practice journey…

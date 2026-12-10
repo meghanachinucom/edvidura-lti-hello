@@ -1,4 +1,4 @@
-import { useEffect, useState, useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Box,
@@ -22,10 +22,12 @@ import {
 } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { VirtualTransferReadiness } from "@/components/enterprise/VirtualTransferReadiness";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/xr-store")({
   head: () => ({
@@ -109,11 +111,7 @@ function mapXrCategory(raw: string): XrLabItem["category"] {
 function mapXrLab(app: any): XrLabItem {
   const id = String(app.id || app.slug || "xr-lab");
   const category = mapXrCategory(String(app.category || app.kind || ""));
-  let interactiveLabType: XrLabItem["interactiveLabType"];
-  if (id.includes("cartesian") || category === "spatial-math") interactiveLabType = "cartesian";
-  else if (id.includes("circuit") || category === "physics-lab") interactiveLabType = "circuit";
-  else if (category === "geometry-ar" || String(app.kind) === "ar") interactiveLabType = "ar-checklist";
-  return {
+  const item: XrLabItem = {
     id,
     name: String(app.name || "XR Lab"),
     category,
@@ -123,8 +121,12 @@ function mapXrLab(app: any): XrLabItem {
     headsetReady: Boolean(
       app.compatibility?.webxr ?? app.compatibility?.metaQuest ?? app.headsetReady ?? true,
     ),
-    interactiveLabType,
   };
+  if (id.includes("cartesian") || category === "spatial-math") item.interactiveLabType = "cartesian";
+  else if (id.includes("circuit") || category === "physics-lab") item.interactiveLabType = "circuit";
+  else if (category === "geometry-ar" || String(app.kind) === "ar")
+    item.interactiveLabType = "ar-checklist";
+  return item;
 }
 
 export function XrStorePage() {
@@ -133,6 +135,8 @@ export function XrStorePage() {
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [selectedLab, setSelectedLab] = useState<XrLabItem | null>(null);
+  const labDialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(labDialogRef, Boolean(selectedLab), () => setSelectedLab(null));
   const [labs, setLabs] = useState<XrLabItem[]>(() => (seedFallbackEnabled() ? XR_LABS : []));
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
@@ -214,7 +218,7 @@ export function XrStorePage() {
   // Dedicated Instructor Lab Management & Telemetry View
   if (isInstructor) {
     return (
-      <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <PageHeading
             text="3D Spatial Labs Management & Class Telemetry"
@@ -479,24 +483,37 @@ export function XrStorePage() {
 
         {/* Modal preview when teacher clicks preview */}
         {selectedLab && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
-            <div className="flex flex-col w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-3xl bg-surface border border-border shadow-2xl">
-              <div className="flex items-center justify-between p-5 border-b border-border bg-page-bg">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
+            <div
+              ref={labDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="xr-lab-preview-title"
+              tabIndex={-1}
+              className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-surface border border-border bg-surface shadow-xl outline-none"
+            >
+              <div className="flex items-center justify-between border-b border-border bg-page-bg p-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                    <Rotate3d size={22} />
+                  <div className="flex size-10 items-center justify-center rounded-surface bg-secondary/10 text-secondary">
+                    <Rotate3d size={22} aria-hidden />
                   </div>
                   <div>
-                    <h3 className="font-heading text-lg font-bold text-ink">{selectedLab.name}</h3>
+                    <h3
+                      id="xr-lab-preview-title"
+                      className="font-heading text-lg font-bold text-ink"
+                    >
+                      {selectedLab.name}
+                    </h3>
                     <p className="text-xs text-ink-muted">{selectedLab.tagline}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedLab(null)}
-                  className="p-1.5 rounded-xl text-ink-muted hover:bg-surface transition"
+                  className="rounded-control p-1.5 text-ink-muted transition hover:bg-surface hover:text-ink"
+                  aria-label="Close lab preview"
                 >
-                  <X size={20} />
+                  <X size={20} aria-hidden />
                 </button>
               </div>
               <div className="p-6 overflow-y-auto space-y-4">
@@ -518,16 +535,16 @@ export function XrStorePage() {
 
   // Learner View (Alice Nguyen)
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       {/* Unified Standard Page Heading */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
-          text="3D Spatial Labs & XR Store"
-          context="Hands-on WebGL and WebXR simulations designed for Chrome, Meta Quest, and spatial touchscreens."
+          text="3D labs & XR store"
+          context="WebXR and WebGL labs for classroom and headset practice."
         />
-        <div className="flex items-center gap-2 rounded-2xl bg-surface border border-border px-4 py-2 text-xs font-semibold text-ink shadow-xs">
-          <Glasses size={18} className="text-amber-600" />
-          <span>Meta Quest & WebXR Ready</span>
+        <div className="inline-flex items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink">
+          <Glasses size={16} className="text-ink-muted" aria-hidden />
+          <span>WebXR ready</span>
         </div>
       </div>
 
@@ -537,37 +554,37 @@ export function XrStorePage() {
         </p>
       )}
 
-      {/* Hero Experience Card */}
       {labs[0] && (
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white shadow-xl">
-        <div className="absolute inset-0">
-          <img
-            src={labs[0].heroImage}
-            alt="Hero Lab"
-            className="w-full h-full object-cover opacity-35 filter blur-xs"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/80 to-transparent" />
-        </div>
-        <div className="relative z-10 p-6 tablet:p-10 max-w-xl space-y-4">
-          <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">
-            Featured Interactive Lab
-          </span>
-          <h2 className="font-heading text-2xl tablet:text-3xl font-bold text-white">
-            {labs[0].name}
-          </h2>
-          <p className="text-xs tablet:text-sm text-slate-300">{labs[0].tagline}</p>
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              id="launch-3d-lab-btn"
-              type="button"
-              onClick={() => setSelectedLab(labs[0]!)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-amber-500 px-6 py-3 font-bold text-slate-950 hover:bg-amber-400 transition shadow-lg"
-            >
-              <Rotate3d size={18} /> Launch 3D Lab Simulation
-            </button>
+        <section className={`${DESIGN_PRESETS.sectionCard} overflow-hidden p-0`}>
+          <div className="grid tablet:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="relative min-h-44 bg-page-bg">
+              <img
+                src={labs[0].heroImage}
+                alt=""
+                className="h-full w-full object-cover opacity-80"
+              />
+            </div>
+            <div className="flex flex-col justify-center space-y-3 p-5 tablet:p-6">
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                Featured lab
+              </span>
+              <h2 className="font-heading text-xl font-bold text-ink tablet:text-2xl">
+                {labs[0].name}
+              </h2>
+              <p className="text-sm text-ink-muted">{labs[0].tagline}</p>
+              <div className="pt-1">
+                <button
+                  id="launch-3d-lab-btn"
+                  type="button"
+                  onClick={() => setSelectedLab(labs[0]!)}
+                  className={`${DESIGN_PRESETS.btnPrimary} inline-flex items-center gap-2`}
+                >
+                  <Rotate3d size={18} aria-hidden /> Launch lab
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </section>
       )}
 
       {/* Live Interactive Cartesian Coordinate Lab Workbench */}
@@ -781,9 +798,9 @@ export function XrStorePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedLab(lab)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition shadow-sm"
+                  className={`${DESIGN_PRESETS.btnPrimary} inline-flex items-center gap-1.5 text-xs`}
                 >
-                  <Play size={12} fill="currentColor" /> Open Lab
+                  <Play size={12} fill="currentColor" aria-hidden /> Open lab
                 </button>
               </div>
             </div>
@@ -796,25 +813,38 @@ export function XrStorePage() {
 
       {/* Interactive Modal View */}
       {selectedLab && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
-          <div className="flex flex-col w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-3xl bg-surface border border-border shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
+          <div
+            ref={labDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="xr-lab-interactive-title"
+            tabIndex={-1}
+            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-surface border border-border bg-surface shadow-xl outline-none"
+          >
             {/* Header */}
-            <div className="flex items-center justify-between p-5 border-b border-border bg-page-bg">
+            <div className="flex items-center justify-between border-b border-border bg-page-bg p-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                  <Rotate3d size={22} />
+                <div className="flex size-10 items-center justify-center rounded-surface bg-secondary/10 text-secondary">
+                  <Rotate3d size={22} aria-hidden />
                 </div>
                 <div>
-                  <h3 className="font-heading text-lg font-bold text-ink">{selectedLab.name}</h3>
+                  <h3
+                    id="xr-lab-interactive-title"
+                    className="font-heading text-lg font-bold text-ink"
+                  >
+                    {selectedLab.name}
+                  </h3>
                   <p className="text-xs text-ink-muted">{selectedLab.tagline}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedLab(null)}
-                className="p-1.5 rounded-xl text-ink-muted hover:bg-surface transition"
+                className="rounded-control p-1.5 text-ink-muted transition hover:bg-surface hover:text-ink"
+                aria-label="Close lab"
               >
-                <X size={20} />
+                <X size={20} aria-hidden />
               </button>
             </div>
 

@@ -553,13 +553,8 @@ main dl.flex dd {
 }
 
 .chart-bar-value {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.chart-bar:hover .chart-bar-value,
-.chart-bar:focus .chart-bar-value {
   opacity: 1;
+  pointer-events: none;
 }
 
 .gradient-accent {

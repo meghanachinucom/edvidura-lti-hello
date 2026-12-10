@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { Award, Brain, MessageCircle, Sparkles, X } from "lucide-react";
 import { getLocaleBcp47, t, useLocale, type Locale } from "@/i18n";
 import { useFocusTrap } from "@/components/shared/useFocusTrap";
@@ -14,7 +15,7 @@ import {
 } from "@/data/askVidura";
 import { api } from "@/lib/api";
 
-// M2 Ask Vidura side panel. Learner role only with guided Socratic scaffolding.
+// M2 Ask Vidura — quick panel from FAB; full experience lives at /learn/coach.
 const s = (k: string) => t(`M2.${k}`);
 
 interface Turn {
@@ -25,6 +26,13 @@ interface Turn {
   masteryLevel?: number | undefined;
 }
 
+/**
+ * Phase 0 coach model:
+ * - FAB opens this quick panel (preserves panel coach API / chips / voice).
+ * - Hidden on /learn/coach by AppShell (full page is canonical).
+ * - Panel links to full Ask Vidura page for the complete skill-tree experience.
+ * - FAB sits above the mobile bottom tab bar (`bottom-20` on phones).
+ */
 export function AskViduraPanel() {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -46,7 +54,7 @@ export function AskViduraPanel() {
         type="button"
         onClick={open}
         aria-expanded={mounted}
-        className="btn-primary fixed bottom-4 right-4 z-40 shadow-md flex items-center gap-2"
+        className="btn-primary fixed bottom-20 right-4 z-40 flex items-center gap-2 shadow-md tablet:bottom-6"
       >
         <MessageCircle aria-hidden size={18} />
         {s("button")}
@@ -161,6 +169,13 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
             </span>
           </div>
           <p className="text-xs text-ink-muted">{s("scope")}</p>
+          <Link
+            to="/learn/coach"
+            onClick={onClose}
+            className="mt-1 inline-flex text-xs font-semibold text-secondary hover:underline"
+          >
+            {t("nav.openFullCoach")}
+          </Link>
         </div>
         <button type="button" onClick={onClose} aria-label={s("close")} className="icon-btn">
           <X aria-hidden size={20} />

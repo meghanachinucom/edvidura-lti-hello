@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { PlusCircle, Users, BookOpen, RefreshCw, Send } from "lucide-react";
+import { PlusCircle, Users, BookOpen, RefreshCw, Send, X } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
@@ -8,6 +8,7 @@ import { DataTable, type Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AccessUnavailable } from "@/components/shared/AccessUnavailable";
 import { StatusBanner } from "@/components/shared/StatusBanner";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
 import type { BackendClassRoster } from "@/lib/adapters";
@@ -15,6 +16,7 @@ import { learners } from "@/data/people";
 import { classAttempts, myAttempts } from "@/data/attempts";
 import { mockState } from "@/data/mockState";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-18 Learner directory, Study Groups, and Group Assignments Hub.
 export const Route = createFileRoute("/_shell/student-directory")({
@@ -77,6 +79,8 @@ function Page() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<"all" | "Active" | "Needs Focus" | "Excelling">("all");
   const [selectedStudent, setSelectedStudent] = useState<DirectoryStudent | null>(null);
+  const studentDrawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(studentDrawerRef, Boolean(selectedStudent), () => setSelectedStudent(null));
   const [remoteRows, setRemoteRows] = useState<any[] | null>(null);
 
   // Groups state
@@ -302,7 +306,7 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <PageHeading text={s("title")} />
@@ -372,85 +376,103 @@ function Page() {
             const totalPages = Math.ceil(filtered.length / pageSize) || 1;
             const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
+            const directoryColumns: Column<DirectoryStudent>[] = [
+              {
+                key: "student",
+                header: "Student",
+                cell: (st) => (
+                  <span>
+                    <span className="block font-heading font-bold text-sm text-ink">{st.name}</span>
+                    <span className="block font-mono text-[11px] text-ink-muted">{st.studentCode}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "progress",
+                header: "Progress",
+                cell: (st) => (
+                  <span className="block min-w-28">
+                    <span className="block text-xs font-semibold mb-1">{st.progressPct}%</span>
+                    <span className="block h-1.5 w-full rounded-full bg-border overflow-hidden">
+                      <span
+                        className="block h-full bg-secondary rounded-full"
+                        style={{ width: `${st.progressPct}%` }}
+                      />
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "lessons",
+                header: "Lessons",
+                cell: (st) => <span className="font-mono text-xs">{st.lessonsDone}</span>,
+              },
+              {
+                key: "quiz",
+                header: "Quiz avg",
+                cell: (st) => <span className="font-heading font-bold text-sm">{st.quizAvg}%</span>,
+              },
+              {
+                key: "tier",
+                header: "Mastery",
+                cell: (st) => (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink">
+                    <span aria-hidden>
+                      {st.masteryTier === "Advanced"
+                        ? "●●●"
+                        : st.masteryTier === "Proficient"
+                          ? "●●○"
+                          : "●○○"}
+                    </span>
+                    {st.masteryTier}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                cell: (st) => (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <span aria-hidden>
+                      {st.status === "Needs Focus"
+                        ? "!"
+                        : st.status === "Excelling"
+                          ? "★"
+                          : "•"}
+                    </span>
+                    {st.status}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                cell: (st) => (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudent(st)}
+                    className={DESIGN_PRESETS.btnPrimary + " text-xs py-1 px-3"}
+                  >
+                    View details
+                  </button>
+                ),
+              },
+            ];
+
             return (
               <div className="space-y-4">
-                <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-sunken text-ink font-bold border-b border-border">
-                      <tr>
-                        <th className="p-3.5">Student Name & ID</th>
-                        <th className="p-3.5">Curriculum Progress</th>
-                        <th className="p-3.5">Lessons Done</th>
-                        <th className="p-3.5">Quiz Average</th>
-                        <th className="p-3.5">Mastery Tier</th>
-                        <th className="p-3.5">Status</th>
-                        <th className="p-3.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border text-ink">
-                      {paged.map((st) => (
-                        <tr key={st.id} className="hover:bg-page-bg/60 transition-colors">
-                          <td className="p-3.5">
-                            <div className="font-heading font-bold text-sm text-ink">{st.name}</div>
-                            <div className="font-mono text-[11px] text-ink-muted">{st.studentCode}</div>
-                          </td>
-                          <td className="p-3.5 min-w-36">
-                            <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                              <span>{st.progressPct}%</span>
-                            </div>
-                            <div className="w-full h-1.5 rounded-full bg-border overflow-hidden">
-                              <div
-                                className="h-full bg-secondary rounded-full"
-                                style={{ width: `${st.progressPct}%` }}
-                              />
-                            </div>
-                          </td>
-                          <td className="p-3.5 font-bold font-mono text-xs">{st.lessonsDone}</td>
-                          <td className="p-3.5">
-                            <span className="font-heading font-extrabold text-sm text-ink">{st.quizAvg}%</span>
-                          </td>
-                          <td className="p-3.5">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.masteryTier === "Advanced"
-                                ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                                : st.masteryTier === "Proficient"
-                                  ? "bg-teal-100 text-teal-800 border-teal-300"
-                                  : "bg-amber-100 text-amber-800 border-amber-300"
-                                }`}
-                            >
-                              {st.masteryTier}
-                            </span>
-                          </td>
-                          <td className="p-3.5">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.status === "Excelling"
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : st.status === "Active"
-                                  ? "bg-secondary/10 text-secondary border-secondary/20"
-                                  : "bg-rose-50 text-rose-800 border-rose-200"
-                                }`}
-                            >
-                              <span
-                                className={`size-1.5 rounded-full ${st.status === "Needs Focus" ? "bg-rose-500" : "bg-emerald-500"
-                                  }`}
-                              />
-                              <span>{st.status}</span>
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedStudent(st)}
-                              className="btn-primary py-1 px-3 text-xs font-bold rounded-lg shadow-2xs"
-                            >
-                              View Details
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  caption="Student directory"
+                  columns={directoryColumns}
+                  rows={paged}
+                  rowKey={(st) => st.id}
+                  empty={
+                    <EmptyState
+                      title="No students match"
+                      help="Try another search or status filter."
+                    />
+                  }
+                />
 
                 {/* Pagination Controls */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-semibold text-ink-muted px-1">
@@ -490,28 +512,42 @@ function Page() {
       {/* Student Performance Drawer */}
       {selectedStudent && (
         <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+          <button
+            type="button"
+            className="fixed inset-0 bg-ink/40"
             onClick={() => setSelectedStudent(null)}
-            aria-hidden="true"
+            aria-label="Close student profile overlay"
           />
-          <div className="relative z-10 w-full max-w-md bg-surface border-l border-border h-full shadow-2xl flex flex-col p-6 space-y-5 overflow-y-auto">
+          <div
+            ref={studentDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="directory-student-drawer-title"
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-md bg-surface border-l border-border h-full shadow-xl flex flex-col p-6 space-y-5 overflow-y-auto outline-none"
+          >
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>
                 <span className="text-xs uppercase font-bold tracking-wider text-secondary">
                   Student Performance Profile
                 </span>
-                <h3 className="text-lg font-heading font-extrabold text-ink">
+                <h3
+                  id="directory-student-drawer-title"
+                  className="text-lg font-heading font-extrabold text-ink"
+                >
                   {selectedStudent.name}
                 </h3>
-                <span className="font-mono text-xs text-ink-muted">{selectedStudent.studentCode} · Class 8 (RHS-C08)</span>
+                <span className="font-mono text-xs text-ink-muted">
+                  {selectedStudent.studentCode} · Class 8 (RHS-C08)
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedStudent(null)}
-                className="text-ink-muted hover:text-ink text-xl font-bold p-1 rounded-lg"
+                className="rounded-control p-1 text-ink-muted hover:text-ink"
+                aria-label="Close profile"
               >
-                &times;
+                <X size={18} aria-hidden />
               </button>
             </div>
 

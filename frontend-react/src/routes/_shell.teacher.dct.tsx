@@ -25,6 +25,7 @@ import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { skills as registry, type Skill } from "@/data/skills";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/dct")({
   head: () => ({
@@ -208,29 +209,29 @@ export function MicroLearningStudioPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHeading
-          text="Micro-Learning Planner Studio"
-          context="Design targeted concept reels, quick checks, and push remedial content directly into Class 8 student feeds."
-        />
-        <div className="flex items-center gap-2">
-          <Link
-            to="/learn/micro"
-            className="btn-secondary inline-flex items-center gap-2 text-xs font-bold"
-          >
-            <Smartphone size={15} className="text-secondary" />
-            <span>Open Student Reels View</span>
-          </Link>
-          <Link
-            to="/learn/gap"
-            className="btn-secondary inline-flex items-center gap-2 text-xs font-bold"
-          >
-            <Layers size={15} className="text-secondary" />
-            <span>Open Adaptive Roadmap</span>
-          </Link>
-        </div>
-      </div>
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <PageHeading
+        text="Micro-learning studio"
+        context="Plan short concept reels and quick checks for your classes."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/learn/micro"
+              className={`${DESIGN_PRESETS.btnSecondary} inline-flex items-center gap-2 text-xs`}
+            >
+              <Smartphone size={15} aria-hidden />
+              <span>Student reels</span>
+            </Link>
+            <Link
+              to="/learn/gap"
+              className={`${DESIGN_PRESETS.btnSecondary} inline-flex items-center gap-2 text-xs`}
+            >
+              <Layers size={15} aria-hidden />
+              <span>Adaptive roadmap</span>
+            </Link>
+          </div>
+        }
+      />
 
       {statusMsg && (
         <div className="flex items-center justify-between rounded-control border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-800">

@@ -13,6 +13,7 @@ import { skills } from "@/data/skills";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-09 Remediation. No learner names, grading or automatic assignment.
 export const Route = createFileRoute("/_shell/teacher/ai/remediation")({
@@ -120,7 +121,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex items-center justify-between">
         <PageHeading text={s("title")} />
         <Link to="/teacher/ai" className="text-xs font-semibold text-secondary hover:underline">

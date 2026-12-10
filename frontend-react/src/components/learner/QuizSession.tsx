@@ -1,4 +1,4 @@
-import { Bookmark, Check, X, Clock, HelpCircle, Sparkles } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, Clock, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { t } from "@/i18n";
@@ -16,6 +16,7 @@ import { mockState } from "@/data/mockState";
 import { api, ApiError } from "@/lib/api";
 import { adaptQuiz, type BackendQuizSummary } from "@/lib/adapters";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 const s = (k: string, v?: Record<string, string | number>) => t(`LR-05.${k}`, v);
 
@@ -42,7 +43,7 @@ export interface QuizSessionProps {
   practice?: boolean;
 }
 
-/** LR-05: every question on one page, one form. No Next/Previous. */
+/** LR-05: one form; one question at a time for a calmer mobile flow. */
 export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
   const m = mockState.quiz;
   const navigate = useNavigate();
@@ -71,6 +72,8 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
   const [expired, setExpired] = useState(false);
   const [secondsElapsed, setSecondsElapsed] = useState(0);
   const [hintsOpen, setHintsOpen] = useState<Record<string, boolean>>({});
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [showIntegrity, setShowIntegrity] = useState(false);
   const groups = useRef<Record<string, HTMLFieldSetElement | null>>({});
 
   useEffect(() => {
@@ -129,7 +132,13 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
   const n = Object.keys(answers).length;
   const progress = questions.length ? Math.round((n / questions.length) * 100) : 0;
   const unanswered = questions.length - n;
-  const firstOpen = questions.find((q) => !answers[q.id]);
+  const safeIndex = Math.min(currentIndex, Math.max(questions.length - 1, 0));
+  const currentQuestion = questions[safeIndex];
+  const isLastQuestion = questions.length > 0 && safeIndex >= questions.length - 1;
+
+  useEffect(() => {
+    setCurrentIndex(0);
+  }, [quiz.id]);
 
   const submit = async () => {
     setConfirm(false);
@@ -190,39 +199,26 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
         e.preventDefault();
         setConfirm(true);
       }}
-      className="mx-auto w-full max-w-content px-4"
+      className="mx-auto w-full max-w-content px-4 pb-36"
     >
-      <div className="sticky top-24 z-10 -mx-4 border-b border-border bg-page-bg px-4 py-3 tablet:top-14">
-        <div className="grid grid-cols-1 items-center gap-2 tablet:grid-cols-[minmax(0,1fr)_auto] tablet:gap-3">
-          <div className="min-w-0 flex flex-wrap items-center gap-3">
+      <div className="sticky top-10 z-10 -mx-4 border-b border-border bg-page-bg/95 px-4 py-3 backdrop-blur-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <PageHeading text={quiz.title} />
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink">
-              <Clock className="size-3.5 text-secondary" />
-              <span>Session Timer: {formatTime(secondsElapsed)}</span>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <QuizModeBadge kind={m.sessionType} />
+              <span className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-2 py-1 text-xs font-semibold text-ink-muted">
+                <Clock className="size-3.5 text-secondary" aria-hidden />
+                {formatTime(secondsElapsed)}
+              </span>
             </div>
           </div>
-          <div className="min-w-0 text-left tablet:shrink-0 tablet:text-right">
-            <p aria-live="polite" className="font-semibold text-ink">
-              {s("answered", { n, total: questions.length })}
-            </p>
-            {firstOpen && (
-              <a
-                href={`#q-${firstOpen.id}`}
-                className="inline-flex min-h-11 items-center text-sm text-ink underline"
-                onClick={(e) => {
-                  e.preventDefault();
-                  const g = groups.current[firstOpen.id];
-                  g?.scrollIntoView({ block: "center" });
-                  g?.focus();
-                }}
-              >
-                {s("firstUnanswered")}
-              </a>
-            )}
-          </div>
+          <p aria-live="polite" className="text-sm font-semibold text-ink">
+            {s("answered", { n, total: questions.length })}
+          </p>
         </div>
         <div
-          className="mt-2 h-2 overflow-hidden rounded-full bg-border"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"
           role="progressbar"
           aria-label={s("answered", { n, total: questions.length })}
           aria-valuemin={0}
@@ -234,37 +230,68 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
             style={{ width: `${progress}%` }}
           />
         </div>
+        {questions.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5" role="navigation" aria-label="Question navigator">
+            {questions.map((q, i) => {
+              const answered = Boolean(answers[q.id]);
+              const current = i === safeIndex;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  aria-current={current ? "step" : undefined}
+                  aria-label={`Question ${i + 1}${answered ? ", answered" : ""}`}
+                  onClick={() => setCurrentIndex(i)}
+                  className={`size-8 rounded-control text-xs font-bold border transition-colors ${
+                    current
+                      ? "border-secondary bg-secondary text-white"
+                      : answered
+                        ? "border-secondary/40 bg-secondary/10 text-secondary"
+                        : "border-border bg-surface text-ink-muted"
+                  }`}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="mt-4">
-        <ExamIntegrityMonitor />
+        <button
+          type="button"
+          className="text-xs font-semibold text-ink-muted hover:text-ink"
+          aria-expanded={showIntegrity}
+          onClick={() => setShowIntegrity((open) => !open)}
+        >
+          {showIntegrity ? "Hide integrity tools" : "Show integrity tools"}
+        </button>
+        {showIntegrity && (
+          <div className="mt-2">
+            <ExamIntegrityMonitor />
+          </div>
+        )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-reading text-ink">
-          <QuizModeBadge kind={m.sessionType} />
-        </p>
-        <p className="rounded-surface border border-border bg-surface px-4 py-3 font-semibold text-ink">
-          {s("passMark")}
-        </p>
-      </div>
-
-      {m.sessionScreen === "loading" ? (
-        <div className="mt-6 pb-40">
-          <LoadingSkeleton count={3} />
+      {loading || m.sessionScreen === "loading" ? (
+        <div className="mt-6">
+          <LoadingSkeleton count={2} />
         </div>
       ) : m.sessionScreen === "error" ? (
-        <div className="mt-6 pb-40">
+        <div className="mt-6">
           <ErrorAlert message={s("error")} />
         </div>
-      ) : questions.length === 0 ? (
-        <div className="mt-6 pb-40">
+      ) : questions.length === 0 || !currentQuestion ? (
+        <div className="mt-6">
           <EmptyState title={s("noQuestions")} help="" />
         </div>
       ) : (
-        <ol className="mt-6 space-y-6 pb-40">
-          {questions.map((q, i) => (
-            <li key={q.id}>
+        <div className="mt-6">
+          {(() => {
+            const q = currentQuestion;
+            const i = safeIndex;
+            return (
               <fieldset
                 id={`q-${q.id}`}
                 ref={(el) => {
@@ -272,40 +299,19 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
                 }}
                 tabIndex={-1}
                 disabled={submitting}
-                className="scroll-mt-32 rounded-surface border border-border bg-surface p-4 sm:p-5 shadow-xs space-y-3"
+                className={`${DESIGN_PRESETS.card} space-y-3`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex size-9 items-center justify-center rounded-full bg-secondary text-white font-bold text-sm">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <p className="text-xs font-semibold text-ink-muted">
-                        {s("questionOf", { n: i + 1, total: questions.length })}
-                      </p>
-                      {q.topic && (
-                        <span className="inline-block text-xs font-bold text-secondary">
-                          {q.topic}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {q.difficulty && (
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold tracking-wide uppercase ${
-                          q.difficulty === "Advanced"
-                            ? "bg-purple-100 text-purple-800"
-                            : q.difficulty === "Foundational"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-blue-100 text-blue-800"
-                        }`}
-                      >
-                        {q.difficulty}
-                      </span>
+                  <div>
+                    <p className="text-xs font-semibold text-ink-muted">
+                      {s("questionOf", { n: i + 1, total: questions.length })}
+                    </p>
+                    {q.topic && (
+                      <span className="inline-block text-xs font-bold text-secondary">{q.topic}</span>
                     )}
-                    <span className="rounded-control bg-surface-elevated px-2 py-1 text-xs font-bold text-ink border border-border">
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-control border border-border bg-surface px-2 py-1 text-xs font-bold text-ink">
                       {q.points ? `${q.points} pt` : s("oneMark")}
                     </span>
                     <button
@@ -335,12 +341,7 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
                 </div>
 
                 <legend className="sr-only">{q.text}</legend>
-                <p
-                  aria-hidden
-                  className="text-base font-heading font-bold text-ink leading-relaxed"
-                >
-                  {q.text}
-                </p>
+                <p className="text-base font-heading font-bold text-ink leading-relaxed">{q.text}</p>
 
                 {q.hint && (
                   <div className="pt-1">
@@ -349,8 +350,8 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
                       onClick={() => setHintsOpen((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary hover:underline"
                     >
-                      <Sparkles className="size-3.5" />
-                      <span>{hintsOpen[q.id] ? "Hide Hint" : "Need a Hint?"}</span>
+                      <Sparkles className="size-3.5" aria-hidden />
+                      <span>{hintsOpen[q.id] ? "Hide hint" : "Need a hint?"}</span>
                     </button>
                     {hintsOpen[q.id] && (
                       <div className="mt-2 rounded-control border border-secondary/20 bg-primary-fixed/40 p-3 text-xs text-ink leading-relaxed">
@@ -450,12 +451,12 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
                   })}
                 </div>
               </fieldset>
-            </li>
-          ))}
-        </ol>
+            );
+          })()}
+        </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-16 tablet:bottom-0 z-20 border-t border-border bg-surface/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm">
         <div className="mx-auto max-w-content space-y-2">
           {error && <ErrorAlert message={typeof error === "string" ? error : s("error")} />}
           {saved && (
@@ -463,21 +464,44 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
               {s("saved")}
             </p>
           )}
-          <div className="flex gap-3">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={safeIndex <= 0 || submitting}
+              onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+              className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1 px-3"}
+            >
+              <ChevronLeft size={16} aria-hidden />
+              <span className="sr-only tablet:not-sr-only">Prev</span>
+            </button>
+            {!isLastQuestion ? (
+              <button
+                type="button"
+                disabled={submitting || questions.length === 0}
+                onClick={() =>
+                  setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
+                }
+                className={DESIGN_PRESETS.btnPrimary + " flex-1 inline-flex items-center justify-center gap-1"}
+              >
+                Next
+                <ChevronRight size={16} aria-hidden />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={submitting || m.sessionScreen !== "ready"}
+                className={DESIGN_PRESETS.btnPrimary + " flex-1"}
+              >
+                {submitting ? s("submitting") : s("submit")}
+              </button>
+            )}
             <button
               type="button"
               disabled={submitting || m.sessionScreen !== "ready"}
               onClick={() => setSaved(true)}
-              className="btn-secondary flex-1"
+              className={DESIGN_PRESETS.btnSecondary + " px-3 text-sm"}
             >
               {s("save")}
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || m.sessionScreen !== "ready"}
-              className="btn-primary flex-1"
-            >
-              {submitting ? s("submitting") : s("submit")}
             </button>
           </div>
           <SlowNetworkNote pending={submitting} />

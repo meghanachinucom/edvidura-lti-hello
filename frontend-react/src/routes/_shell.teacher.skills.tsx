@@ -23,6 +23,7 @@ import { LessonName } from "@/components/shared/LessonList";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-14 Skills, Roles, CAT Competency Mapping, Skills Passport, and Workforce Continuity Hub.
 export const Route = createFileRoute("/_shell/teacher/skills")({
@@ -250,49 +251,46 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
-          text="Skills & Curriculum Coverage Studio"
-          context="Audit cross-resource curriculum alignment, map prerequisite dependency flows, and address mastery gaps."
+          text="Skills & coverage"
+          context="Curriculum skills, role maps, and mastery gaps for your classes."
         />
         <div className="flex items-center gap-2">
           <PillTabs items={tabItems} active={activeTab} label="Skills Hub Navigation" />
         </div>
       </div>
 
-      {/* 4-KPI Summary Header */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-border border-l-4 border-l-secondary bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Total Skills
+      <div className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Skills in registry
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">12 Skills</p>
-          <span className="text-xs text-ink-muted">Class 8 Mathematics Standards</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-emerald-500 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Curriculum Coverage %
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{allSkills.length}</p>
+          <span className="text-xs text-ink-muted">Loaded skill records</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Target roles
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-800">92% Covered</p>
-          <span className="text-xs text-ink-muted">11 of 12 Bound to Lessons</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-teal-600 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Avg Class Mastery
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{roles.length}</p>
+          <span className="text-xs text-ink-muted">Role matrices</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Open proposals
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-teal-800">84% Mastery</p>
-          <span className="text-xs text-ink-muted">Demonstrated in Checkpoints</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-amber-500 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Gaps to Fill
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{proposals.length}</p>
+          <span className="text-xs text-ink-muted">Awaiting review</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Priority gaps
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-amber-700">
-            2 Priority Gaps
-          </p>
-          <span className="text-xs text-ink-muted">Linear Inequalities & Word Problems</span>
-        </div>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{skillGaps.length}</p>
+          <span className="text-xs text-ink-muted">From teacher insights</span>
+        </article>
       </div>
 
       {activeTab === "roles" && (

@@ -1,15 +1,29 @@
-import { Building2, Users, Link2, BarChart3 } from "lucide-react";
+import {
+  BarChart3,
+  Building2,
+  GraduationCap,
+  Layers,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { t } from "@/i18n";
+import { adminTabs } from "@/data/nav";
 import { BottomTabBar, type TabItem } from "@/components/shared/BottomTabBar";
 
-/** Training Officer mobile tab bar (up to 639px). */
-const tabs: TabItem[] = [
-  { to: "/school-admin", label: t("SA-tabs.home"), icon: Building2 },
-  { to: "/school-admin/teachers", label: t("SA-tabs.instructors"), icon: Users },
-  { to: "/school-admin/classes", label: t("SA-tabs.classes"), icon: Link2 },
-  { to: "/school-admin/analytics", label: t("SA-tabs.analytics"), icon: BarChart3 },
-];
+const icons: Record<string, LucideIcon> = {
+  Building2,
+  GraduationCap,
+  Layers,
+  Users,
+  BarChart3,
+};
 
+/** Training Officer mobile tab bar (up to 639px) — daily ops. */
 export function AdminTabs() {
-  return <BottomTabBar items={tabs} />;
+  const items: TabItem[] = adminTabs.map((tab) => ({
+    to: tab.to,
+    label: t(tab.labelKey),
+    icon: icons[tab.icon] ?? Building2,
+  }));
+  return <BottomTabBar items={items} />;
 }

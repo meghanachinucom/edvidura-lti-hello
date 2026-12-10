@@ -13,6 +13,7 @@ import { ebooks } from "@/data/ebooks";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-08 AI Author. Never auto-applies; Apply publishes only when "Publish now" is ticked.
 export const Route = createFileRoute("/_shell/teacher/ai/author")({
@@ -130,7 +131,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <PageHeading text={s("title")} />
       <div className="studio-grid">
         <div className="space-y-4">

@@ -25,6 +25,7 @@ import { downloadBlob } from "@/lib/download";
 import { api } from "@/lib/api";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { InterventionRulesPanel } from "@/components/enterprise/InterventionRulesPanel";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-03 Analytics. Class scope only — no risk flags, mastery, time-on-task or rankings.
 export const Route = createFileRoute("/_shell/teacher/analytics")({
@@ -134,7 +135,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-col gap-4 tablet:flex-row tablet:items-start tablet:justify-between">
         <PageHeading text={s("title")} context={s("scope")} />
         <div className="flex shrink-0 flex-wrap gap-2">
@@ -155,26 +156,24 @@ function Page() {
         <EmptyState title={s("empty")} help="" />
       ) : (
         <>
-          <section aria-label={s("summary")}>
-            <dl className="grid grid-cols-2 gap-4 tablet:flex tablet:flex-wrap tablet:gap-10">
-              {[
-                [s("average"), `${avg}%`],
-                [s("practice"), String(practice)],
-                [s("waiting"), String(waiting)],
-              ].map(([l, v]) => (
-                <div key={l} className="kpi-figure tablet:min-w-36">
-                  <dt className="text-sm text-ink-muted">{l}</dt>
-                  <dd>
-                    <CountUp value={v ?? "0"} />
-                  </dd>
-                  {v?.endsWith("%") && (
-                    <div className="mt-2">
-                      <PercentageBar value={Number.parseFloat(v)} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </dl>
+          <section aria-label={s("summary")} className={DESIGN_PRESETS.kpiGrid}>
+            {[
+              [s("average"), `${avg}%`, true],
+              [s("practice"), String(practice), false],
+              [s("waiting"), String(waiting), false],
+            ].map(([l, v, pct]) => (
+              <div key={String(l)} className={DESIGN_PRESETS.kpiCard}>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l}</p>
+                <p className="mt-2 font-heading text-2xl font-extrabold text-ink">
+                  <CountUp value={String(v)} />
+                </p>
+                {pct ? (
+                  <div className="mt-2">
+                    <PercentageBar value={Number.parseFloat(String(v))} />
+                  </div>
+                ) : null}
+              </div>
+            ))}
           </section>
 
           <BarChartTable
@@ -209,7 +208,10 @@ function Page() {
                     ][index % 4],
                   }}
                 />
-                {module.title}
+                <span>
+                  {module.title}
+                  <span className="text-ink-muted"> · {module.value}%</span>
+                </span>
               </li>
             ))}
           </ul>

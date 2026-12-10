@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { ApiError, api } from "@/lib/api";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/studio")({
   head: () => ({
@@ -38,8 +39,6 @@ type ChapterResult = {
   video_error?: string;
   brief?: ChapterBrief;
 };
-
-const field = "w-full rounded-xl border border-border bg-page-bg px-3 py-2 text-sm text-ink";
 
 function StudioPage() {
   const [pdf, setPdf] = useState<File | null>(null);
@@ -95,10 +94,23 @@ function StudioPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content px-4 pt-6 pb-24">
-      <PageHeading text="Lesson videos" context="Upload the full chapter PDF. A video is built from the whole chapter." />
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <PageHeading
+        text="Studio"
+        context="Authoring lab for chapter videos. Published lessons live under Content; eBooks under Manuals."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/teacher/content" className={DESIGN_PRESETS.btnSecondary + " text-xs"}>
+              Content
+            </Link>
+            <Link to="/teacher/manuals" className={DESIGN_PRESETS.btnSecondary + " text-xs"}>
+              Manuals
+            </Link>
+          </div>
+        }
+      />
       <form
-        className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-4"
+        className={`${DESIGN_PRESETS.card} space-y-4`}
         onSubmit={(event) => {
           event.preventDefault();
           void generateFromPdf();
@@ -111,7 +123,7 @@ function StudioPage() {
         <label className="block text-sm font-bold text-ink">
           Chapter PDF
           <input
-            className={`${field} mt-1 file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1 file:text-sm file:font-bold file:text-white`}
+            className={`${DESIGN_PRESETS.input} mt-1 file:mr-3 file:rounded-control file:border-0 file:bg-secondary file:px-3 file:py-1 file:text-sm file:font-bold file:text-white`}
             type="file"
             accept="application/pdf,.pdf"
             required
@@ -121,7 +133,7 @@ function StudioPage() {
         <button
           type="submit"
           disabled={busy !== null || !pdf}
-          className="inline-flex min-h-11 items-center rounded-xl bg-secondary px-4 text-sm font-bold text-white disabled:opacity-50"
+          className={DESIGN_PRESETS.btnPrimary + " disabled:opacity-50"}
         >
           {busy === "pdf" ? "Reading the chapter and voicing it…" : "Build the video chapter"}
         </button>

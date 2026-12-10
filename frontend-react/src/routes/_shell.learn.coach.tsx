@@ -17,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { t, useLocale } from "@/i18n";
+import { PageHeading } from "@/components/shared/PageHeading";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 import { AITrustNote } from "@/components/shared/AITrustNote";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { VoiceInputButton, VoiceListenButton } from "@/components/shared/VoiceControls";
@@ -379,18 +381,12 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content px-4 py-6 space-y-6">
-      {/* 1. CLEAN, UNCLUTTERED TOP BAR (ONE SINGLE ROW) */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold tracking-tight text-ink flex items-center gap-2">
-            <Sparkles className="size-6 text-secondary" />
-            <span>Ask Vidura</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
-            Ask any doubt by typing or speaking — I'll guide you step by step.
-          </p>
-        </div>
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <PageHeading
+          text={t("pages.coach")}
+          subtitle="Ask any doubt by typing or speaking — I'll guide you step by step."
+        />
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {/* Topic Dropdown */}
@@ -402,7 +398,7 @@ function Page() {
               id="coach-topic-select"
               value={selectedTopic}
               onChange={(e) => setSelectedTopic(e.target.value)}
-              className="rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-2xs hover:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary cursor-pointer"
+              className={DESIGN_PRESETS.select + " w-auto text-xs font-semibold"}
             >
               <option value="Linear Equations & Balancing">Topic: Linear Equations</option>
               <option value="Variables & Expressions">Topic: Variables & Expressions</option>

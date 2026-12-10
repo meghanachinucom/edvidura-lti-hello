@@ -3,9 +3,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ExternalLink, PlusCircle, Users, XCircle, RefreshCw } from "lucide-react";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { StatusBanner } from "@/components/shared/StatusBanner";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { MasterBlueprintSyncPanel } from "@/components/enterprise/MasterBlueprintSyncPanel";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/school-admin/classes")({ component: Page });
 
@@ -152,7 +157,7 @@ function Page() {
     : "/institution-detail";
 
   const [remoteClasses, setRemoteClasses] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [classCode, setClassCode] = useState("");
   const [className, setClassName] = useState("");
@@ -160,12 +165,16 @@ function Page() {
   const [classTerm, setClassTerm] = useState("Semester 1");
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [showBlueprint, setShowBlueprint] = useState(false);
 
   // Roster view state
   const [viewingRoster, setViewingRoster] = useState<any | null>(null);
 
   const loadClasses = () => {
     setLoading(true);
+    setLoadError(null);
     api
       .get<any[]>("/api/v1/app/classes")
       .then((res) => {
@@ -173,7 +182,12 @@ function Page() {
           setRemoteClasses(res);
         }
       })
-      .catch(() => {})
+      .catch((err: any) => {
+        if (!seedFallbackEnabled()) {
+          setLoadError(err?.message || "Could not load classes.");
+          setRemoteClasses([]);
+        }
+      })
       .finally(() => setLoading(false));
   };
 
@@ -186,6 +200,7 @@ function Page() {
     if (!classCode.trim() || !className.trim()) return;
     setSubmitting(true);
     setSuccessMsg(null);
+    setFormError(null);
     try {
       await api.post("/api/v1/app/classes", {
         class_code: classCode.trim(),
@@ -193,14 +208,14 @@ function Page() {
         subject: classSubject.trim(),
         term: classTerm.trim(),
       });
-      setSuccessMsg(`Section "${className.trim()}" (${classCode.trim()}) registered successfully.`);
+      setSuccessMsg(`Section "${className.trim()}" (${classCode.trim()}) registered.`);
       setClassCode("");
       setClassName("");
       setClassSubject("");
       setShowAddModal(false);
       loadClasses();
     } catch (err: any) {
-      console.error("Create class failed:", err);
+      setFormError(err?.message || "Could not create class. Check your session and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -217,42 +232,44 @@ function Page() {
             id: c.id,
             name: c.class_name || c.name || "Class Section",
             code: c.class_code || c.code || "SEC-01",
-            room:
-              c.room ||
-              (isTarget
-                ? "Math Lab 8 · Room 204"
-                : `Grade Room ${c.class_code?.replace("RHS-C", "") || "1"}`),
+            room: c.room || "—",
             teacher: leadTeacher,
-            time: c.schedule || (isTarget ? "09:30–11:00" : "08:30–10:00"),
-            enrolled: Array.isArray(c.students) ? c.students.length : (c.enrolled ?? 22),
-            capacity: c.capacity ?? 25,
-            period: c.term || "2026–27",
-            synced: true,
+            time: c.schedule || "—",
+            enrolled: Array.isArray(c.students) ? c.students.length : (c.enrolled ?? 0),
+            capacity: typeof c.capacity === "number" ? c.capacity : null,
+            period: c.term || "—",
+            synced: Boolean(c.synced ?? c.binding_id),
             students: c.students || [],
             isTarget,
           };
         })
-      : defaultClasses;
+      : seedFallbackEnabled()
+        ? defaultClasses
+        : [];
 
-  const totalCapacity = displayClasses.reduce((sum, c) => sum + (c.capacity || 30), 0);
+  const totalCapacity = displayClasses.reduce(
+    (sum, c) => sum + (typeof c.capacity === "number" ? c.capacity : 0),
+    0,
+  );
   const totalEnrolled = displayClasses.reduce((sum, c) => sum + c.enrolled, 0);
   const avgClassSize = displayClasses.length
     ? Math.round(totalEnrolled / displayClasses.length)
     : 0;
+  const knownCapacity = displayClasses.some((c) => typeof c.capacity === "number" && c.capacity > 0);
 
   const stats = [
     ["Active sections", String(displayClasses.length)],
-    ["Total capacity", String(totalCapacity)],
-    ["Average class size", String(avgClassSize)],
-    ["Courseware sync status", "All synced"],
+    ["Total enrolled", String(totalEnrolled)],
+    ["Average class size", displayClasses.length ? String(avgClassSize) : "—"],
+    ["Capacity", knownCapacity ? String(totalCapacity) : "—"],
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-24 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
-          text="Classes & Sections"
-          context="Institutional cohorts, curriculum pathways, and section management."
+          text="Classes"
+          context="Create sections and review enrolment from the school roster."
         />
         <div className="flex items-center gap-2">
           <button
@@ -280,63 +297,82 @@ function Page() {
       </div>
 
       {successMsg && <StatusBanner variant="success">{successMsg}</StatusBanner>}
+      {loadError && <ErrorAlert message={loadError} />}
+      {formError && !showAddModal && <ErrorAlert message={formError} />}
 
       {showAddModal && (
         <form
           onSubmit={handleCreateClass}
-          className="rounded-surface border border-border bg-surface p-6 shadow-sm space-y-4"
+          className={`${DESIGN_PRESETS.card} space-y-4`}
+          aria-labelledby="create-class-title"
         >
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-lg font-bold text-ink">Register New Class Section</h2>
+            <h2 id="create-class-title" className="font-heading text-lg font-bold text-ink">
+              Add class section
+            </h2>
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
               className="text-ink-muted hover:text-ink"
+              aria-label="Close form"
             >
-              <XCircle size={18} />
+              <XCircle size={18} aria-hidden />
             </button>
           </div>
+          {formError && <ErrorAlert message={formError} />}
           <div className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
             <div>
-              <label className="block text-sm font-semibold text-ink">Section Code</label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="class-code">
+                Section code
+              </label>
               <input
+                id="class-code"
                 type="text"
                 required
                 value={classCode}
                 onChange={(e) => setClassCode(e.target.value)}
                 placeholder="e.g. ELE-C"
-                className="mt-1 min-h-11 w-full rounded-surface border-control bg-surface px-3 text-ink"
+                className={DESIGN_PRESETS.input + " mt-1"}
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-ink">Section Name</label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="class-name">
+                Section name
+              </label>
               <input
+                id="class-name"
                 type="text"
                 required
                 value={className}
                 onChange={(e) => setClassName(e.target.value)}
-                placeholder="e.g. Electrician, Batch C"
-                className="mt-1 min-h-11 w-full rounded-surface border-control bg-surface px-3 text-ink"
+                placeholder="e.g. Grade 8 · Section A"
+                className={DESIGN_PRESETS.input + " mt-1"}
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-ink">Trade / Subject</label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="class-subject">
+                Subject
+              </label>
               <input
+                id="class-subject"
                 type="text"
                 value={classSubject}
                 onChange={(e) => setClassSubject(e.target.value)}
-                placeholder="e.g. Electrical Engineering"
-                className="mt-1 min-h-11 w-full rounded-surface border-control bg-surface px-3 text-ink"
+                placeholder="e.g. Mathematics"
+                className={DESIGN_PRESETS.input + " mt-1"}
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-ink">Academic Term</label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="class-term">
+                Term
+              </label>
               <input
+                id="class-term"
                 type="text"
                 value={classTerm}
                 onChange={(e) => setClassTerm(e.target.value)}
                 placeholder="Semester 1"
-                className="mt-1 min-h-11 w-full rounded-surface border-control bg-surface px-3 text-ink"
+                className={DESIGN_PRESETS.input + " mt-1"}
               />
             </div>
           </div>
@@ -344,32 +380,73 @@ function Page() {
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
-              className="btn-secondary text-sm"
+              className={DESIGN_PRESETS.btnSecondary + " text-sm"}
             >
               Cancel
             </button>
-            <button type="submit" disabled={submitting} className="btn-primary text-sm">
-              {submitting ? "Registering..." : "Create Class Section"}
+            <button
+              type="submit"
+              disabled={submitting}
+              className={DESIGN_PRESETS.btnPrimary + " text-sm"}
+            >
+              {submitting ? "Saving…" : "Create section"}
             </button>
           </div>
         </form>
       )}
 
-      <div className="grid grid-cols-2 gap-3 desktop:grid-cols-4">
+      <div className={DESIGN_PRESETS.kpiGrid}>
         {stats.map(([label, value]) => (
-          <article
-            key={label}
-            className="rounded-surface border border-border bg-surface p-4 shadow-sm"
-          >
-            <p className="text-sm text-ink-muted">{label}</p>
+          <article key={label} className={DESIGN_PRESETS.kpiCard}>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</p>
             <p className="mt-2 font-heading text-xl font-bold text-ink">{value}</p>
           </article>
         ))}
       </div>
 
       {/* Enterprise Suite: Master Curriculum Blueprint Distribution */}
-      <MasterBlueprintSyncPanel blueprintId="bp-rhs-alg8" />
+      <div className={DESIGN_PRESETS.card}>
+        <button
+          type="button"
+          className="flex w-full items-center justify-between text-left text-sm"
+          aria-expanded={showBlueprint}
+          onClick={() => setShowBlueprint((open) => !open)}
+        >
+          <span>
+            <span className="block font-heading font-bold text-ink">Curriculum blueprint tools</span>
+            <span className="block text-xs text-ink-muted">Optional enterprise sync panel</span>
+          </span>
+          <span className="text-xs font-semibold text-secondary">
+            {showBlueprint ? "Hide" : "Show"}
+          </span>
+        </button>
+        {showBlueprint && (
+          <div className="mt-4 border-t border-border pt-4">
+            <MasterBlueprintSyncPanel blueprintId="bp-rhs-alg8" />
+          </div>
+        )}
+      </div>
 
+      {loading && remoteClasses.length === 0 && !seedFallbackEnabled() ? (
+        <LoadingSkeleton count={6} />
+      ) : displayClasses.length === 0 ? (
+        <EmptyState
+          title="No class sections yet"
+          help="Create a section or sync from the LMS to populate the roster."
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setShowAddModal(true);
+              }}
+              className="btn-primary"
+            >
+              Add class section
+            </button>
+          }
+        />
+      ) : (
       <div className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
         {displayClasses.map((c: any) => (
           <article
@@ -386,9 +463,13 @@ function Page() {
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary font-bold">
                   LTI 1.3 Bound · Course 10
                 </span>
-              ) : (
+              ) : c.synced ? (
                 <span className="rounded-full bg-success/10 px-3 py-1 text-xs text-success font-semibold">
-                  Synced
+                  LMS linked
+                </span>
+              ) : (
+                <span className="rounded-full bg-surface-sunken px-3 py-1 text-xs text-ink-muted font-semibold border border-border">
+                  No LMS link
                 </span>
               )}
             </div>
@@ -397,29 +478,42 @@ function Page() {
               <p className="text-sm text-secondary font-mono">{c.code}</p>
             </div>
             <div className="space-y-1 text-sm text-ink">
-              <p>{c.room}</p>
+              {c.room !== "—" ? <p>{c.room}</p> : null}
               <p className="text-ink-muted">
-                {c.teacher} · {c.time}
+                {c.teacher}
+                {c.time !== "—" ? ` · ${c.time}` : ""}
               </p>
             </div>
             <div>
               <div className="mb-2 flex justify-between text-sm text-ink">
-                <span>Enrolment</span>
+                <span id={`enrol-label-${c.code}`}>Enrolment</span>
                 <span>
-                  {c.enrolled} / {c.capacity}
+                  {c.enrolled}
+                  {typeof c.capacity === "number" ? ` / ${c.capacity}` : ""}
                 </span>
               </div>
               <div
                 role="progressbar"
-                aria-label={`${c.name} enrolment`}
+                aria-labelledby={`enrol-label-${c.code}`}
+                aria-valuetext={
+                  typeof c.capacity === "number"
+                    ? `${c.enrolled} of ${c.capacity} enrolled`
+                    : `${c.enrolled} enrolled`
+                }
                 aria-valuenow={c.enrolled}
                 aria-valuemin={0}
-                aria-valuemax={c.capacity}
+                aria-valuemax={typeof c.capacity === "number" ? c.capacity : Math.max(c.enrolled, 1)}
                 className="h-2 overflow-hidden rounded-full bg-surface-raised"
               >
                 <div
-                  className="h-full rounded-full bg-coral"
-                  style={{ width: `${Math.min(100, (c.enrolled / c.capacity) * 100)}%` }}
+                  className="h-full rounded-full bg-secondary"
+                  style={{
+                    width: `${
+                      typeof c.capacity === "number" && c.capacity > 0
+                        ? Math.min(100, (c.enrolled / c.capacity) * 100)
+                        : 0
+                    }%`,
+                  }}
                 />
               </div>
             </div>
@@ -435,6 +529,7 @@ function Page() {
           </article>
         ))}
       </div>
+      )}
 
       {viewingRoster && (
         <div className="rounded-surface border border-border bg-surface p-6 shadow-sm space-y-4">

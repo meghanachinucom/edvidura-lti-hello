@@ -1,11 +1,12 @@
 import { StatusGem } from "@/components/shared/StatusGem";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Award, Dumbbell } from "lucide-react";
+import { Award, ChevronDown, ChevronUp, Dumbbell } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { DataTable, type Column } from "@/components/shared/DataTable";
 import { myAttempts, type Attempt } from "@/data/attempts";
 import { checkpointQuiz, quizTitle } from "@/data/quiz";
@@ -17,6 +18,7 @@ import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { AlgorithmicPracticeCard } from "@/components/enterprise/AlgorithmicPracticeCard";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
 import { PeerReviewStudio } from "@/components/enterprise/PeerReviewStudio";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-03 Quizzes.
 export const Route = createFileRoute("/_shell/active-quizzes")({
@@ -90,13 +92,16 @@ interface AttemptsResponse {
 
 function Page() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [rows, setRows] = useState<Attempt[]>([]);
   const [canSubmit, setCanSubmit] = useState(true);
+  const [showPracticeTools, setShowPracticeTools] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function loadData() {
       setLoading(true);
+      setLoadError(null);
       const allowSeeds = seedFallbackEnabled();
       try {
         const [quizStatus, attemptsResp] = await Promise.all([
@@ -119,11 +124,14 @@ function Page() {
         setLoading(false);
       } catch (err) {
         if (!active) return;
-        setRows(
-          allowSeeds && mockState.quiz.history !== "empty"
-            ? [...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
-            : [],
-        );
+        if (allowSeeds && mockState.quiz.history !== "empty") {
+          setRows([...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)));
+        } else {
+          setRows([]);
+          setLoadError(
+            err instanceof Error ? err.message : "Could not load quiz attempts.",
+          );
+        }
         setLoading(false);
       }
     }
@@ -139,11 +147,12 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <PageHeading
         titleKey="pages.activeQuizzes"
-        context="Assigned formative checkpoints, practice assessments, and certified mastery quizzes."
+        context="Your assigned quizzes and attempt history."
       />
+      {loadError && <ErrorAlert message={loadError} />}
       {loading ? (
         <LoadingSkeleton variant="table" count={4} />
       ) : (
@@ -193,12 +202,33 @@ function Page() {
             />
           </section>
 
-          {/* Enterprise Suite Components */}
-          <div className="space-y-6 pt-4">
-            <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
-            <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
-            <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
-          </div>
+          <section className={DESIGN_PRESETS.card}>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-3 text-left"
+              aria-expanded={showPracticeTools}
+              onClick={() => setShowPracticeTools((open) => !open)}
+            >
+              <div>
+                <p className="font-heading text-sm font-bold text-ink">More practice tools</p>
+                <p className="text-xs text-ink-muted">
+                  Optional algorithmic practice, peer review, and integrity widgets.
+                </p>
+              </div>
+              {showPracticeTools ? (
+                <ChevronUp size={18} className="shrink-0 text-ink-muted" aria-hidden />
+              ) : (
+                <ChevronDown size={18} className="shrink-0 text-ink-muted" aria-hidden />
+              )}
+            </button>
+            {showPracticeTools && (
+              <div className="mt-4 space-y-6 border-t border-border pt-4">
+                <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
+                <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
+                <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

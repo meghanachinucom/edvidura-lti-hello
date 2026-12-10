@@ -20,6 +20,7 @@ import { formatIST } from "@/lib/time";
 import { LotoCheck } from "@/components/learner/LotoCheck";
 import { LessonCard } from "@/components/shared/LessonList";
 import { api } from "@/lib/api";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 import {
   adaptLessons,
   adaptAttempts,
@@ -129,7 +130,7 @@ function LaunchHub() {
     role === "trainingOfficer" ? institute.shortName : `${courseTitle} · ${institute.shortName}`;
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading text={s("hi", { name: firstName(name) })} context={subline} />
       </div>
