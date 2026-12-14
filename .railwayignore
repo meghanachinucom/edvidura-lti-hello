@@ -15,7 +15,6 @@ standalone
 demos
 tests
 .github
-identity
 infra
 deploy
 frontend
@@ -41,3 +40,4 @@ app/static/uploads/*
 live_cdp_audit_results.json
 body-demo.html
 body-root.html
+
