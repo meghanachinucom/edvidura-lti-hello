@@ -429,6 +429,173 @@ def list_presets() -> list[dict[str, Any]]:
     ]
 
 
+def tenant_block_view(
+    enabled_blocks: Any = None,
+    capabilities: dict[str, Any] | None = None,
+    *,
+    include_internal: bool = False,
+) -> dict[str, Any]:
+    """Catalog annotated with what one tenant has actually bought / unlocked.
+
+    * ``enabled``  — explicitly selected on the deal (``tenants.enabled_blocks``)
+    * ``active``   — shippable (live/thin) **and** in effect for this tenant. When the
+      tenant has no explicit selection (legacy rows), a block counts as active when
+      all of its capability keys are on, so older tenants are not shown as empty.
+    * Spine blocks with no capability keys are active only when explicitly selected.
+
+    ``include_internal`` adds ``track`` / ``queue`` / ``notes`` (roadmap detail) and
+    preset coverage — for school admins, not for every staff member.
+    """
+    selected = parse_enabled_blocks(enabled_blocks)
+    selected_set = set(selected)
+    caps = capabilities or {}
+    explicit = bool(selected)
+
+    rows: list[dict[str, Any]] = []
+    for row in list_blocks():
+        bid = row["id"]
+        shippable = bool(row["shippable"])
+        cap_keys = [k for k in row["cap_keys"] if k in CAP_KEYS]
+        enabled = bid in selected_set
+        implied = (
+            not explicit
+            and bool(cap_keys)
+            and all(bool(caps.get(k)) for k in cap_keys)
+        )
+        item: dict[str, Any] = {
+            "id": bid,
+            "name": row["name"],
+            "state": row["state"],
+            "shippable": shippable,
+            "depends_on": row["depends_on"],
+            "enabled": enabled,
+            "active": shippable and (enabled or implied),
+        }
+        if include_internal:
+            item["track"] = row["track"]
+            item["queue"] = row["queue"]
+            item["notes"] = row["notes"]
+        rows.append(item)
+
+    by_state: dict[str, int] = {}
+    active_by_state: dict[str, int] = {}
+    for r in rows:
+        by_state[r["state"]] = by_state.get(r["state"], 0) + 1
+        if r["active"]:
+            active_by_state[r["state"]] = active_by_state.get(r["state"], 0) + 1
+
+    out: dict[str, Any] = {
+        "blocks": rows,
+        "summary": {
+            "total": len(rows),
+            "selected": len(selected),
+            "active": sum(1 for r in rows if r["active"]),
+            "by_state": by_state,
+            "active_by_state": active_by_state,
+            "selection": "explicit" if explicit else "capabilities",
+        },
+    }
+    if include_internal:
+        out["presets"] = [
+            {
+                "id": p["id"],
+                "count": p["count"],
+                "enabled_count": sum(1 for b in p["blocks"] if b in selected_set),
+            }
+            for p in list_presets()
+        ]
+    return out
+
+
+def plan_block_change(
+    segment: Any,
+    enabled_blocks: Any,
+    capabilities: dict[str, Any] | None,
+    *,
+    enable: list[str] | tuple[str, ...] = (),
+    disable: list[str] | tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Compute the merge result for adding / removing blocks on one tenant.
+
+    Pure (no DB). Raises ``ValueError`` for unknown ids, ids that are not shippable
+    (live/thin only can be self-enabled), overlap between enable and disable, or a
+    removal that another still-selected block depends on.
+
+    Legacy tenants without an explicit selection start from the blocks their
+    capability flags already imply, so adding one block never switches others off.
+    Capability flags that no block owns (e.g. ``video_library``) are preserved.
+    """
+    caps_now = capabilities or {}
+    view = tenant_block_view(enabled_blocks, caps_now)
+    explicit = view["summary"]["selection"] == "explicit"
+    base = [
+        b["id"]
+        for b in view["blocks"]
+        if (b["enabled"] if explicit else b["active"])
+    ]
+
+    add = [str(b).strip() for b in enable if str(b).strip()]
+    drop = [str(b).strip() for b in disable if str(b).strip()]
+    unknown = [b for b in (*add, *drop) if b not in BLOCKS]
+    if unknown:
+        raise ValueError(f"Unknown block id(s): {', '.join(sorted(set(unknown)))}")
+    both = sorted(set(add) & set(drop))
+    if both:
+        raise ValueError(f"Block(s) both enabled and disabled: {', '.join(both)}")
+    not_ready = [b for b in add if BLOCKS[b]["state"] not in _SHIPPABLE]
+    if not_ready:
+        raise ValueError(
+            "Not available yet (partner / roadmap): "
+            + ", ".join(BLOCKS[b]["name"] for b in not_ready)
+        )
+
+    target = [b for b in dict.fromkeys([*base, *add]) if b not in drop]
+    for bid in target:
+        blocked = [d for d in BLOCKS[bid].get("depends_on") or () if d in drop]
+        if blocked:
+            raise ValueError(
+                f"Cannot remove {BLOCKS[blocked[0]]['name']}: "
+                f"{BLOCKS[bid]['name']} depends on it"
+            )
+
+    merged = merge_blocks(segment, target, replace=True)
+    owned = {k for meta in BLOCKS.values() for k in meta.get("cap_keys") or ()}
+    for key in CAP_KEYS:
+        if key not in owned:
+            merged["capabilities"][key] = bool(caps_now.get(key))
+    merged["added"] = [b for b in merged["enabled_blocks"] if b not in base]
+    merged["removed"] = [b for b in base if b not in merged["enabled_blocks"]]
+    return merged
+
+
+def change_tenant_blocks(
+    tenant_id: Any,
+    *,
+    enable: list[str] | tuple[str, ...] = (),
+    disable: list[str] | tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Add / remove blocks on a tenant and persist. Returns the merge result."""
+    from app import db
+    from app.modules.tenancy.capabilities import profile_for_tenant
+
+    profile = profile_for_tenant(tenant_id)
+    merged = plan_block_change(
+        profile.get("segment"),
+        profile.get("enabled_blocks"),
+        profile.get("capabilities"),
+        enable=enable,
+        disable=disable,
+    )
+    row = db.set_tenant_blocks(
+        tenant_id,
+        enabled_blocks=merged["enabled_blocks"],
+        capabilities=merged["capabilities"],
+    )
+    if not row:
+        raise LookupError("Tenant not found")
+    return merged
+
+
 def get_block(block_id: str) -> dict[str, Any] | None:
     meta = BLOCKS.get(block_id)
     if not meta:
@@ -562,5 +729,8 @@ __all__ = [
     "list_presets",
     "merge_blocks",
     "parse_enabled_blocks",
+    "plan_block_change",
+    "change_tenant_blocks",
     "resolve_block_ids",
+    "tenant_block_view",
 ]

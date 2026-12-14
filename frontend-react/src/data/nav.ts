@@ -58,10 +58,12 @@ export const roleMoreNav: Record<Role, NavItem[]> = {
     { to: "/teacher/skills", labelKey: "roleNav.skills" },
     { to: "/teacher/sme", labelKey: "roleNav.sources" },
     { to: "/teacher/dct", labelKey: "roleNav.microPlanner" },
+    { to: "/blocks", labelKey: "roleNav.blocks" },
   ],
   trainingOfficer: [
     { to: "/school-admin/activity", labelKey: "roleNav.activity" },
     { to: "/institution-detail", labelKey: "roleNav.institutionDetails" },
+    { to: "/blocks", labelKey: "roleNav.blocks" },
     { to: "/lti-integration", labelKey: "roleNav.ltiConnection" },
     { to: "/institutions", labelKey: "roleNav.institutions" },
   ],
@@ -144,6 +146,7 @@ export function allowedFor(role: Role, path: string): boolean {
     path.startsWith("/lti/register")
   )
     return role === "trainingOfficer";
+  if (path.startsWith("/blocks")) return role !== "learner";
   if (path.startsWith("/teacher") || path.startsWith("/student-directory"))
     return role === "instructor";
   if (

@@ -10,6 +10,7 @@ from app.main import app
 from app.modules import school as school_mod
 from app.modules import quiz as quiz_mod
 from app.modules import xapi as xapi_mod
+from app.modules import nrps as nrps_mod
 from app import db
 from tests.phase2_mock_db import GLOBAL_PHASE2_STORE, mock_phase2_tenant_connection
 
@@ -106,7 +107,15 @@ def setup_phase9_mocks(monkeypatch):
 
     monkeypatch.setattr(school_mod, "list_classes_with_roster", lambda tid: mock_classes)
     monkeypatch.setattr(school_mod, "list_teachers", lambda tid: mock_teachers)
-    monkeypatch.setattr(school_mod, "list_school_students", lambda tid: mock_students)
+    monkeypatch.setattr(
+        school_mod,
+        "list_school_students",
+        lambda tid, class_id=None, **k: mock_students,
+    )
+    # Students list prefers NRPS when cached; keep empty so local enrollments path runs.
+    monkeypatch.setattr(nrps_mod, "get_roster", lambda tid, ctx: None)
+    monkeypatch.setattr(nrps_mod, "list_rosters", lambda tid: [])
+    monkeypatch.setattr(nrps_mod, "learners_from_roster", lambda roster: [])
     monkeypatch.setattr(
         school_mod,
         "school_snapshot",

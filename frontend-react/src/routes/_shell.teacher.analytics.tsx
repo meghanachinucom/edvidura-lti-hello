@@ -25,6 +25,7 @@ import { downloadBlob } from "@/lib/download";
 import { api } from "@/lib/api";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { InterventionRulesPanel } from "@/components/enterprise/InterventionRulesPanel";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-03 Analytics. Class scope only — no risk flags, mastery, time-on-task or rankings.
@@ -471,8 +472,9 @@ function Page() {
             </div>
           </section>
 
-          {/* Enterprise Suite: Intelligent Intervention Agents & Rules */}
-          <InterventionRulesPanel />
+          <EnterpriseChrome label="Intervention rules">
+            <InterventionRulesPanel />
+          </EnterpriseChrome>
         </>
       )}
     </div>

@@ -15,6 +15,7 @@ def _mock_session(monkeypatch, is_staff: bool = False, tenant_id: str = "1111111
         "learner_name": "Test User",
         "quiz_token": "tok-phase3-test",
         "class_name": "Electrician 1st Year",
+        "class_id": "c1" if is_staff else None,
         "is_instructor": is_staff,
         "is_school_admin": False,
         "segment": "school",

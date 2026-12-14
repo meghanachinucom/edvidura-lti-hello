@@ -248,7 +248,8 @@
     "teachers": "Teachers",
     "classes": "Classes",
     "students": "Students",
-    "institutionDetails": "Institution Details"
+    "institutionDetails": "Institution Details",
+    "blocks": "Lego Blocks"
   },
   "roles": {
     "learner": "Learner",

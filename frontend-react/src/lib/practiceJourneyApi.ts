@@ -7,6 +7,15 @@ import type {
   LearnerState,
 } from "@/data/practiceJourney";
 
+/** Drop undefined/empty-string values so optional fields are omitted (exactOptionalPropertyTypes). */
+function optionalProps(values: Record<string, unknown>): Partial<EvidenceItem> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (v !== undefined && v !== null) out[k] = v;
+  }
+  return out as Partial<EvidenceItem>;
+}
+
 /** Map App API practice_evidence JSON into SPA EvidenceItem view model. */
 export function mapApiEvidence(row: any): EvidenceItem {
   const evaluationRaw = row?.evaluation;
@@ -69,13 +78,15 @@ export function mapApiEvidence(row: any): EvidenceItem {
     status: (row.status || "queued") as EvidenceItem["status"],
     pretend: Boolean(row.pretend),
     createdAt: String(row.created_at || row.createdAt || new Date().toISOString()),
-    qualityNote: row.quality_note || row.qualityNote,
-    attemptMeta: row.attempt_meta || row.attemptMeta,
-    evaluation,
-    decision,
-    plan: plan.length ? plan : undefined,
-    comparisonTrend: row.comparison_trend || row.comparisonTrend,
-    inPersonNotes: row.in_person_notes || decisionRaw?.in_person_notes,
+    ...optionalProps({
+      qualityNote: row.quality_note || row.qualityNote,
+      attemptMeta: row.attempt_meta || row.attemptMeta,
+      evaluation,
+      decision,
+      plan: plan.length ? plan : undefined,
+      comparisonTrend: row.comparison_trend || row.comparisonTrend,
+      inPersonNotes: row.in_person_notes || decisionRaw?.in_person_notes,
+    }),
   };
 }
 

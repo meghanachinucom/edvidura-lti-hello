@@ -9,7 +9,10 @@ from app.modules.tenancy.blocks import (
     list_presets,
     merge_blocks,
     parse_enabled_blocks,
+    plan_block_change,
+    change_tenant_blocks,
     resolve_block_ids,
+    tenant_block_view,
 )
 from app.modules.tenancy.capabilities import (
     CAP_KEYS,
@@ -63,6 +66,9 @@ __all__ = [
     "profile_for_tenant",
     "profile_from_row",
     "resolve_block_ids",
+    "tenant_block_view",
+    "plan_block_change",
+    "change_tenant_blocks",
     "ResolvedTenant",
     "resolve_platform",
     "build_tool_conf_from_db",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, CheckCircle2, Clock, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
+import { ChevronRight, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { AccessUnavailable } from "@/components/shared/AccessUnavailable";
@@ -17,6 +17,7 @@ import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { AlgorithmicPracticeCard } from "@/components/enterprise/AlgorithmicPracticeCard";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
 import { PeerReviewStudio } from "@/components/enterprise/PeerReviewStudio";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
 import { formatIST } from "@/lib/time";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
@@ -83,7 +84,6 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
   );
   const [ghostCoachBlocked, setGhostCoachBlocked] = useState(false);
   const [ghostCoachMsg, setGhostCoachMsg] = useState<string>("");
-  const [showPracticeTools, setShowPracticeTools] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -273,33 +273,11 @@ function Gate({ onStart, onStartPractice }: { onStart: () => void; onStartPracti
         </div>
       )}
 
-      <section className={DESIGN_PRESETS.card}>
-        <button
-          type="button"
-          className="flex w-full items-center justify-between gap-3 text-left"
-          aria-expanded={showPracticeTools}
-          onClick={() => setShowPracticeTools((open) => !open)}
-        >
-          <div>
-            <p className="font-heading text-sm font-bold text-ink">More practice tools</p>
-            <p className="text-xs text-ink-muted">
-              Optional integrity, algorithmic practice, and peer review widgets.
-            </p>
-          </div>
-          {showPracticeTools ? (
-            <ChevronUp size={18} className="shrink-0 text-ink-muted" aria-hidden />
-          ) : (
-            <ChevronDown size={18} className="shrink-0 text-ink-muted" aria-hidden />
-          )}
-        </button>
-        {showPracticeTools && (
-          <div className="mt-4 space-y-6 border-t border-border pt-4">
-            <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
-            <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
-            <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
-          </div>
-        )}
-      </section>
+      <EnterpriseChrome label="More practice tools">
+        <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
+        <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
+        <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
+      </EnterpriseChrome>
 
       <section aria-labelledby="gate-other" className="pt-2 border-t border-border">
         <h2 id="gate-other" className="font-heading text-sm font-bold text-ink mb-2">

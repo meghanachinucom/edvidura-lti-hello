@@ -596,13 +596,13 @@ export function createEvidence(
 
   const result = evaluateMedia(task, mediaRef);
   const attemptMeta = {
-    weld_type: task.meta.weld_type,
-    position: task.meta.position,
-    material: task.meta.material,
-    thickness_mm: task.meta.thickness_mm,
-    process: task.meta.process,
-    procedure: task.meta.procedure,
-    steps: task.meta.steps,
+    weld_type: task.meta["weld_type"],
+    position: task.meta["position"],
+    material: task.meta["material"],
+    thickness_mm: task.meta["thickness_mm"],
+    process: task.meta["process"],
+    procedure: task.meta["procedure"],
+    steps: task.meta["steps"],
   };
 
   if ("rejected" in result) {
@@ -662,7 +662,7 @@ export function applyDecision(
       skipVr,
       at: new Date().toISOString(),
     },
-    plan,
+    ...(plan ? { plan } : {}),
   };
 }
 
@@ -705,45 +705,45 @@ export function buildProgressionMap(subject: string, items: EvidenceItem[]): Pro
 
   const cells: ProgressionCell[] = [];
   const welding = PRACTICE_TASKS.filter((t) => t.scenario === "welding").sort(
-    (a, b) => Number(a.meta.order || 0) - Number(b.meta.order || 0),
+    (a, b) => Number(a.meta["order"] || 0) - Number(b.meta["order"] || 0),
   );
   for (const task of welding) {
-    const key = String(task.meta.cell || task.id);
+    const key = String(task.meta["cell"] || task.id);
     let status: CellStatus = "locked";
     if (passedTasks.has(task.id)) status = "passed";
     else if (practiceTasks.has(task.id)) status = "in_practice";
     else {
-      const prev = welding.find((t) => Number(t.meta.order) === Number(task.meta.order) - 1);
-      if (!prev || passedTasks.has(prev.id) || Number(task.meta.order) === 1) status = "available";
+      const prev = welding.find((t) => Number(t.meta["order"]) === Number(task.meta["order"]) - 1);
+      if (!prev || passedTasks.has(prev.id) || Number(task.meta["order"]) === 1) status = "available";
     }
     cells.push({
       key,
       label: task.title,
       scenario: "welding",
-      level: Number(task.meta.level || 1),
-      order: Number(task.meta.order || 0),
+      level: Number(task.meta["level"] || 1),
+      order: Number(task.meta["order"] || 0),
       status,
     });
   }
 
   const auto = PRACTICE_TASKS.filter((t) => t.scenario === "automotive").sort(
-    (a, b) => Number(a.meta.order || 0) - Number(b.meta.order || 0),
+    (a, b) => Number(a.meta["order"] || 0) - Number(b.meta["order"] || 0),
   );
   for (const task of auto) {
-    const key = String(task.meta.procedure || task.id);
+    const key = String(task.meta["procedure"] || task.id);
     let status: CellStatus = "locked";
     if (passedTasks.has(task.id)) status = "passed";
     else if (practiceTasks.has(task.id)) status = "in_practice";
     else {
-      const prev = auto.find((t) => Number(t.meta.order) === Number(task.meta.order) - 1);
-      if (!prev || passedTasks.has(prev.id) || Number(task.meta.order) === 1) status = "available";
+      const prev = auto.find((t) => Number(t.meta["order"]) === Number(task.meta["order"]) - 1);
+      if (!prev || passedTasks.has(prev.id) || Number(task.meta["order"]) === 1) status = "available";
     }
     cells.push({
       key,
       label: task.title,
       scenario: "automotive",
-      level: Number(task.meta.level || 1),
-      order: Number(task.meta.order || 0),
+      level: Number(task.meta["level"] || 1),
+      order: Number(task.meta["order"] || 0),
       status,
     });
   }
@@ -755,7 +755,7 @@ export function canUnlockNextLevel(
   items: EvidenceItem[],
   level: number,
 ): { ok: boolean; reason: string } {
-  const levelTasks = PRACTICE_TASKS.filter((t) => Number(t.meta.level) === level);
+  const levelTasks = PRACTICE_TASKS.filter((t) => Number(t.meta["level"]) === level);
   const map = buildProgressionMap(subject, items);
   const allPassed = levelTasks.every((t) => {
     const cell = map.find((c) => c.label === t.title);
@@ -776,7 +776,7 @@ export function runPretendCohort(seed: number, scenario: Scenario): PretendStude
     const n = (seed * 17 + i * 31) % 100;
     return {
       type,
-      stallStage: n > 70 ? (["submit", "micro_learning", "return_practice"] as const)[n % 3] : null,
+      stallStage: n > 70 ? (["submit", "micro_learning", "return_practice"] as const)[n % 3] ?? null : null,
       decisions: 1 + (n % 4),
       loops: n % 3,
     };

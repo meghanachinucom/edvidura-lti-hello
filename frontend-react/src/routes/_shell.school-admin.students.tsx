@@ -5,10 +5,10 @@ import { PageHeading } from "@/components/shared/PageHeading";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { DataTable, type Column } from "@/components/shared/DataTable";
+import { ListPageBody } from "@/components/shared/ListPageBody";
 import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
-import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 interface AdminStudent {
@@ -72,6 +72,7 @@ function Page() {
   const [selectedStudent, setSelectedStudent] = useState<AdminStudent | null>(null);
   const [nrpsSyncing, setNrpsSyncing] = useState(false);
   const [nrpsStatus, setNrpsStatus] = useState<string | null>(null);
+  const [nrpsError, setNrpsError] = useState<string | null>(null);
   const [remoteStudents, setRemoteStudents] = useState<AdminStudent[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,22 +102,25 @@ function Page() {
   const syncNrps = async () => {
     setNrpsSyncing(true);
     setNrpsStatus(null);
+    setNrpsError(null);
     try {
       const res = await api.post<{ ok: boolean; message: string; member_count: number }>(
         "/api/v1/app/roster/nrps/sync",
         {},
       );
       if (res && res.ok) {
-        setNrpsStatus(`NRPS Synced: ${res.member_count} Members Matched`);
+        setNrpsStatus(
+          `LMS roster synced: ${res.member_count} member${res.member_count === 1 ? "" : "s"} matched.`,
+        );
         loadStudents();
       } else {
-        setNrpsStatus("NRPS sync returned no roster update.");
+        setNrpsError(res?.message || "NRPS sync returned no roster update.");
       }
     } catch (err: any) {
       if (seedFallbackEnabled()) {
-        setNrpsStatus("NRPS Synced: 220 Active Learners Matched (Grades 1–10)");
+        setNrpsStatus("Demo mode: NRPS sync simulated locally (no LMS write).");
       } else {
-        setNrpsStatus(err?.message || "NRPS sync failed. Check your session and try again.");
+        setNrpsError(err?.message || "NRPS sync failed. Check your session and try again.");
       }
     } finally {
       setNrpsSyncing(false);
@@ -143,14 +147,6 @@ function Page() {
   const totalPages = Math.ceil(filtered.length / pageSize) || 1;
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
-  if (loading && remoteStudents === null) {
-    return (
-      <div className={DESIGN_PRESETS.pageContainer}>
-        <LoadingSkeleton count={5} />
-      </div>
-    );
-  }
-
   return (
     <div className={DESIGN_PRESETS.pageContainer}>
       {/* Header */}
@@ -160,16 +156,16 @@ function Page() {
             text="Students"
             context="School roster and LMS sync. Open a learner for progress details."
           />
-          {loadError && !seedFallbackEnabled() && (
-            <div className="mt-2">
-              <ErrorAlert message={loadError} />
-            </div>
-          )}
           {nrpsStatus && (
             <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-control bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-300">
               <CheckCircle2 size={13} className="text-emerald-700" aria-hidden />
               <span>{nrpsStatus}</span>
             </span>
+          )}
+          {nrpsError && (
+            <div className="mt-2">
+              <ErrorAlert message={nrpsError} onRetry={() => void syncNrps()} />
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -229,6 +225,14 @@ function Page() {
 
       {/* 8 Students per Page Paginated Table */}
       <div className="space-y-4">
+        <ListPageBody
+          loading={loading && remoteStudents === null}
+          error={seedFallbackEnabled() ? null : loadError}
+          empty={!loading && rows.length === 0}
+          emptyTitle="No students on the roster"
+          emptyHelp="Sync the LMS roster (NRPS) or check that learners are enrolled in Moodle."
+          onRetry={loadStudents}
+        >
         {(() => {
           const columns: Column<AdminStudent>[] = [
             {
@@ -346,6 +350,7 @@ function Page() {
             </button>
           </div>
         </div>
+        </ListPageBody>
       </div>
 
       {selectedStudent && (

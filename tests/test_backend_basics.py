@@ -98,6 +98,22 @@ def test_demo_launch_rejects_open_redirect():
     location = response.headers["location"]
     assert location.startswith("/home?")
     assert "evil.example" not in location
+    assert "code=" in location
+    assert "token=" not in location
+
+
+def test_demo_launch_gated_in_production_like(monkeypatch):
+    from app.main import app
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("DEMO_LAUNCH_ENABLED", raising=False)
+    client = TestClient(app)
+    response = client.get(
+        "/api/v1/auth/demo-launch",
+        params={"persona": "learner"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 404
 
 
 def test_health_uses_ping(monkeypatch):

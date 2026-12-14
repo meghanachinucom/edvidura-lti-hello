@@ -1,4 +1,8 @@
-"""Export the public web/mobile contract used to generate the Postman collection."""
+"""Export the public web/mobile contract used to generate the Postman collection.
+
+Usage:
+  python scripts/export_app_openapi.py
+"""
 
 from __future__ import annotations
 
@@ -7,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from app.main import app
+from app.openapi_docs import ENVELOPE_SCHEMAS, enrich_openapi, tag_for_path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "edvidura-app-api.openapi.json"
@@ -35,18 +40,23 @@ def _refs(value: Any) -> set[str]:
 
 def _used_schemas(paths: dict[str, Any], schemas: dict[str, Any]) -> dict[str, Any]:
     pending = list(_refs(paths))
-    used: set[str] = set()
+    used: set[str] = set(ENVELOPE_SCHEMAS)
     while pending:
         name = pending.pop()
         if name in used or name not in schemas:
             continue
         used.add(name)
         pending.extend(_refs(schemas[name]) - used)
-    return {name: schemas[name] for name in sorted(used)}
+    # Always include envelope schemas even if not $ref'd yet.
+    for name in ENVELOPE_SCHEMAS:
+        used.add(name)
+    return {name: schemas[name] for name in sorted(used) if name in schemas}
 
 
 def build_contract() -> dict[str, Any]:
-    source = app.openapi()
+    # Force a fresh schema so export reflects current routes.
+    app.openapi_schema = None
+    source = enrich_openapi(app.openapi())
     paths = {
         path: item
         for path, item in source.get("paths", {}).items()
@@ -54,9 +64,12 @@ def build_contract() -> dict[str, Any]:
     }
 
     for path, item in paths.items():
+        mapped = tag_for_path(path)
         for method, operation in item.items():
             if method.lower() not in HTTP_METHODS or not isinstance(operation, dict):
                 continue
+            if mapped:
+                operation["tags"] = [mapped]
             if path.startswith("/api/v1/app"):
                 operation["security"] = [{"BearerAuth": []}]
                 operation["parameters"] = [
@@ -78,20 +91,51 @@ def build_contract() -> dict[str, Any]:
                 operation["security"] = []
 
     schemas = source.get("components", {}).get("schemas", {})
+    schemas = {**schemas, **ENVELOPE_SCHEMAS}
+
+    used_tags: set[str] = set()
+    for path, item in paths.items():
+        for method, operation in item.items():
+            if method.lower() not in HTTP_METHODS or not isinstance(operation, dict):
+                continue
+            for t in operation.get("tags") or []:
+                used_tags.add(str(t))
+
+    tag_list = [
+        t
+        for t in (source.get("tags") or [])
+        if isinstance(t, dict) and t.get("name") in used_tags
+    ]
+    for name in sorted(used_tags):
+        if not any(t.get("name") == name for t in tag_list):
+            tag_list.append({"name": name})
+
     return {
         "openapi": source.get("openapi", "3.1.0"),
         "info": {
             "title": "EdVidura App API",
             "description": (
-                "Public web and mobile API. Use Bearer authentication for "
-                "/api/v1/app requests; health and demo authentication are public."
+                "Public web and mobile API.\n\n"
+                "Use Bearer authentication for `/api/v1/app` requests; "
+                "health and Auth exchange/demo are public.\n\n"
+                "**Response envelope (stable):** `{ok, data, error, meta?}` — "
+                "do not migrate callers to `{success, message}`.\n\n"
+                "Roles (Student / Teacher / Admin) are enforced from the "
+                "session after Auth exchange."
             ),
             "version": source.get("info", {}).get("version", "0.8.0"),
         },
         "servers": [
-            {"url": "https://edvidura-app-production.up.railway.app"},
-            {"url": "http://127.0.0.1:8000"},
+            {
+                "url": "http://127.0.0.1:8000",
+                "description": "Local development",
+            },
+            {
+                "url": "https://edvidura-app-production.up.railway.app",
+                "description": "Railway production",
+            },
         ],
+        "tags": tag_list,
         "paths": paths,
         "components": {
             "securitySchemes": {
@@ -99,6 +143,10 @@ def build_contract() -> dict[str, Any]:
                     "type": "http",
                     "scheme": "bearer",
                     "bearerFormat": "JWT",
+                    "description": (
+                        "Token from POST /api/v1/auth/exchange "
+                        "(or GET /api/v1/auth/demo-launch in development)."
+                    ),
                 }
             },
             "schemas": _used_schemas(paths, schemas),
@@ -107,8 +155,16 @@ def build_contract() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    contract = build_contract()
     OUTPUT.write_text(
-        json.dumps(build_contract(), indent=2, ensure_ascii=False) + "\n",
+        json.dumps(contract, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    print(OUTPUT)
+    ops = sum(
+        1
+        for item in contract["paths"].values()
+        for method in item
+        if method.lower() in HTTP_METHODS
+    )
+    print(f"{OUTPUT} ({ops} operations, {len(contract['paths'])} paths)")

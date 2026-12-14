@@ -1,7 +1,7 @@
 import { StatusGem } from "@/components/shared/StatusGem";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Award, ChevronDown, ChevronUp, Dumbbell } from "lucide-react";
+import { Award, Dumbbell } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
@@ -18,6 +18,7 @@ import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { AlgorithmicPracticeCard } from "@/components/enterprise/AlgorithmicPracticeCard";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
 import { PeerReviewStudio } from "@/components/enterprise/PeerReviewStudio";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-03 Quizzes.
@@ -95,7 +96,6 @@ function Page() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rows, setRows] = useState<Attempt[]>([]);
   const [canSubmit, setCanSubmit] = useState(true);
-  const [showPracticeTools, setShowPracticeTools] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -202,33 +202,11 @@ function Page() {
             />
           </section>
 
-          <section className={DESIGN_PRESETS.card}>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-3 text-left"
-              aria-expanded={showPracticeTools}
-              onClick={() => setShowPracticeTools((open) => !open)}
-            >
-              <div>
-                <p className="font-heading text-sm font-bold text-ink">More practice tools</p>
-                <p className="text-xs text-ink-muted">
-                  Optional algorithmic practice, peer review, and integrity widgets.
-                </p>
-              </div>
-              {showPracticeTools ? (
-                <ChevronUp size={18} className="shrink-0 text-ink-muted" aria-hidden />
-              ) : (
-                <ChevronDown size={18} className="shrink-0 text-ink-muted" aria-hidden />
-              )}
-            </button>
-            {showPracticeTools && (
-              <div className="mt-4 space-y-6 border-t border-border pt-4">
-                <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
-                <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
-                <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
-              </div>
-            )}
-          </section>
+          <EnterpriseChrome label="More practice tools">
+            <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
+            <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
+            <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
+          </EnterpriseChrome>
         </>
       )}
     </div>

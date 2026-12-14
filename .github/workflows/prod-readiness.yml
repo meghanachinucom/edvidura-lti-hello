@@ -1,0 +1,62 @@
+name: Prod readiness
+
+on:
+  push:
+    branches: [main, master, "feature/**"]
+  pull_request:
+    branches: [main, master, "feature/**"]
+  workflow_dispatch:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: development
+      SESSION_SECRET: ci-session-secret-not-for-prod
+      ADMIN_API_KEY: test-admin-key
+      RATE_LIMIT_ENABLED: "0"
+      DATABASE_URL: postgresql://edvidura_app:edvidura_app@127.0.0.1:5432/edvidura
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pip-audit
+
+      - name: Prod safety (seed off, demo-launch gated)
+        run: python scripts/check_prod_safety.py
+
+      - name: AuthZ matrix + smoke
+        run: |
+          python -m pytest -q \
+            tests/test_phase5_authz_matrix.py \
+            tests/test_phase5_smoke.py \
+            tests/test_phase1_security.py \
+            tests/test_phase2_api_contracts.py
+
+      - name: pip audit (advisory)
+        continue-on-error: true
+        run: |
+          pip-audit -r requirements.txt || echo "::warning::pip-audit reported findings — review before release"
+
+      - name: pnpm audit (advisory)
+        working-directory: frontend-react
+        continue-on-error: true
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.1 --activate
+          pnpm install --frozen-lockfile
+          pnpm audit --audit-level=high || echo "::warning::pnpm audit reported HIGH+ findings — review before release"

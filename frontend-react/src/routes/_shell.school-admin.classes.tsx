@@ -4,12 +4,12 @@ import { ExternalLink, PlusCircle, Users, XCircle, RefreshCw } from "lucide-reac
 import { PageHeading } from "@/components/shared/PageHeading";
 import { StatusBanner } from "@/components/shared/StatusBanner";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
-import { EmptyState } from "@/components/shared/EmptyState";
-import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { MasterBlueprintSyncPanel } from "@/components/enterprise/MasterBlueprintSyncPanel";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
+import { ListPageBody } from "@/components/shared/ListPageBody";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/school-admin/classes")({ component: Page });
@@ -167,7 +167,6 @@ function Page() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [showBlueprint, setShowBlueprint] = useState(false);
 
   // Roster view state
   const [viewingRoster, setViewingRoster] = useState<any | null>(null);
@@ -404,49 +403,31 @@ function Page() {
         ))}
       </div>
 
-      {/* Enterprise Suite: Master Curriculum Blueprint Distribution */}
-      <div className={DESIGN_PRESETS.card}>
-        <button
-          type="button"
-          className="flex w-full items-center justify-between text-left text-sm"
-          aria-expanded={showBlueprint}
-          onClick={() => setShowBlueprint((open) => !open)}
-        >
-          <span>
-            <span className="block font-heading font-bold text-ink">Curriculum blueprint tools</span>
-            <span className="block text-xs text-ink-muted">Optional enterprise sync panel</span>
-          </span>
-          <span className="text-xs font-semibold text-secondary">
-            {showBlueprint ? "Hide" : "Show"}
-          </span>
-        </button>
-        {showBlueprint && (
-          <div className="mt-4 border-t border-border pt-4">
-            <MasterBlueprintSyncPanel blueprintId="bp-rhs-alg8" />
-          </div>
-        )}
-      </div>
+      <EnterpriseChrome label="Curriculum blueprint tools">
+        <MasterBlueprintSyncPanel blueprintId="bp-rhs-alg8" />
+      </EnterpriseChrome>
 
-      {loading && remoteClasses.length === 0 && !seedFallbackEnabled() ? (
-        <LoadingSkeleton count={6} />
-      ) : displayClasses.length === 0 ? (
-        <EmptyState
-          title="No class sections yet"
-          help="Create a section or sync from the LMS to populate the roster."
-          action={
-            <button
-              type="button"
-              onClick={() => {
-                setFormError(null);
-                setShowAddModal(true);
-              }}
-              className="btn-primary"
-            >
-              Add class section
-            </button>
-          }
-        />
-      ) : (
+      <ListPageBody
+        loading={loading && remoteClasses.length === 0 && !seedFallbackEnabled()}
+        error={null}
+        empty={displayClasses.length === 0}
+        emptyTitle="No class sections yet"
+        emptyHelp="Create a section or sync from the LMS to populate the roster."
+        emptyAction={
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setShowAddModal(true);
+            }}
+            className="btn-primary"
+          >
+            Add class section
+          </button>
+        }
+        onRetry={loadClasses}
+        skeletonCount={6}
+      >
       <div className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
         {displayClasses.map((c: any) => (
           <article
@@ -529,7 +510,7 @@ function Page() {
           </article>
         ))}
       </div>
-      )}
+      </ListPageBody>
 
       {viewingRoster && (
         <div className="rounded-surface border border-border bg-surface p-6 shadow-sm space-y-4">

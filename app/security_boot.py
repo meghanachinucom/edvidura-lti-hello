@@ -14,6 +14,9 @@ _WEAK_SESSION_SECRETS = frozenset(
         "secret",
     }
 )
+_WEAK_KEYCLOAK_SECRETS = frozenset(
+    {"", "edvidura-api-dev-secret", "change-me", "secret"}
+)
 _WEAK_ADMIN_KEYS = frozenset(
     {
         "",
@@ -77,11 +80,45 @@ def assert_safe_for_environment(settings: Settings | None = None) -> None:
         problems.append("APP_BASE_URL must be https:// in production/staging")
     if not s.has_private_key:
         problems.append("LTI private key missing (LTI_PRIVATE_KEY_PEM or key file)")
+    if s.keycloak_enabled and s.keycloak_client_secret.strip() in _WEAK_KEYCLOAK_SECRETS:
+        problems.append(
+            "KEYCLOAK_CLIENT_SECRET must be set to a real secret when KEYCLOAK_ENABLED=1"
+        )
     if problems:
         raise RuntimeError(
             "Refusing to start with unsafe production settings:\n- "
             + "\n- ".join(problems)
         )
+
+
+def security_posture_warnings(settings: Settings | None = None) -> list[str]:
+    """Non-fatal findings worth a loud log line at boot (never raises)."""
+    import os
+
+    s = settings or get_settings()
+    warnings: list[str] = []
+    if not s.is_production_like and s.app_base_url.startswith("https://") and not s.airgap:
+        warnings.append(
+            f"ENVIRONMENT={s.environment!r} but APP_BASE_URL is https — dev-grade guards are "
+            "active (demo-launch, ?token= query auth, CORS for localhost, weak-secret "
+            "checks skipped). Set ENVIRONMENT=production on any internet-facing deploy."
+        )
+    if s.is_production_like:
+        if os.getenv("DEMO_LAUNCH_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}:
+            warnings.append(
+                "DEMO_LAUNCH_ENABLED is on in production-like env — anyone can mint "
+                "learner/instructor/admin demo sessions. Unset it for real tenants."
+            )
+        if not (s.etims_webhook_secret or "").strip():
+            warnings.append(
+                "ETIMS_WEBHOOK_SECRET unset — /webhooks/etims is disabled (503) until set."
+            )
+        if s.event_pipeline_enabled and s.event_webhook_url and not s.event_webhook_secret:
+            warnings.append(
+                "EVENT_WEBHOOK_URL is set without EVENT_WEBHOOK_SECRET — outbound events "
+                "are unsigned."
+            )
+    return warnings
 
 
 def require_dev_tools(request: Request) -> None:

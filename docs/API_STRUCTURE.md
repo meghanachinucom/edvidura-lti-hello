@@ -21,13 +21,38 @@ inside `app/modules/`.
 ## Contract source
 
 `scripts/export_app_openapi.py` generates the public web/mobile contract at
-`docs/edvidura-app-api.openapi.json`. The Postman collection under
-`postman/collections/EdVidura App API/` is generated from that contract.
+`docs/edvidura-app-api.openapi.json`. Enrichment (tags, BearerAuth, envelope
+schemas) lives in `app/openapi_docs.py`.
 
-The public contract contains 130 operations. The larger FastAPI route count
-also includes HTML pages, LMS handshakes, webhooks, operations, diagnostics,
-and Lego capability APIs; mobile developers should not map that internal
-surface.
+Regenerate + validate + Postman JSON:
+
+```bash
+python scripts/sync_api_docs.py --live
+```
+
+- Structured Postman v3 tree: `postman/collections/EdVidura App API/`
+- Importable Collection v2.1: `postman/generated/EdVidura-App-API.postman_collection.json`
+- Environments: `postman/environments/`
+- Workflow detail: [`docs/API_DOCS_WORKFLOW.md`](API_DOCS_WORKFLOW.md)
+
+Interactive Swagger (`/docs`, `/redoc`, `/openapi.json`) is on in development
+and off in staging/production unless `OPENAPI_DOCS_ENABLED=1`.
+
+The public contract is ~130 operations. The larger FastAPI route count also
+includes HTML pages, LMS handshakes, webhooks, operations, diagnostics, and
+Lego capability APIs; mobile developers should not map that internal surface.
+
+## Response envelope
+
+App and Auth JSON use `{ok, data, error, meta?}` (`app/api/app_client/envelope.py`).
+Do not migrate callers to a `{success, message}` wrapper.
+
+## Cleanup audit
+
+Latest inventory and unused/duplicate analysis (no deletions until approved):
+
+- [`docs/API_INVENTORY.md`](API_INVENTORY.md) — route inventory
+- [`docs/API_CLEANUP_REPORT.md`](API_CLEANUP_REPORT.md) — classifications + proposed batches
 
 ## Removal policy
 
@@ -46,6 +71,9 @@ consumer and should be excluded from OpenAPI when they must temporarily remain.
 - `POST /api/v1/app/studio/chapters` — obsolete three-line video generator.
 - `POST /api/v1/app/manuals/{manual_id}/bookmarks/{bookmark_id}/delete` —
   duplicate action-style alias; use canonical `DELETE` on the bookmark URL.
+- `POST /api/v1/manuals/{manual_id}/bookmarks/{bookmark_id}/delete` and
+  `POST /api/v1/manuals/{manual_id}/annotations/{annotation_id}/delete` —
+  shell JSON action-style aliases; use `DELETE` on the resource URL.
 - `/legacy/ops/dashboard` — unmounted compatibility page; the authenticated
   `/ops/dashboard` now serves the React operator console.
 

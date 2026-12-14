@@ -1,0 +1,20 @@
+$kind: http-request
+description: "**Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: v
+    value: ""
+    disabled: true
+    description: ""
+  - key: focus
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

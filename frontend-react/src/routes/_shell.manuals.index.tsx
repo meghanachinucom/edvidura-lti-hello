@@ -71,11 +71,11 @@ const COVER_STYLES: Record<
     iconColor: "text-emerald-800",
   },
   ink: {
-    bg: "bg-gradient-to-br from-indigo-100 via-violet-50 to-indigo-100 border-b border-indigo-200/80",
-    badge: "bg-indigo-200/80 text-indigo-900 border border-indigo-300/60",
-    text: "text-slate-900",
-    subtext: "text-slate-600",
-    iconColor: "text-indigo-800",
+    bg: "bg-gradient-to-br from-slate-100 via-stone-50 to-slate-100 border-b border-border",
+    badge: "bg-surface-raised text-ink border border-border",
+    text: "text-ink",
+    subtext: "text-ink-muted",
+    iconColor: "text-ink",
   },
 };
 

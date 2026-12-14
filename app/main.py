@@ -17,7 +17,6 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-from pylti1p3.exception import LtiException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
@@ -29,31 +28,20 @@ from app.api.app_client.handlers import (
     unhandled_exception_handler,
 )
 from app.api.router_registry import register_routers
-from app.launch_cache import LAUNCH_CACHE
 from app.logconfig import configure_logging
 from app.logging_middleware import StructuredLoggingMiddleware
-from app.lti_fastapi import (
-    FastAPIMessageLaunch,
-    FastAPIOIDCLogin,
-    FastAPIRequest,
-    make_launch_data_storage,
-)
-from app.quiz_routes import SESSION_KEY as QUIZ_SESSION_KEY
-from app.quiz_routes import store_quiz_context
+from app.openapi_docs import install_custom_openapi, openapi_docs_enabled
 from app.settings import get_settings
-from app.security_boot import assert_safe_for_environment, require_dev_tools
+from app.security_boot import (
+    assert_safe_for_environment,
+    require_dev_tools,
+    security_posture_warnings,
+)
 from app.monitoring import init_monitoring
 from app.rate_limit import RateLimitMiddleware
+from app.csrf_guard import CsrfOriginGuardMiddleware
+from app.request_limits import BodySizeLimitMiddleware
 from app.security_headers import SecurityHeadersMiddleware
-from app.tenant_context import TenantContext, use_tenant_context
-from app.tenancy import (
-    TENANT_A_ID,
-    TENANT_B_ID,
-    build_tool_conf_from_db,
-    display_name_from_launch,
-    resolve_platform,
-)
-from app.tenancy_isolation import prove_launch_events_isolation
 
 configure_logging()
 init_monitoring()
@@ -61,6 +49,9 @@ logger = logging.getLogger("edvidura.boot")
 
 _boot = get_settings()
 assert_safe_for_environment(_boot)
+for _warning in security_posture_warnings(_boot):
+    logger.warning("security posture: %s", _warning)
+_docs_on = openapi_docs_enabled(_boot)
 
 
 @asynccontextmanager
@@ -82,10 +73,11 @@ app = FastAPI(
     ),
     version="0.8.0",
     lifespan=_lifespan,
-    docs_url=None if _boot.is_production_like else "/docs",
-    redoc_url=None if _boot.is_production_like else "/redoc",
-    openapi_url=None if _boot.is_production_like else "/openapi.json",
+    docs_url="/docs" if _docs_on else None,
+    redoc_url="/redoc" if _docs_on else None,
+    openapi_url="/openapi.json" if _docs_on else None,
 )
+install_custom_openapi(app)
 
 
 @app.exception_handler(AppApiError)
@@ -139,6 +131,9 @@ def product_marketing():
     path = _STATIC / "marketing" / "index.html"
     return FileResponse(path, media_type="text/html; charset=utf-8")
 
+# Innermost first: body cap -> origin guard -> rate limit -> headers -> logging -> session.
+app.add_middleware(BodySizeLimitMiddleware)
+app.add_middleware(CsrfOriginGuardMiddleware)
 app.add_middleware(
     RateLimitMiddleware,
     enabled=_boot.rate_limit_enabled,
@@ -309,6 +304,9 @@ def home(request: Request):
 
 @app.get("/.well-known/jwks.json")
 def jwks():
+    from pylti1p3.exception import LtiException
+    from app.tenancy import build_tool_conf_from_db
+
     try:
         tool_conf = build_tool_conf_from_db(require_platforms=False)
         return JSONResponse(tool_conf.get_jwks())
@@ -320,6 +318,8 @@ def jwks():
 def tenancy_cross_check(request: Request):
     """Dev-only: prove Tenant A cannot see Tenant B launch_events under RLS."""
     require_dev_tools(request)
+    from app.tenancy_isolation import prove_launch_events_isolation
+
     try:
         result = prove_launch_events_isolation()
         if not result["ok"]:
@@ -432,6 +432,11 @@ def _deployment_from_params(params: dict) -> str | None:
 @app.get("/lti/login")
 @app.post("/lti/login")
 async def lti_login(request: Request):
+    from pylti1p3.exception import LtiException
+    from app.launch_cache import LAUNCH_CACHE
+    from app.lti_fastapi import FastAPIOIDCLogin, FastAPIRequest, make_launch_data_storage
+    from app.tenancy import build_tool_conf_from_db, resolve_platform
+
     try:
         params = await _collect_params(request)
         settings = get_settings()
@@ -461,6 +466,22 @@ async def lti_login(request: Request):
 @app.get("/lti/launch")
 @app.post("/lti/launch")
 async def lti_launch(request: Request):
+    from pylti1p3.exception import LtiException
+    from app.launch_cache import LAUNCH_CACHE
+    from app.lti_fastapi import (
+        FastAPIMessageLaunch,
+        FastAPIRequest,
+        make_launch_data_storage,
+    )
+    from app.quiz_routes import SESSION_KEY as QUIZ_SESSION_KEY
+    from app.quiz_routes import store_quiz_context
+    from app.tenancy import (
+        build_tool_conf_from_db,
+        display_name_from_launch,
+        resolve_platform,
+    )
+    from app.tenant_context import TenantContext, use_tenant_context
+
     try:
         params = await _collect_params(request)
         tool_conf = build_tool_conf_from_db(require_platforms=True)
@@ -746,6 +767,8 @@ async def lti_launch(request: Request):
 def list_launches(tenant_slug: str, request: Request):
     """Dev helper: list launch_events visible under the named tenant's RLS context."""
     require_dev_tools(request)
+    from app.tenancy import TENANT_A_ID, TENANT_B_ID
+
     tenant_map = {
         "tenant-a": TENANT_A_ID,
         "a": TENANT_A_ID,

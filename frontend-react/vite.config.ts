@@ -7,6 +7,8 @@ import path from "node:path";
 export default defineConfig({
   plugins: [
     TanStackRouterVite({
+      target: "react",
+      autoCodeSplitting: true,
       routesDirectory: "./src/routes",
       generatedRouteTree: "./src/routeTree.gen.ts",
       quoteStyle: "double",

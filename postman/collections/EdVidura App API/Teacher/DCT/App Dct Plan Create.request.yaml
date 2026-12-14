@@ -1,0 +1,26 @@
+$kind: http-request
+description: "**Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/dct/plans"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "",
+      "topic": "Algebra I \u00b7 Linear Equations",
+      "category": "algebra",
+      "target_skill": "Variables & Expressions",
+      "takeaway": "",
+      "question": "",
+      "answer": "",
+      "options": [],
+      "duration": "60s"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

@@ -21,6 +21,7 @@ import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { VerifiableCredentialCard } from "@/components/enterprise/VerifiableCredentialCard";
 import { AcademicCreditCard } from "@/components/enterprise/AcademicCreditCard";
 import { SkillBenchmarkWidget } from "@/components/enterprise/SkillBenchmarkWidget";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-12 My analytics and Learner Skills Passport Hub.
@@ -241,14 +242,15 @@ function Page() {
 
       {activeTab === "passport" && (
         <div className="space-y-6">
-          {/* Enterprise Suite: Verifiable Credentials & Carnegie Credit Ledger */}
-          <VerifiableCredentialCard
-            userId="6"
-            studentName="Alice Nguyen"
-            courseName="Class 8 Mathematics"
-          />
-          <AcademicCreditCard userId="6" />
-          <SkillBenchmarkWidget userId="6" />
+          <EnterpriseChrome label="Credentials & credit ledger">
+            <VerifiableCredentialCard
+              userId="6"
+              studentName="Alice Nguyen"
+              courseName="Class 8 Mathematics"
+            />
+            <AcademicCreditCard userId="6" />
+            <SkillBenchmarkWidget userId="6" />
+          </EnterpriseChrome>
 
           <div className="rounded-surface border border-border bg-surface p-6 shadow-sm">
             <div className="flex items-center justify-between">

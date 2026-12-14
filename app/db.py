@@ -862,6 +862,31 @@ def update_tenant_blocks(
             return {"tenant": dict(row) if row else None, "merge": merge}
 
 
+def set_tenant_blocks(
+    tenant_id: UUID | str,
+    *,
+    enabled_blocks: list[str],
+    capabilities: dict[str, bool],
+) -> dict[str, Any] | None:
+    """Persist an already-merged block selection + capability flags verbatim."""
+    import json
+
+    with connect() as conn:
+        with conn.transaction():
+            row = conn.execute(
+                """
+                UPDATE tenants
+                SET capabilities = %s::jsonb,
+                    enabled_blocks = %s::jsonb
+                WHERE id = %s
+                RETURNING id, slug, name, status, segment, capabilities,
+                          enabled_blocks, created_at
+                """,
+                (json.dumps(capabilities), json.dumps(enabled_blocks), str(tenant_id)),
+            ).fetchone()
+            return dict(row) if row else None
+
+
 def create_institution(
     *,
     tenant_id: UUID | str,

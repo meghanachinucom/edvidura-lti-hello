@@ -16,6 +16,7 @@ import { Route as OpsRouteImport } from "./routes/ops"
 import { Route as ReviewRouteImport } from "./routes/review"
 import { Route as Char91__prototypeChar93ComponentsRouteImport } from "./routes/[__prototype].components"
 import { Route as ShellActiveQuizzesRouteImport } from "./routes/_shell.active-quizzes"
+import { Route as ShellBlocksRouteImport } from "./routes/_shell.blocks"
 import { Route as ShellHomeRouteImport } from "./routes/_shell.home"
 import { Route as ShellInstitutionDetailRouteImport } from "./routes/_shell.institution-detail"
 import { Route as ShellInstitutionsRouteImport } from "./routes/_shell.institutions"
@@ -103,6 +104,11 @@ const Char91__prototypeChar93ComponentsRoute =
 const ShellActiveQuizzesRoute = ShellActiveQuizzesRouteImport.update({
   id: "/active-quizzes",
   path: "/active-quizzes",
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellBlocksRoute = ShellBlocksRouteImport.update({
+  id: "/blocks",
+  path: "/blocks",
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellHomeRoute = ShellHomeRouteImport.update({
@@ -389,6 +395,7 @@ export interface FileRoutesByFullPath {
   "/review": typeof ReviewRoute
   "/__prototype/components": typeof Char91__prototypeChar93ComponentsRoute
   "/active-quizzes": typeof ShellActiveQuizzesRoute
+  "/blocks": typeof ShellBlocksRoute
   "/home": typeof ShellHomeRoute
   "/institution-detail": typeof ShellInstitutionDetailRoute
   "/institutions": typeof ShellInstitutionsRoute
@@ -450,6 +457,7 @@ export interface FileRoutesByTo {
   "/review": typeof ReviewRoute
   "/__prototype/components": typeof Char91__prototypeChar93ComponentsRoute
   "/active-quizzes": typeof ShellActiveQuizzesRoute
+  "/blocks": typeof ShellBlocksRoute
   "/home": typeof ShellHomeRoute
   "/institution-detail": typeof ShellInstitutionDetailRoute
   "/institutions": typeof ShellInstitutionsRoute
@@ -513,6 +521,7 @@ export interface FileRoutesById {
   "/review": typeof ReviewRoute
   "/__prototype/components": typeof Char91__prototypeChar93ComponentsRoute
   "/_shell/active-quizzes": typeof ShellActiveQuizzesRoute
+  "/_shell/blocks": typeof ShellBlocksRoute
   "/_shell/home": typeof ShellHomeRoute
   "/_shell/institution-detail": typeof ShellInstitutionDetailRoute
   "/_shell/institutions": typeof ShellInstitutionsRoute
@@ -576,6 +585,7 @@ export interface FileRouteTypes {
     | "/review"
     | "/__prototype/components"
     | "/active-quizzes"
+    | "/blocks"
     | "/home"
     | "/institution-detail"
     | "/institutions"
@@ -637,6 +647,7 @@ export interface FileRouteTypes {
     | "/review"
     | "/__prototype/components"
     | "/active-quizzes"
+    | "/blocks"
     | "/home"
     | "/institution-detail"
     | "/institutions"
@@ -699,6 +710,7 @@ export interface FileRouteTypes {
     | "/review"
     | "/__prototype/components"
     | "/_shell/active-quizzes"
+    | "/_shell/blocks"
     | "/_shell/home"
     | "/_shell/institution-detail"
     | "/_shell/institutions"
@@ -813,6 +825,13 @@ declare module "@tanstack/react-router" {
       path: "/active-quizzes"
       fullPath: "/active-quizzes"
       preLoaderRoute: typeof ShellActiveQuizzesRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    "/_shell/blocks": {
+      id: "/_shell/blocks"
+      path: "/blocks"
+      fullPath: "/blocks"
+      preLoaderRoute: typeof ShellBlocksRouteImport
       parentRoute: typeof ShellRoute
     }
     "/_shell/home": {
@@ -1191,6 +1210,7 @@ declare module "@tanstack/react-router" {
 
 interface ShellRouteChildren {
   ShellActiveQuizzesRoute: typeof ShellActiveQuizzesRoute
+  ShellBlocksRoute: typeof ShellBlocksRoute
   ShellHomeRoute: typeof ShellHomeRoute
   ShellInstitutionDetailRoute: typeof ShellInstitutionDetailRoute
   ShellInstitutionsRoute: typeof ShellInstitutionsRoute
@@ -1245,6 +1265,7 @@ interface ShellRouteChildren {
 
 const ShellRouteChildren: ShellRouteChildren = {
   ShellActiveQuizzesRoute: ShellActiveQuizzesRoute,
+  ShellBlocksRoute: ShellBlocksRoute,
   ShellHomeRoute: ShellHomeRoute,
   ShellInstitutionDetailRoute: ShellInstitutionDetailRoute,
   ShellInstitutionsRoute: ShellInstitutionsRoute,

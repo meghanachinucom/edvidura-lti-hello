@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Wave A — Skills Passport catalog + remediation hooks.
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/skills-passport"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

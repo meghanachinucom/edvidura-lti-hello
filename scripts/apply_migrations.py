@@ -70,6 +70,8 @@ MIGRATIONS = [
     "migration_voice_studio.sql",
     "migration_enterprise_suite.sql",
     "migration_practice_journey.sql",
+    "migration_tenant_institution_settings.sql",
+    "migration_phase4_roster_indexes.sql",
 ]
 
 # Postgres SQLSTATE values that mean "already applied" / safe to continue.

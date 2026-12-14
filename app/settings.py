@@ -12,6 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env", override=False)
 
 
+# Values that explicitly opt in to dev-grade behaviour. Anything else is treated as
+# production (see get_settings). ``demo`` is kept for render.yaml demo deploys.
+_DEV_ENVIRONMENTS = frozenset(
+    {"development", "dev", "local", "test", "testing", "ci", "demo"}
+)
+
+
 @dataclass(frozen=True)
 class Settings:
     app_base_url: str
@@ -144,8 +151,12 @@ def get_settings() -> Settings:
         environment = "production"
     elif env_raw in {"stage", "staging"}:
         environment = "staging"
-    else:
+    elif env_raw in _DEV_ENVIRONMENTS:
         environment = "development"
+    else:
+        # Fail closed: a typo (e.g. "prodution") must not silently enable dev-grade
+        # guards (demo-launch, ?token= auth, weak secrets) on a live deploy.
+        environment = "production"
 
     rate_raw = os.getenv("RATE_LIMIT_ENABLED", "1").strip().lower()
     rate_limit_enabled = rate_raw not in {"0", "false", "no", "off"}

@@ -1,0 +1,29 @@
+$kind: http-request
+description: Dev-only. Captures redirect `token=` into `bearerToken` for a **teacher** session.
+url: "{{baseUrl}}/api/v1/auth/demo-launch?persona=instructor"
+method: GET
+headers:
+  Accept: "*/*"
+queryParams:
+  - key: persona
+    value: instructor
+    description: teacher session
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      const loc = pm.response.headers.get('Location') || '';
+      const m = loc.match(/[?&]token=([^&]+)/);
+      if (m) {
+        const token = decodeURIComponent(m[1]);
+        pm.collectionVariables.set('bearerToken', token);
+        pm.environment.set('bearerToken', token);
+        console.log('bearerToken set from demo-launch');
+      } else {
+        console.warn('No token in Location; status=' + pm.response.code);
+      }
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 2000

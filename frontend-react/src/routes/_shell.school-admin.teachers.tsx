@@ -12,8 +12,7 @@ import { PageHeading } from "@/components/shared/PageHeading";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBanner } from "@/components/shared/StatusBanner";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
-import { EmptyState } from "@/components/shared/EmptyState";
-import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
+import { ListPageBody } from "@/components/shared/ListPageBody";
 import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { instructorAccess } from "@/data/schoolAdmin";
 import { personById } from "@/data/people";
@@ -326,26 +325,27 @@ function Page() {
           </button>
         ))}
       </div>
-      {loading && remoteTeachers === null ? (
-        <LoadingSkeleton count={6} />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          title="No faculty match"
-          help="Appoint faculty or clear filters. Sync SSO to refresh the LMS roster."
-          action={
-            <button
-              type="button"
-              onClick={() => {
-                setAppointError(null);
-                setShowAddModal(true);
-              }}
-              className={DESIGN_PRESETS.btnPrimary}
-            >
-              Appoint faculty
-            </button>
-          }
-        />
-      ) : (
+      <ListPageBody
+        loading={loading && remoteTeachers === null}
+        error={null}
+        empty={rows.length === 0}
+        emptyTitle="No faculty match"
+        emptyHelp="Appoint faculty or clear filters. Sync SSO to refresh the LMS roster."
+        emptyAction={
+          <button
+            type="button"
+            onClick={() => {
+              setAppointError(null);
+              setShowAddModal(true);
+            }}
+            className={DESIGN_PRESETS.btnPrimary}
+          >
+            Appoint faculty
+          </button>
+        }
+        onRetry={loadTeachers}
+        skeletonCount={6}
+      >
       <div className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
         {rows.map((f) => (
           <article
@@ -408,7 +408,7 @@ function Page() {
           </article>
         ))}
       </div>
-      )}
+      </ListPageBody>
 
       {selectedFaculty && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">

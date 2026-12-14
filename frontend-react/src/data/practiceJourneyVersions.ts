@@ -90,7 +90,7 @@ export const PRACTICE_VERSIONS: VersionSpec[] = [
 ];
 
 export function versionSpec(id: PracticeVersion): VersionSpec {
-  return PRACTICE_VERSIONS.find((v) => v.id === id) ?? PRACTICE_VERSIONS[0];
+  return PRACTICE_VERSIONS.find((v) => v.id === id) ?? PRACTICE_VERSIONS[0]!;
 }
 
 export function tabsForVersion(id: PracticeVersion): VersionSpec["tabs"] {

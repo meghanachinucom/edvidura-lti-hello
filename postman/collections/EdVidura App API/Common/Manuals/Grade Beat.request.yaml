@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  Grade in-picture concept check, unlock next beat, log xAPI statement.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}/beats/{beat_id}/check"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "selected_option": 0,
+      "subject": "6"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 4000

@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  CAT F-4: map a Technical Order / upload onto competencies.
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/cat/map"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "text": "",
+      "filename": "",
+      "title": "",
+      "base64": "",
+      "count": 20,
+      "persist": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

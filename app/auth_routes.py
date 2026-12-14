@@ -198,12 +198,28 @@ def auth_exchange(payload: ExchangeRequest, request: Request):
 
 @router.get("/api/v1/auth/demo-launch")
 def demo_launch(request: Request, persona: str = "learner", next: str = ""):
-    """Bootstrap genuine Riverside Class 8 (RHS-C08) session for remote senior review."""
+    """Dev-only persona bootstrap (Riverside RHS-C08).
+
+    Disabled in production/staging unless ``DEMO_LAUNCH_ENABLED=1``.
+    Redirect carries a short-lived exchange ``code`` only — never a long-lived
+    ``token`` query param (SPA exchanges via POST /api/v1/auth/exchange).
+    """
     import os
     from fastapi.responses import PlainTextResponse
     from app.modules.tenancy import TENANT_A_ID, attach_to_session
     from app.quiz_routes import store_quiz_context
     from app.launch_cache import create_exchange_code
+    from app.settings import get_settings
+
+    settings = get_settings()
+    demo_override = os.getenv("DEMO_LAUNCH_ENABLED", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if settings.is_production_like and not demo_override:
+        return PlainTextResponse("Not found", status_code=404)
 
     p = persona.strip().lower()
     moodle_url = os.getenv("MOODLE_PUBLIC_URL", "").rstrip("/")
@@ -305,9 +321,11 @@ def demo_launch(request: Request, persona: str = "learner", next: str = ""):
         dest = safe_relative_next(next, default=dest)
 
     exchange_code = create_exchange_code(quiz_ctx, ttl_sec=300)
+    # Cookie holds the session for same-origin follow-ups; URL only carries
+    # the single-use exchange code (RoleContext exchanges it for Bearer).
     sep = "&" if "?" in dest else "?"
     return RedirectResponse(
-        url=f"{dest}{sep}token={quiz_token}&code={exchange_code}",
+        url=f"{dest}{sep}code={exchange_code}",
         status_code=302,
     )
 

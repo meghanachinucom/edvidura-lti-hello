@@ -24,6 +24,7 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { VirtualTransferReadiness } from "@/components/enterprise/VirtualTransferReadiness";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
@@ -235,8 +236,8 @@ export function XrStorePage() {
         </div>
 
         {/* Instructor KPI Summary Strip */}
-        <div className="grid grid-cols-2 tablet:grid-cols-4 gap-4">
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+        <div className={DESIGN_PRESETS.kpiGrid}>
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Assigned 3D Labs
             </span>
@@ -245,33 +246,33 @@ export function XrStorePage() {
             </p>
             <p className="text-xs text-secondary mt-1 font-medium">Live XR catalog assignments</p>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Class Completion Rate
             </span>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-700">
+            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
               {seedFallbackEnabled() ? "84%" : "—"}
             </p>
             <p className="text-xs text-ink-muted mt-1 font-medium">
               {seedFallbackEnabled() ? "20 of 24 students passed" : "Telemetry API not wired"}
             </p>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Avg Simulation Score
             </span>
             <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
               {seedFallbackEnabled() ? "88.5%" : "—"}
             </p>
-            <p className="text-xs text-emerald-600 mt-1 font-medium">
+            <p className="text-xs text-ink-muted mt-1 font-medium">
               {seedFallbackEnabled() ? "+6.2% above baseline" : "No live score feed"}
             </p>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Pass Threshold
             </span>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-amber-600">
+            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
               {passThreshold}%
             </p>
             <p className="text-xs text-ink-muted mt-1 font-medium">Configurable passing bar</p>
@@ -730,8 +731,9 @@ export function XrStorePage() {
         </div>
       </section>
 
-      {/* Enterprise Suite: Simulation-to-Real Transfer Readiness */}
-      <VirtualTransferReadiness studentId="p-rajesh" />
+      <EnterpriseChrome label="Simulation-to-workshop transfer">
+        <VirtualTransferReadiness studentId="p-rajesh" />
+      </EnterpriseChrome>
 
       {/* Category Pills */}
       <div className="flex flex-wrap items-center gap-2">
@@ -808,8 +810,9 @@ export function XrStorePage() {
         ))}
       </div>
 
-      {/* Personal Virtual-to-Workshop Readiness Bar (Learner View) */}
-      <VirtualTransferReadiness />
+      <EnterpriseChrome label="Personal workshop readiness">
+        <VirtualTransferReadiness />
+      </EnterpriseChrome>
 
       {/* Interactive Modal View */}
       {selectedLab && (

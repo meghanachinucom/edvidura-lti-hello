@@ -1,0 +1,20 @@
+$kind: collection
+id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+description: |
+  Clean role layout from OpenAPI.
+
+  | Folder | Who |
+  |--------|-----|
+  | **Auth** | Get Student / Teacher / Admin tokens |
+  | **Common** | Any signed-in role |
+  | **Teacher** | Instructor or school admin (staff) |
+  | **Admin** | School admin only |
+variables:
+  baseUrl: http://127.0.0.1:8000
+  bearerToken: ""
+auth:
+  - id: 4018bf56-1021-4421-a2f8-4be7c166b4b8
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{bearerToken}}"

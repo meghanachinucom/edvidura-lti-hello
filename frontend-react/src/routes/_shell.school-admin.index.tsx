@@ -9,8 +9,6 @@ import {
   RefreshCw,
   CheckCircle2,
   School,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
@@ -23,6 +21,8 @@ import { api } from "@/lib/api";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { ComplianceAlertsCard } from "@/components/enterprise/ComplianceAlertsCard";
 import { ApprenticeshipOjtCard } from "@/components/enterprise/ApprenticeshipOjtCard";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 interface SchoolOverviewResponse {
@@ -80,7 +80,7 @@ export function SchoolCommandCenterPage() {
   const [remoteData, setRemoteData] = useState<SchoolOverviewResponse | null>(null);
   const [syncingRoster, setSyncingRoster] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
-  const [showVocational, setShowVocational] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -108,15 +108,16 @@ export function SchoolCommandCenterPage() {
   const handleSyncRoster = async () => {
     setSyncingRoster(true);
     setSyncSuccess(null);
+    setSyncError(null);
     try {
       await api.post("/api/v1/app/roster/nrps/sync", {});
       setSyncSuccess("LMS roster synchronized.");
     } catch (err: any) {
-      setSyncSuccess(
-        seedFallbackEnabled()
-          ? "LMS roster verified and synced with active Moodle courses."
-          : err?.message || "Roster sync failed",
-      );
+      if (seedFallbackEnabled()) {
+        setSyncSuccess("Demo mode: roster sync simulated locally.");
+      } else {
+        setSyncError(err?.message || "Roster sync failed. Launch from Moodle and try again.");
+      }
     } finally {
       setSyncingRoster(false);
     }
@@ -168,7 +169,7 @@ export function SchoolCommandCenterPage() {
       label: "Activity",
       count: "Event trail",
       Icon: Activity,
-      color: "text-indigo-700",
+      color: "text-secondary",
     },
   ] as const;
 
@@ -213,6 +214,9 @@ export function SchoolCommandCenterPage() {
             Dismiss
           </button>
         </div>
+      )}
+      {syncError && (
+        <ErrorAlert message={syncError} onRetry={() => void handleSyncRoster()} />
       )}
 
       <div className={`${DESIGN_PRESETS.card} border-secondary/20 bg-secondary/[0.03]`}>
@@ -307,32 +311,12 @@ export function SchoolCommandCenterPage() {
             ))}
           </div>
 
-          <div className={DESIGN_PRESETS.card}>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-3 text-left"
-              aria-expanded={showVocational}
-              onClick={() => setShowVocational((open) => !open)}
-            >
-              <div>
-                <p className="font-heading text-sm font-bold text-ink">Vocational & compliance tools</p>
-                <p className="text-xs text-ink-muted">
-                  Optional OJT and compliance cards — hidden for typical school workflows.
-                </p>
-              </div>
-              {showVocational ? (
-                <ChevronUp size={18} className="shrink-0 text-ink-muted" aria-hidden />
-              ) : (
-                <ChevronDown size={18} className="shrink-0 text-ink-muted" aria-hidden />
-              )}
-            </button>
-            {showVocational && (
-              <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start border-t border-border pt-4">
-                <ComplianceAlertsCard />
-                <ApprenticeshipOjtCard apprenticeId="p-rajesh" />
-              </div>
-            )}
-          </div>
+          <EnterpriseChrome label="Vocational & compliance tools">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
+              <ComplianceAlertsCard />
+              <ApprenticeshipOjtCard apprenticeId="p-rajesh" />
+            </div>
+          </EnterpriseChrome>
         </>
       )}
     </div>
