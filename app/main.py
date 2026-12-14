@@ -818,6 +818,9 @@ _SPA_CLIENT_ROOTS = {
     "login",
     "ops",
     "receipts",
+    "blocks",
+    "practice-journey",
+    "xr-store",
 }
 
 
