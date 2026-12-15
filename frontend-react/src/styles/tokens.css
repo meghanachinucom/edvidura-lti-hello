@@ -1,56 +1,109 @@
-/* Design tokens — palette values from the EdVidura design system with high contrast (WCAG AA/AAA). */
+/*
+ * EdVidura design tokens — approved brand direction (teal primary + warm orange accent).
+ * Single source of truth. Tailwind semantic classes (bg-secondary, text-ink, …) are mapped to
+ * these in styles.css; the raw palettes are also exposed as bg-teal-600 / text-orange-700 etc.
+ * through styles/brand-palette.css.
+ */
 :root {
-  --page-bg: #f8fafc;
+  /* ---- Brand palette: Teal (primary) ---- */
+  --teal-950: #06292b;
+  --teal-900: #0a3e40;
+  --teal-800: #0a4c4b;
+  --teal-700: #0b605d;
+  --teal-600: #0f7b76;
+  --teal-500: #1fa39b;
+  --teal-300: #7fd3cb;
+  --teal-100: #d9f2ef;
+  --teal-50: #eef9f8;
+
+  /* ---- Brand palette: Warm orange (accent, one focal moment per screen) ---- */
+  --orange-700: #a94503;
+  --orange-600: #d9620f;
+  --orange-500: #f27d26;
+  --orange-300: #ffb27a;
+  --orange-100: #ffe8d4;
+  --orange-50: #fff6ee;
+
+  /* ---- Neutrals (cool, slightly teal-tinted) ---- */
+  --ink-900: #0e1b21;
+  --slate-700: #33444e;
+  --slate-600: #4a5b66;
+  --slate-400: #8796a0;
+  --slate-200: #dce4e8;
+  --slate-100: #ecf1f3;
+  --canvas: #f6f9fa;
+
+  /* ---- Semantic fills (brand) ---- */
+  --success-fill: #1b9a68;
+  --warning-fill: #e8a81a;
+  --danger-fill: #d14343;
+  --info-fill: #2f7de1;
+
+  /* ---- Application tokens (consumed by Tailwind theme + components) ---- */
+  --page-bg: var(--canvas);
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --ink: #0f172a;
-  --ink-muted: #334155;
-  --border: #e2e8f0;
-  --border-control: #64748b;
-  --accent: #c2410c;
-  --accent-ink: #0f172a;
-  --secondary: #0f6e6e;
-  --highlight: #fef3c7;
-  --success: #15803d;
-  --warning: #b45309;
-  --error: #b91c1c;
-  --focus-ring: #0f6e6e;
-  --primary: #0f6e6e;
-  --topbar: #0f2942;
-  --button-main: #e8b04b;
-  --selected: #d5ecea;
+  --ink: var(--ink-900);
+  --ink-muted: var(--slate-600);
+  --border: var(--slate-200);
+  --border-control: #6b7f8b; /* ≥3:1 against white for form controls (WCAG 1.4.11) */
+  --accent: var(--orange-500);
+  --accent-ink: var(--ink-900); /* white on orange fails AA, so accent fills use dark ink */
+  --accent-text: var(--orange-700); /* orange used as text on light surfaces */
+  --secondary: var(--teal-600);
+  --highlight: var(--orange-100);
+  --success: #157a52;
+  --warning: #9a6700;
+  --error: #b83737;
+  --focus-ring: var(--teal-600);
+  --primary: var(--teal-600);
+  --topbar: var(--teal-950);
+  --button-main: var(--teal-600);
+  --selected: #e3f5f3; /* teal-100 lightened slightly so teal-600 text on it stays >= 4.5:1 */
 
-  --btn-primary-mid: #e8b04b;
-  --btn-primary-edge: #e8b04b;
-  --btn-primary-shadow: rgba(23, 49, 58, 0.12);
-  --btn-primary-inset: rgba(255, 255, 255, 0.2);
-  --btn-secondary-ink: #0f6e6e;
+  --btn-primary-hover: var(--teal-700);
+  --btn-primary-shadow: rgba(15, 123, 118, 0.65);
+  --btn-primary-inset: rgba(255, 255, 255, 0.18);
+  --btn-accent-shadow: rgba(242, 125, 38, 0.7);
+  --btn-secondary-ink: var(--teal-800);
   --btn-secondary-tint: #ffffff;
-  --btn-secondary-hover-a: #d5ecea;
-  --btn-secondary-hover-b: #d5ecea;
-  --btn-secondary-shadow: rgba(27, 42, 48, 0.06);
+  --btn-secondary-hover: var(--teal-50);
+  --btn-secondary-edge: var(--slate-200);
 
-  --tertiary: #c2410c;
-  --tertiary-container: #f6e7b8;
-  --tertiary-fixed: #f6e7b8;
-  --secondary-container: #d5ecea;
-  --secondary-fixed: #d5ecea;
-  --primary-container: #0f6e6e;
-  --primary-fixed: #d5ecea;
-  --inverse-surface: #17313a;
+  --tertiary: var(--orange-700);
+  --tertiary-container: var(--orange-100);
+  --tertiary-fixed: var(--orange-100);
+  --secondary-container: #e3f5f3;
+  --secondary-fixed: #e3f5f3;
+  --primary-container: var(--teal-600);
+  --primary-fixed: var(--teal-100);
+  --inverse-surface: var(--teal-900);
   --inverse-on-surface: #ffffff;
-  --inverse-primary: #d5ecea;
-  --metric: #c2410c;
-  --gem-warning: #b42318;
-  --surface-container-low: #fbf8f3;
+  --inverse-primary: var(--teal-300);
+  --metric: var(--ink-900);
+  --gem-warning: #b83737;
+  --surface-container-low: #f1f5f6;
   --surface-container: #ffffff;
   --surface-container-high: #ffffff;
-  --outline-variant: #e2dcd2;
-  --on-surface-variant: #5e6e75;
-  --card-edge: rgba(27, 42, 48, 0.06);
-  --glow-emerald: rgba(15, 110, 110, 0.12);
-  --glow-sky: rgba(15, 110, 110, 0.12);
-  --glow-lime: rgba(232, 176, 75, 0.12);
+  --outline-variant: var(--slate-200);
+  --on-surface-variant: var(--slate-600);
+  --card-edge: rgba(14, 27, 33, 0.06);
+  --glow-emerald: rgba(15, 123, 118, 0.12);
+  --glow-sky: rgba(15, 123, 118, 0.12);
+  --glow-lime: rgba(242, 125, 38, 0.12);
+
+  /* ---- Elevation + focus ---- */
+  --shadow-1: 0 1px 2px rgba(14, 27, 33, 0.06), 0 1px 1px rgba(14, 27, 33, 0.04);
+  --shadow-2: 0 6px 20px -8px rgba(14, 27, 33, 0.18), 0 2px 6px rgba(14, 27, 33, 0.05);
+  --ring-glow: 0 0 0 3px rgba(31, 163, 155, 0.35);
+
+  /* ---- Sidebar (dark teal) ---- */
+  --sidebar-bg: linear-gradient(180deg, var(--teal-950), #082f31);
+  --sidebar-ink: #cfe7e4;
+  --sidebar-hover: rgba(255, 255, 255, 0.07);
+  --sidebar-active: rgba(31, 163, 155, 0.2);
+  --sidebar-card: rgba(255, 255, 255, 0.06);
+  --sidebar-card-edge: rgba(255, 255, 255, 0.08);
 
   --bp-mobile-max: 639px;
   --bp-tablet-max: 1279px;

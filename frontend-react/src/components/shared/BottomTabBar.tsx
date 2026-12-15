@@ -28,14 +28,22 @@ export function BottomTabBar({ items, fixed = true }: { items: TabItem[]; fixed?
               <Link
                 to={to}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center transition-colors ${
-                  active ? "font-semibold text-ink" : "font-medium text-ink-muted hover:text-ink"
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center transition-colors ${
+                  active
+                    ? "font-semibold text-teal-700"
+                    : "font-medium text-ink-muted hover:text-ink"
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-accent"
+                  />
+                )}
                 <Icon
                   aria-hidden
                   size={20}
-                  strokeWidth={active ? 2.25 : 1.75}
+                  strokeWidth={1.75}
                   className={active ? "text-secondary" : undefined}
                 />
                 <span className="w-full truncate text-[11px] leading-tight">{label}</span>

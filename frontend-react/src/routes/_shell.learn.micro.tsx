@@ -276,7 +276,7 @@ function Page() {
                     }`}
                   >
                     <span>{cat}</span>
-                    <span className="ml-1 opacity-75">({count})</span>
+                    <span className="ml-1">({count})</span>
                   </button>
                 );
               },

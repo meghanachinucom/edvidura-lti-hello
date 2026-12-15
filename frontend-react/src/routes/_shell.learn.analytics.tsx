@@ -392,7 +392,7 @@ function Page() {
         <div className="space-y-6">
           <div className="rounded-surface border border-border bg-surface p-6 shadow-sm">
             <div className="flex items-center gap-2">
-              <Briefcase size={22} className="text-amber-600" />
+              <Briefcase size={22} className="text-amber-700" />
               <h2 className="font-heading text-xl font-bold text-ink">
                 Workforce Apprenticeship & Dual Training Log
               </h2>
@@ -465,7 +465,7 @@ function Page() {
                     </span>
                   </div>
                   <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${m.status === "Signed Off" ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"}`}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${m.status === "Signed Off" ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-700"}`}
                   >
                     {m.status}
                   </span>
@@ -493,7 +493,7 @@ function Page() {
             <div className="mt-6 grid gap-4 tablet:grid-cols-2">
               <div className="rounded-surface border border-border p-5 bg-surface space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">
                     Goal 1 · Weekly Target
                   </span>
                   <span className="text-xs font-bold text-ink">80% Done</span>

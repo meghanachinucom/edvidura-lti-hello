@@ -52,7 +52,7 @@ export function QuietClassRadar({
               />
             </div>
             <div className="mt-1 flex min-h-8 flex-wrap items-center gap-x-3 text-sm">
-              <span className="font-semibold text-accent">
+              <span className="font-semibold text-accent-text">
                 {skillGaps.find((skill) => skill.code === q.skillCode)?.title}
               </span>
               <Link

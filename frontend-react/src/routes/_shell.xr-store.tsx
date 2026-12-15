@@ -592,7 +592,7 @@ export function XrStorePage() {
       <section className="rounded-3xl border border-border bg-surface p-6 shadow-sm space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
               <Sparkles size={14} /> Interactive Spatial Workbench · Real-Time Simulation
             </div>
             <h3 className="font-heading text-xl font-bold text-ink mt-0.5">
@@ -615,13 +615,13 @@ export function XrStorePage() {
               {/* Grid lines */}
               {[-80, -60, -40, -20, 20, 40, 60, 80].map((v) => (
                 <g key={v} opacity={0.15}>
-                  <line x1={v} y1="-100" x2={v} y2="100" stroke="#94a3b8" strokeWidth="0.5" />
-                  <line x1="-100" y1={v} x2="100" y2={v} stroke="#94a3b8" strokeWidth="0.5" />
+                  <line x1={v} y1="-100" x2={v} y2="100" stroke="var(--slate-400)" strokeWidth="0.5" />
+                  <line x1="-100" y1={v} x2="100" y2={v} stroke="var(--slate-400)" strokeWidth="0.5" />
                 </g>
               ))}
               {/* Axes */}
-              <line x1="-100" y1="0" x2="100" y2="0" stroke="#94a3b8" strokeWidth="1.5" />
-              <line x1="0" y1="-100" x2="0" y2="100" stroke="#94a3b8" strokeWidth="1.5" />
+              <line x1="-100" y1="0" x2="100" y2="0" stroke="var(--slate-400)" strokeWidth="1.5" />
+              <line x1="0" y1="-100" x2="0" y2="100" stroke="var(--slate-400)" strokeWidth="1.5" />
 
               {/* Equation Line y = mx + b (scaled: 1 unit = 8 px) */}
               {(() => {
@@ -636,7 +636,7 @@ export function XrStorePage() {
                     y1={-y1 * scale}
                     x2={x2 * scale}
                     y2={-y2 * scale}
-                    stroke="#f59e0b"
+                    stroke="var(--orange-500)"
                     strokeWidth="3"
                     strokeLinecap="round"
                   />
@@ -644,9 +644,9 @@ export function XrStorePage() {
               })()}
 
               {/* Intercept Point (0, b) */}
-              <circle cx={0} cy={-intercept * 8} r="5" fill="#38bdf8" />
+              <circle cx={0} cy={-intercept * 8} r="5" fill="var(--info-fill)" />
               {/* Evaluated Point (evalX, evalY) */}
-              <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="#10b981" />
+              <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="var(--success-fill)" />
             </svg>
 
             {/* Legend overlay */}
@@ -665,7 +665,7 @@ export function XrStorePage() {
             <div className="p-4 rounded-2xl bg-page-bg border border-border space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  Slope (m): <span className="text-amber-600 font-mono text-sm">{slope}</span>
+                  Slope (m): <span className="text-amber-700 font-mono text-sm">{slope}</span>
                 </span>
                 <span className="text-xs font-mono text-ink-muted">θ = {angleDeg}°</span>
               </div>
@@ -789,7 +789,7 @@ export function XrStorePage() {
 
             <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
               <div>
-                <h3 className="font-heading text-lg font-bold text-ink leading-snug group-hover:text-amber-600 transition">
+                <h3 className="font-heading text-lg font-bold text-ink leading-snug group-hover:text-amber-700 transition">
                   {lab.name}
                 </h3>
                 <p className="text-xs text-ink-muted mt-2 leading-relaxed">{lab.tagline}</p>
@@ -868,7 +868,7 @@ export function XrStorePage() {
                               y1="-100"
                               x2={v}
                               y2="100"
-                              stroke="#94a3b8"
+                              stroke="var(--slate-400)"
                               strokeWidth="0.5"
                             />
                             <line
@@ -876,14 +876,14 @@ export function XrStorePage() {
                               y1={v}
                               x2="100"
                               y2={v}
-                              stroke="#94a3b8"
+                              stroke="var(--slate-400)"
                               strokeWidth="0.5"
                             />
                           </g>
                         ))}
                         {/* Axes */}
-                        <line x1="-100" y1="0" x2="100" y2="0" stroke="#94a3b8" strokeWidth="1.5" />
-                        <line x1="0" y1="-100" x2="0" y2="100" stroke="#94a3b8" strokeWidth="1.5" />
+                        <line x1="-100" y1="0" x2="100" y2="0" stroke="var(--slate-400)" strokeWidth="1.5" />
+                        <line x1="0" y1="-100" x2="0" y2="100" stroke="var(--slate-400)" strokeWidth="1.5" />
 
                         {/* Equation Line y = mx + b (scaled: 1 unit = 8 px) */}
                         {(() => {
@@ -898,7 +898,7 @@ export function XrStorePage() {
                               y1={-y1 * scale}
                               x2={x2 * scale}
                               y2={-y2 * scale}
-                              stroke="#f59e0b"
+                              stroke="var(--orange-500)"
                               strokeWidth="3"
                               strokeLinecap="round"
                             />
@@ -906,9 +906,9 @@ export function XrStorePage() {
                         })()}
 
                         {/* Intercept Point (0, b) */}
-                        <circle cx={0} cy={-intercept * 8} r="5" fill="#38bdf8" />
+                        <circle cx={0} cy={-intercept * 8} r="5" fill="var(--info-fill)" />
                         {/* Evaluated Point (evalX, evalY) */}
-                        <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="#10b981" />
+                        <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="var(--success-fill)" />
                       </svg>
 
                       {/* Legend overlay */}
@@ -929,7 +929,7 @@ export function XrStorePage() {
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                             Slope (m):{" "}
-                            <span className="text-amber-600 font-mono text-sm">{slope}</span>
+                            <span className="text-amber-700 font-mono text-sm">{slope}</span>
                           </span>
                           <span className="text-xs font-mono text-ink-muted">θ = {angleDeg}°</span>
                         </div>
@@ -1041,7 +1041,7 @@ export function XrStorePage() {
               ) : (
                 /* Fallback preview */
                 <div className="p-8 text-center space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-600 mx-auto flex items-center justify-center">
+                  <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-700 mx-auto flex items-center justify-center">
                     <Sparkles size={32} />
                   </div>
                   <h4 className="font-heading text-lg font-bold text-ink">{selectedLab.name}</h4>

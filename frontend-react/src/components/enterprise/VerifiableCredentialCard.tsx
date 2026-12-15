@@ -187,29 +187,29 @@ export function VerifiableCredentialCard({
               >
                 {/* QR Pattern Representation */}
                 <rect x="0" y="0" width="84" height="84" fill="#ffffff" />
-                <rect x="6" y="6" width="24" height="24" fill="#065f46" />
+                <rect x="6" y="6" width="24" height="24" fill="var(--teal-800)" />
                 <rect x="10" y="10" width="16" height="16" fill="#ffffff" />
-                <rect x="14" y="14" width="8" height="8" fill="#065f46" />
-                <rect x="54" y="6" width="24" height="24" fill="#065f46" />
+                <rect x="14" y="14" width="8" height="8" fill="var(--teal-800)" />
+                <rect x="54" y="6" width="24" height="24" fill="var(--teal-800)" />
                 <rect x="58" y="10" width="16" height="16" fill="#ffffff" />
-                <rect x="62" y="14" width="8" height="8" fill="#065f46" />
-                <rect x="6" y="54" width="24" height="24" fill="#065f46" />
+                <rect x="62" y="14" width="8" height="8" fill="var(--teal-800)" />
+                <rect x="6" y="54" width="24" height="24" fill="var(--teal-800)" />
                 <rect x="10" y="58" width="16" height="16" fill="#ffffff" />
-                <rect x="14" y="62" width="8" height="8" fill="#065f46" />
+                <rect x="14" y="62" width="8" height="8" fill="var(--teal-800)" />
                 {/* Grid bits */}
-                <rect x="36" y="8" width="6" height="6" fill="#065f46" />
-                <rect x="42" y="16" width="6" height="6" fill="#065f46" />
-                <rect x="36" y="24" width="6" height="6" fill="#065f46" />
-                <rect x="34" y="34" width="16" height="16" fill="#065f46" />
+                <rect x="36" y="8" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="42" y="16" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="36" y="24" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="34" y="34" width="16" height="16" fill="var(--teal-800)" />
                 <rect x="38" y="38" width="8" height="8" fill="#ffffff" />
-                <rect x="10" y="36" width="6" height="6" fill="#065f46" />
-                <rect x="22" y="42" width="6" height="6" fill="#065f46" />
-                <rect x="56" y="36" width="6" height="6" fill="#065f46" />
-                <rect x="68" y="42" width="6" height="6" fill="#065f46" />
-                <rect x="36" y="56" width="6" height="6" fill="#065f46" />
-                <rect x="44" y="64" width="6" height="6" fill="#065f46" />
-                <rect x="58" y="58" width="6" height="6" fill="#065f46" />
-                <rect x="70" y="66" width="6" height="6" fill="#065f46" />
+                <rect x="10" y="36" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="22" y="42" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="56" y="36" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="68" y="42" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="36" y="56" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="44" y="64" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="58" y="58" width="6" height="6" fill="var(--teal-800)" />
+                <rect x="70" y="66" width="6" height="6" fill="var(--teal-800)" />
               </svg>
               <span className="text-xs font-bold text-emerald-800 mt-1">Scan to Verify</span>
             </div>

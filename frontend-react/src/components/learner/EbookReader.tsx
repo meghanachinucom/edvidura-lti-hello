@@ -465,7 +465,7 @@ export function EbookReader({
                   go(i);
                   setTocOpen(false);
                 }}
-                className={`min-h-11 w-full rounded-surface px-2 text-left ${i === ci ? "font-semibold text-accent" : "hover:bg-secondary-container/40"}`}
+                className={`min-h-11 w-full rounded-surface px-2 text-left ${i === ci ? "font-semibold text-accent-text" : "hover:bg-secondary-container/40"}`}
               >
                 {c.title}
               </button>

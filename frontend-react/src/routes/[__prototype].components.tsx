@@ -88,11 +88,11 @@ function DeviceSample() {
   return (
     <div className="min-h-screen bg-page-bg pb-20 tablet:pb-4">
       <main className="mx-auto max-w-content space-y-4 p-4">
-        <p className="font-semibold text-accent tablet:hidden">{g("layoutMobile")}</p>
-        <p className="hidden font-semibold text-accent tablet:block desktop:hidden">
+        <p className="font-semibold text-accent-text tablet:hidden">{g("layoutMobile")}</p>
+        <p className="hidden font-semibold text-accent-text tablet:block desktop:hidden">
           {g("layoutTablet")}
         </p>
-        <p className="hidden font-semibold text-accent desktop:block">{g("layoutDesktop")}</p>
+        <p className="hidden font-semibold text-accent-text desktop:block">{g("layoutDesktop")}</p>
         <TabletPanel
           main={
             <div className="space-y-4">
@@ -148,7 +148,7 @@ function GalleryPage() {
       <a href="#main" className="skip-link">
         {t("app.skip")}
       </a>
-      <p className="bg-warning px-4 py-2 text-center font-semibold text-accent-ink">
+      <p className="bg-warning px-4 py-2 text-center font-semibold text-white">
         {g("prototypeOnly")}
       </p>
       <main id="main" className="mx-auto max-w-content space-y-8 px-4 py-8 pb-24">

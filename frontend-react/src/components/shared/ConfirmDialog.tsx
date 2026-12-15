@@ -23,16 +23,16 @@ export function ConfirmDialog({
   useFocusTrap(ref, open, onCancel);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-teal-950/50 p-4">
       <div
         ref={ref}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={`${id}-t`}
         aria-describedby={`${id}-b`}
-        className="w-full max-w-md rounded-surface bg-surface-raised p-5"
+        className="w-full max-w-md rounded-panel bg-surface-raised p-6 shadow-raised"
       >
-        <h2 id={`${id}-t`} className="font-heading text-[22px] text-ink">
+        <h2 id={`${id}-t`} className="font-heading text-[22px] font-bold tracking-tight text-ink">
           {title}
         </h2>
         <p id={`${id}-b`} className="mt-2 text-ink">

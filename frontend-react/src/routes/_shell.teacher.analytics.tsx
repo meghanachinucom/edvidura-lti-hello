@@ -352,7 +352,7 @@ function Page() {
           <section className="rounded-surface border border-border bg-surface p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
                   <Activity size={14} /> Class Activity Timeline
                 </div>
                 <h3 className="font-heading text-lg font-bold text-ink mt-0.5">
@@ -445,7 +445,7 @@ function Page() {
                   q: "Q3: Parallel Lines",
                   diff: "0.72 (Moderate)",
                   disc: "0.51 (Good)",
-                  color: "text-amber-600",
+                  color: "text-amber-700",
                 },
                 {
                   q: "Q4: Standard Form",

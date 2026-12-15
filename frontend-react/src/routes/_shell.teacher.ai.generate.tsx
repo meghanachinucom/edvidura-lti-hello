@@ -175,9 +175,9 @@ function Page() {
   return (
     <div className={DESIGN_PRESETS.pageContainer}>
       <div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <PageHeading text={s("title")} />
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <a
               href="/api/v1/app/quiz/export?format=md&answers=true"
               target="_blank"
@@ -247,7 +247,7 @@ function Page() {
         <div className="rounded-surface border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
           <form onSubmit={handleUpdatePolicy}>
             <h3 className="font-semibold text-ink flex items-center gap-2">
-              <Settings size={16} className="text-accent" />
+              <Settings size={16} className="text-accent-text" />
               Quiz Policy & Attempt Caps
             </h3>
             <p className="text-xs text-ink-muted mt-1">

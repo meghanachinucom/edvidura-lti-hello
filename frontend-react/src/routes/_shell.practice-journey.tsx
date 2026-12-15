@@ -382,7 +382,7 @@ function PracticeJourneyPage() {
                   >
                     {step.done ? <CheckCircle2 className="size-3.5" /> : index + 1}
                   </span>
-                  <span className={`whitespace-nowrap text-sm font-bold ${active ? "text-secondary" : "text-ink"}`}>
+                  <span className={`whitespace-nowrap text-sm font-bold ${active ? "text-teal-700" : "text-ink"}`}>
                     {step.label}
                     {step.count != null && step.count > 0 ? ` (${step.count})` : ""}
                   </span>
@@ -556,7 +556,7 @@ function PracticeJourneyPage() {
           {requests.length > 0 && (
             <div className="rounded-surface border border-accent/40 bg-accent/5 p-4 space-y-2">
               <h3 className="flex items-center gap-2 font-heading font-bold text-ink">
-                <MessageSquare className="size-4 text-accent" />
+                <MessageSquare className="size-4 text-accent-text" />
                 {t("PJ.requests.title")}
               </h3>
               <ul className="space-y-2 text-sm">
@@ -835,7 +835,7 @@ function PracticeJourneyPage() {
 
           <div className="rounded-surface border border-border bg-surface p-5 shadow-sm">
             <h3 className="mb-3 flex items-center gap-2 font-heading font-bold text-ink">
-              <ClipboardList className="size-4 text-accent" />
+              <ClipboardList className="size-4 text-accent-text" />
               {t("PJ.pilot.map")}
             </h3>
             <div className="overflow-x-auto">

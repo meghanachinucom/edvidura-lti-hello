@@ -31,14 +31,14 @@ export function Toast({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="toast-enter fixed bottom-20 right-4 z-50 flex max-w-md items-center gap-3 rounded-surface bg-ink p-3 text-surface tablet:bottom-6"
+      className="toast-enter fixed bottom-20 right-4 z-50 flex max-w-md items-center gap-3 rounded-surface bg-teal-950 p-3 text-white shadow-raised tablet:bottom-6"
     >
       <p className="min-w-0 flex-1">{message}</p>
       <button
         type="button"
         onClick={onDismiss}
         aria-label={t("shared.toast.dismiss")}
-        className="icon-btn shrink-0 text-surface"
+        className="icon-btn shrink-0 border-white/20 bg-transparent text-white"
       >
         <X aria-hidden size={18} />
       </button>

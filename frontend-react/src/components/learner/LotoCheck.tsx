@@ -42,7 +42,7 @@ export function LotoCheck() {
       </ol>
       <div role="status" className="mt-3 min-h-8">
         {ready && (
-          <span className="inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-sm font-semibold text-primary-foreground">
+          <span className="inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-sm font-semibold text-accent-ink">
             <ShieldCheck aria-hidden size={16} />
             {t("pass2.loto.ready")}
           </span>

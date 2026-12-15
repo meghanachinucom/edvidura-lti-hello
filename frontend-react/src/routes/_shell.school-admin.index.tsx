@@ -162,7 +162,7 @@ export function SchoolCommandCenterPage() {
       label: "Analytics",
       count: "School KPIs",
       Icon: BarChart3,
-      color: "text-accent",
+      color: "text-accent-text",
     },
     {
       to: "/school-admin/activity",

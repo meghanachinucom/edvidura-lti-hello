@@ -315,7 +315,7 @@ function Page() {
           }`}
         >
           {row.status === "review" ? (
-            <AlertCircle size={13} className="text-amber-600" />
+            <AlertCircle size={13} className="text-amber-700" />
           ) : (
             <CheckCircle2 size={13} className="text-ink-muted" />
           )}
@@ -467,7 +467,7 @@ function Page() {
                   setMoreToolsOpen(false);
                 }}
               >
-                <Download size={14} className="text-accent" aria-hidden />
+                <Download size={14} className="text-accent-text" aria-hidden />
                 Ingest grade
               </button>
               <button
@@ -649,7 +649,7 @@ function Page() {
           <div className="grid grid-cols-2 gap-3 rounded-surface border border-border bg-page-bg p-4">
             <div>
               <p className="text-sm text-ink-muted">{s("classMean")}</p>
-              <p className="font-semibold text-accent">{classMean}%</p>
+              <p className="font-semibold text-accent-text">{classMean}%</p>
             </div>
             <div>
               <p className="text-sm text-ink-muted">{s("needReview", { n: reviewCount })}</p>

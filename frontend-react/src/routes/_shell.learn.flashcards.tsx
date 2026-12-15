@@ -145,7 +145,7 @@ function Page() {
             ))}
           </div>
           <div role="status" className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
-            <span className="font-semibold text-accent">
+            <span className="font-semibold text-accent-text">
               {t("pass3.flashcards.practiceCount", { n: counts.practice })}
             </span>
             <span className="font-semibold text-secondary">

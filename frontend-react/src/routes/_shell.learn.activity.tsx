@@ -182,7 +182,7 @@ export function Page() {
             }`}
           >
             <span>{tab.label}</span>
-            <span className="ml-1 text-xs opacity-75">({tab.count})</span>
+            <span className="ml-1 text-xs">({tab.count})</span>
           </button>
         ))}
       </div>

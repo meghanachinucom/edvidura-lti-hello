@@ -243,11 +243,11 @@ export function TeacherAIWorkspacePage() {
       </section>
 
       {/* 3 Main Action Tabs */}
-      <div className="flex border-b border-border text-sm font-semibold">
+      <div className="flex overflow-x-auto border-b border-border text-sm font-semibold">
         <button
           type="button"
           onClick={() => setActiveTab("quiz")}
-          className={`flex items-center gap-2 px-5 py-3 border-b-2 transition-all ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-5 py-3 border-b-2 transition-all ${
             activeTab === "quiz"
               ? "border-secondary text-secondary font-bold bg-secondary/5"
               : "border-transparent text-ink-muted hover:text-ink"
@@ -260,7 +260,7 @@ export function TeacherAIWorkspacePage() {
         <button
           type="button"
           onClick={() => setActiveTab("simplify")}
-          className={`flex items-center gap-2 px-5 py-3 border-b-2 transition-all ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-5 py-3 border-b-2 transition-all ${
             activeTab === "simplify"
               ? "border-secondary text-secondary font-bold bg-secondary/5"
               : "border-transparent text-ink-muted hover:text-ink"
@@ -273,7 +273,7 @@ export function TeacherAIWorkspacePage() {
         <button
           type="button"
           onClick={() => setActiveTab("translate")}
-          className={`flex items-center gap-2 px-5 py-3 border-b-2 transition-all ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-5 py-3 border-b-2 transition-all ${
             activeTab === "translate"
               ? "border-secondary text-secondary font-bold bg-secondary/5"
               : "border-transparent text-ink-muted hover:text-ink"
