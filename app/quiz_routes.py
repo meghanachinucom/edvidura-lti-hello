@@ -336,6 +336,7 @@ async def quiz_submit(
             from app.modules.learning_graph.service import record_learner_evidence
             score_pct = int((score / max(1, max_score)) * 100)
             record_learner_evidence(
+                tenant_id=str(session["tenant_id"]),
                 subject=str(session["subject"]),
                 competency_uri="urn:edvidura:competency:variables",
                 evidence_source="quiz",

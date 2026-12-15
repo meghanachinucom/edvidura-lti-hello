@@ -60,8 +60,129 @@ def assert_airgap_safe(settings: Settings | None = None) -> None:
         )
 
 
+# Migrations that must be present before production-like / demo traffic.
+REQUIRED_SCHEMA_MIGRATIONS: tuple[str, ...] = (
+    "migration_phase25_enterprise_rls.sql",
+    "migration_phase26_durable_bf.sql",
+    "migration_phase26_g1_hardening.sql",
+    "migration_phase26_group2_workforce_video.sql",
+    "migration_phase26_group3_learner_progress.sql",
+    "migration_phase26_group4_assessment_collab.sql",
+    "migration_phase26_group5_durability_closure.sql",
+    "migration_phase26_group5_tenant_quiz_settings.sql",
+)
+
+# Tenant-owned tables that must exist with FORCE RLS for demo/prod-like boots.
+REQUIRED_FORCE_RLS_TABLES: tuple[str, ...] = (
+    "quiz_attempts",
+    "launch_events",
+    "verifiable_credentials",
+    "intelligent_agents",
+    "raw_event_stream",
+    "mastery_paths",
+    "proctoring_incidents",
+    "peer_reviews",
+    "academic_credit_ledger",
+    "tenant_quiz_settings",
+    "user_voice_preferences",
+    "learner_evidence_ledger",
+)
+
+REQUIRED_TABLES: tuple[str, ...] = REQUIRED_FORCE_RLS_TABLES + (
+    "schema_migrations",
+    "papermorph_jobs",
+    "translation_cache",
+)
+
+
+def assert_schema_ready(settings: Settings | None = None) -> None:
+    """Fail closed when required Phase 25/26 migrations or objects are missing.
+
+    Checks migration records, table presence, and FORCE RLS on tenant tables.
+    Skip when ``REQUIRE_SCHEMA_READY=0`` (local emergency only). Default on for
+    production-like environments including ``demo``.
+    PostgreSQL unavailability fails closed (does not skip).
+    """
+    import os
+
+    s = settings or get_settings()
+    raw = os.getenv("REQUIRE_SCHEMA_READY", "").strip().lower()
+    if raw in {"0", "false", "no", "off"}:
+        return
+    if not s.is_production_like and raw not in {"1", "true", "yes", "on"}:
+        return
+    from app import db
+
+    try:
+        with db.connect() as conn:
+            rows = conn.execute(
+                "SELECT filename FROM schema_migrations WHERE filename = ANY(%s)",
+                (list(REQUIRED_SCHEMA_MIGRATIONS),),
+            ).fetchall()
+            have = {str(r["filename"]) for r in rows}
+            missing = [m for m in REQUIRED_SCHEMA_MIGRATIONS if m not in have]
+            if missing:
+                raise RuntimeError(
+                    "Refusing to start: required migrations not applied:\n- "
+                    + "\n- ".join(missing)
+                )
+
+            present = conn.execute(
+                """
+                SELECT c.relname AS name,
+                       c.relrowsecurity AS rls,
+                       c.relforcerowsecurity AS force_rls
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public'
+                  AND c.relkind = 'r'
+                  AND c.relname = ANY(%s)
+                """,
+                (list(REQUIRED_TABLES),),
+            ).fetchall()
+            by_name = {str(r["name"]): r for r in present}
+            missing_tables = [t for t in REQUIRED_TABLES if t not in by_name]
+            if missing_tables:
+                raise RuntimeError(
+                    "Refusing to start: required tables missing:\n- "
+                    + "\n- ".join(missing_tables)
+                )
+            bad_rls = [
+                t
+                for t in REQUIRED_FORCE_RLS_TABLES
+                if not (by_name[t]["rls"] and by_name[t]["force_rls"])
+            ]
+            if bad_rls:
+                raise RuntimeError(
+                    "Refusing to start: FORCE RLS required on:\n- "
+                    + "\n- ".join(bad_rls)
+                )
+
+            # At least one tenant isolation policy per FORCE RLS table.
+            for table in REQUIRED_FORCE_RLS_TABLES:
+                pol = conn.execute(
+                    """
+                    SELECT count(*) AS n
+                    FROM pg_policies
+                    WHERE schemaname = 'public' AND tablename = %s
+                    """,
+                    (table,),
+                ).fetchone()
+                if int(pol["n"] or 0) < 1:
+                    raise RuntimeError(
+                        f"Refusing to start: no RLS policies on {table}"
+                    )
+    except RuntimeError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(
+            "Refusing to start: cannot verify schema "
+            f"({type(exc).__name__}). Apply Phase 25/26 migrations first."
+        ) from exc
+
+
 def assert_safe_for_environment(settings: Settings | None = None) -> None:
-    """Raise RuntimeError if production/staging secrets are unsafe."""
+    """Raise RuntimeError if production/staging/demo secrets are unsafe."""
     s = settings or get_settings()
     assert_airgap_safe(s)
     if not s.is_production_like:
@@ -77,18 +198,32 @@ def assert_safe_for_environment(settings: Settings | None = None) -> None:
         )
     # Air-gap LANs often use http://edvidura.internal with TLS terminated elsewhere.
     if not s.app_base_url.startswith("https://") and not s.airgap:
-        problems.append("APP_BASE_URL must be https:// in production/staging")
+        problems.append(
+            "APP_BASE_URL must be https:// in production/staging/demo"
+        )
     if not s.has_private_key:
         problems.append("LTI private key missing (LTI_PRIVATE_KEY_PEM or key file)")
     if s.keycloak_enabled and s.keycloak_client_secret.strip() in _WEAK_KEYCLOAK_SECRETS:
         problems.append(
             "KEYCLOAK_CLIENT_SECRET must be set to a real secret when KEYCLOAK_ENABLED=1"
         )
+    # Process-local BF stores have no production escape hatch. Opt-in flags are
+    # ignored for enabling memory stores; refuse boot if operators still set them
+    # so misconfigured deploys fail loudly instead of appearing "enabled".
+    from app.api.enterprise_auth import ephemeral_opt_in_requested
+
+    if ephemeral_opt_in_requested():
+        problems.append(
+            "ENTERPRISE_EPHEMERAL_BF_ENABLED is not supported in "
+            "production/staging/demo — process-local BF stores are always disabled "
+            "until durable tenant-isolated persistence is available. Unset the flag."
+        )
     if problems:
         raise RuntimeError(
             "Refusing to start with unsafe production settings:\n- "
             + "\n- ".join(problems)
         )
+    assert_schema_ready(s)
 
 
 def security_posture_warnings(settings: Settings | None = None) -> list[str]:
@@ -107,7 +242,8 @@ def security_posture_warnings(settings: Settings | None = None) -> list[str]:
         if os.getenv("DEMO_LAUNCH_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}:
             warnings.append(
                 "DEMO_LAUNCH_ENABLED is on in production-like env — anyone can mint "
-                "learner/instructor/admin demo sessions. Unset it for real tenants."
+                "learner/instructor demo sessions (school-admin requires DEMO_ACCESS_CODE). "
+                "Unset DEMO_LAUNCH_ENABLED for real tenants."
             )
         if not (s.etims_webhook_secret or "").strip():
             warnings.append(

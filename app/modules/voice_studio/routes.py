@@ -1,14 +1,20 @@
 """FastAPI Router for Context-Aware Multilingual Voice Studio (Phase 4 Engine).
 
-100% native EdVidura branding.
-Provides speech cleanup, spoken math normalization, voice-based text editing, and language preferences.
+Languages / cleanup / edit-selection are pure transforms (no tenant store).
+Preferences are tenant+subject scoped and ephemeral-gated in the service layer.
 """
 from __future__ import annotations
 
 from typing import Any, Optional
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app.api.enterprise_auth import (
+    AuthenticatedSession,
+    require_self_or_staff,
+    session_tenant_id,
+)
 from app.modules.voice_studio import service
 
 router = APIRouter(prefix="/api/v1/app/voice", tags=["Voice Studio"])
@@ -32,7 +38,7 @@ class VoicePreferencesRequest(BaseModel):
     preferred_language: str = "en-IN"
     cleanup_mode: str = "smart"
     tts_speed: float = 1.0
-    subject: Optional[str] = "6"
+    subject: Optional[str] = None
 
 
 @router.get("/languages")
@@ -73,16 +79,26 @@ def edit_selection(req: VoiceEditSelectionRequest) -> Any:
 
 
 @router.get("/preferences")
-def get_preferences(subject: str = "6") -> Any:
-    """Return learner voice and speech preferences."""
-    return service.get_user_preferences(subject=subject)
+def get_preferences(
+    session: AuthenticatedSession,
+    subject: Optional[str] = None,
+) -> Any:
+    """Return learner voice and speech preferences (self or staff-in-tenant)."""
+    tenant = session_tenant_id(session)
+    effective = require_self_or_staff(session, subject)
+    return service.get_user_preferences(tenant_id=tenant, subject=effective)
 
 
 @router.put("/preferences")
-def update_preferences(req: VoicePreferencesRequest) -> Any:
-    """Save learner voice and speech preferences."""
+def update_preferences(
+    req: VoicePreferencesRequest, session: AuthenticatedSession
+) -> Any:
+    """Save learner voice preferences (self or staff-in-tenant)."""
+    tenant = session_tenant_id(session)
+    effective = require_self_or_staff(session, req.subject)
     return service.save_user_preferences(
-        subject=req.subject or "6",
+        tenant_id=tenant,
+        subject=effective,
         preferred_language=req.preferred_language,
         cleanup_mode=req.cleanup_mode,
         tts_speed=req.tts_speed,

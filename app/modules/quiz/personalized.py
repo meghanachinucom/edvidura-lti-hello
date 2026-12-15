@@ -43,7 +43,8 @@ _COMPLEXITY_HINTS = {
     ),
 }
 
-_DIFFICULTY_CACHE_TTL = 90 * 24 * 3600  # 90 days
+# Development-only ephemeral remnant. Production uses ``tenant_quiz_settings``.
+_EPHEMERAL_QUIZ_SETTINGS: dict[str, dict[str, Any]] = {}
 
 
 def normalize_difficulty(value: str | None) -> str:
@@ -93,36 +94,142 @@ def difficulty_plain_label(value: str | None) -> str:
 
 
 def tenant_quiz_difficulty_key(tenant_id: UUID | str) -> str:
+    """Legacy shared_cache key (retained for callers; no longer written)."""
     return f"edvidura:quiz_difficulty:{tenant_id}"
 
 
-def _read_tenant_quiz_blob(tenant_id: UUID | str) -> dict[str, Any]:
-    from app.launch_cache import LAUNCH_CACHE
+DEFAULT_MAX_ATTEMPTS = 3
+_FEATURE = "tenant quiz settings"
 
-    raw = LAUNCH_CACHE.get(tenant_quiz_difficulty_key(tenant_id))
-    if raw is None:
-        return {}
-    if isinstance(raw, dict):
-        return dict(raw)
-    # Legacy: plain string was difficulty only.
-    return {"difficulty": str(raw).strip().lower()}
+
+def _parse_tenant_uuid(tenant_id: UUID | str) -> str | None:
+    """Return canonical UUID string, or None for synthetic non-UUID test keys."""
+    try:
+        return str(UUID(str(tenant_id)))
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def _normalize_settings_pair(
+    difficulty: str | None, complexity: str | None
+) -> dict[str, str]:
+    diff_s = (difficulty or "auto").strip().lower() or "auto"
+    comp_s = (complexity or "auto").strip().lower() or "auto"
+    if diff_s in {"", "auto"}:
+        diff_out = "auto"
+    else:
+        diff_out = normalize_difficulty(diff_s)
+        if diff_out not in DIFFICULTY_LEVELS:
+            diff_out = "auto"
+    if comp_s in {"", "auto"}:
+        comp_out = "auto"
+    else:
+        comp_out = normalize_complexity(comp_s)
+    return {"difficulty": diff_out, "complexity": comp_out}
+
+
+def _clamp_max_attempts(raw: Any) -> int:
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        n = DEFAULT_MAX_ATTEMPTS
+    return max(1, min(n, 20))
+
+
+def _read_tenant_quiz_blob(tenant_id: UUID | str) -> dict[str, Any]:
+    """Load durable tenant quiz prefs (or ephemeral remnant in non-prod)."""
+    from app.api.app_client.errors import AppApiError
+    from app.api.enterprise_auth import require_ephemeral_bf
+    from app.modules import enterprise_persist as persist
+    from app.settings import get_settings
+
+    tid_raw = str(tenant_id)
+    tid = _parse_tenant_uuid(tid_raw)
+    if tid is not None and persist.use_durable(feature=_FEATURE):
+        row = persist.fetchone(
+            tid,
+            """
+            SELECT difficulty, complexity, max_attempts
+            FROM tenant_quiz_settings
+            WHERE tenant_id = %s::uuid
+            """,
+            (tid,),
+            feature=_FEATURE,
+        )
+        if not row:
+            return {}
+        return {
+            "difficulty": row["difficulty"],
+            "complexity": row["complexity"],
+            "max_attempts": row["max_attempts"],
+        }
+
+    if tid is None and get_settings().is_production_like:
+        raise AppApiError(
+            "Invalid tenant id for quiz settings",
+            code="validation",
+            status_code=400,
+        )
+
+    require_ephemeral_bf(_FEATURE)
+    raw = _EPHEMERAL_QUIZ_SETTINGS.get(tid_raw)
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
+def _write_tenant_quiz_blob(tenant_id: UUID | str, packed: dict[str, Any]) -> None:
+    from app.api.app_client.errors import AppApiError
+    from app.api.enterprise_auth import require_ephemeral_bf
+    from app.modules import enterprise_persist as persist
+    from app.settings import get_settings
+
+    tid_raw = str(tenant_id)
+    tid = _parse_tenant_uuid(tid_raw)
+    difficulty = str(packed.get("difficulty") or "auto")
+    complexity = str(packed.get("complexity") or "auto")
+    max_attempts = _clamp_max_attempts(packed.get("max_attempts"))
+
+    if tid is not None and persist.use_durable(feature=_FEATURE):
+        persist.execute(
+            tid,
+            """
+            INSERT INTO tenant_quiz_settings (
+                tenant_id, difficulty, complexity, max_attempts, updated_at
+            ) VALUES (
+                %s::uuid, %s, %s, %s, NOW()
+            )
+            ON CONFLICT (tenant_id) DO UPDATE SET
+                difficulty = EXCLUDED.difficulty,
+                complexity = EXCLUDED.complexity,
+                max_attempts = EXCLUDED.max_attempts,
+                updated_at = NOW()
+            """,
+            (tid, difficulty, complexity, max_attempts),
+            feature=_FEATURE,
+        )
+        return
+
+    if tid is None and get_settings().is_production_like:
+        raise AppApiError(
+            "Invalid tenant id for quiz settings",
+            code="validation",
+            status_code=400,
+        )
+
+    require_ephemeral_bf(_FEATURE)
+    _EPHEMERAL_QUIZ_SETTINGS[tid_raw] = {
+        "difficulty": difficulty,
+        "complexity": complexity,
+        "max_attempts": max_attempts,
+    }
 
 
 def get_tenant_quiz_settings(tenant_id: UUID | str) -> dict[str, str]:
     """Teacher quiz customisation: difficulty + complexity (auto when unset)."""
     blob = _read_tenant_quiz_blob(tenant_id)
-    diff = str(blob.get("difficulty") or "auto").strip().lower() or "auto"
-    comp = str(blob.get("complexity") or "auto").strip().lower() or "auto"
-    if diff not in {"auto", *DIFFICULTY_LEVELS}:
-        diff = "auto" if diff in {""} else normalize_difficulty(diff)
-        if diff not in DIFFICULTY_LEVELS:
-            diff = "auto"
-    if comp not in {"auto", *COMPLEXITY_LEVELS}:
-        if comp in {"", "auto"}:
-            comp = "auto"
-        else:
-            comp = normalize_complexity(comp)
-    return {"difficulty": diff, "complexity": comp}
+    return _normalize_settings_pair(
+        str(blob.get("difficulty") or "auto"),
+        str(blob.get("complexity") or "auto"),
+    )
 
 
 def get_tenant_quiz_difficulty(tenant_id: UUID | str) -> str | None:
@@ -162,72 +269,41 @@ def set_tenant_quiz_settings(
     complexity: str | None = None,
 ) -> dict[str, str]:
     """Persist teacher Easy/Medium/Hard + Recall/Apply/Analyze (or auto)."""
-    from app.launch_cache import LAUNCH_CACHE
-
     current = get_tenant_quiz_settings(tenant_id)
-    diff_raw = (
-        difficulty
-        if difficulty is not None
-        else current.get("difficulty") or "auto"
-    )
-    comp_raw = (
-        complexity
-        if complexity is not None
-        else current.get("complexity") or "auto"
-    )
-    diff_s = (diff_raw or "auto").strip().lower()
-    comp_s = (comp_raw or "auto").strip().lower()
-    if diff_s in {"", "auto"}:
-        diff_out = "auto"
-    else:
-        diff_out = normalize_difficulty(diff_s)
-    if comp_s in {"", "auto"}:
-        comp_out = "auto"
-    else:
-        comp_out = normalize_complexity(comp_s)
     blob = _read_tenant_quiz_blob(tenant_id)
-    packed = {"difficulty": diff_out, "complexity": comp_out}
-    if "max_attempts" in blob:
-        packed["max_attempts"] = blob.get("max_attempts")
-    LAUNCH_CACHE.set(
-        tenant_quiz_difficulty_key(tenant_id),
-        packed,
-        exp=_DIFFICULTY_CACHE_TTL,
+    pair = _normalize_settings_pair(
+        difficulty if difficulty is not None else current.get("difficulty"),
+        complexity if complexity is not None else current.get("complexity"),
     )
-    return {"difficulty": diff_out, "complexity": comp_out}
-
-
-DEFAULT_MAX_ATTEMPTS = 3
+    packed = {
+        "difficulty": pair["difficulty"],
+        "complexity": pair["complexity"],
+        "max_attempts": _clamp_max_attempts(
+            blob.get("max_attempts", DEFAULT_MAX_ATTEMPTS)
+        ),
+    }
+    _write_tenant_quiz_blob(tenant_id, packed)
+    return pair
 
 
 def get_max_attempts(tenant_id: UUID | str) -> int:
     """Teacher-set graded attempt cap (default 3, clamp 1–20)."""
     blob = _read_tenant_quiz_blob(tenant_id)
-    raw = blob.get("max_attempts")
-    try:
-        n = int(raw)
-    except (TypeError, ValueError):
-        n = DEFAULT_MAX_ATTEMPTS
-    return max(1, min(n, 20))
+    return _clamp_max_attempts(blob.get("max_attempts", DEFAULT_MAX_ATTEMPTS))
 
 
 def set_max_attempts(tenant_id: UUID | str, max_attempts: int | str | None) -> int:
-    from app.launch_cache import LAUNCH_CACHE
-
     settings = get_tenant_quiz_settings(tenant_id)
-    try:
-        n = int(max_attempts) if max_attempts is not None else DEFAULT_MAX_ATTEMPTS
-    except (TypeError, ValueError):
-        n = DEFAULT_MAX_ATTEMPTS
-    n = max(1, min(n, 20))
-    LAUNCH_CACHE.set(
-        tenant_quiz_difficulty_key(tenant_id),
+    n = _clamp_max_attempts(
+        max_attempts if max_attempts is not None else DEFAULT_MAX_ATTEMPTS
+    )
+    _write_tenant_quiz_blob(
+        tenant_id,
         {
             "difficulty": settings.get("difficulty") or "auto",
             "complexity": settings.get("complexity") or "auto",
             "max_attempts": n,
         },
-        exp=_DIFFICULTY_CACHE_TTL,
     )
     return n
 

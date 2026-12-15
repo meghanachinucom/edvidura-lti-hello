@@ -21,6 +21,7 @@ from app.modules.papermorph.author import brief_for, render_lesson
 _REPO = Path(__file__).resolve().parents[3]
 _ROOT = _REPO / "papermorph-src"
 _SKILL = _ROOT / ".claude" / "skills" / "papermorph" / "scripts"
+# Development-only ephemeral job status. Production uses ``papermorph_jobs``.
 _JOBS: dict[str, dict[str, Any]] = {}
 _LOCK = threading.Lock()
 
@@ -151,7 +152,7 @@ def chapter_status(slug: str) -> dict[str, Any]:
         "player_url": f"/studio-books/{slug}/ch01/index.html",
         "video_url": _video_url(slug),
         "video_status": _video_state(slug),
-        "video_error": (_JOBS.get(slug) or {}).get("error") or "",
+        "video_error": _job_error(slug),
     }
 
 
@@ -349,13 +350,76 @@ def _video_url(slug: str) -> str | None:
     return f"/studio-books/{slug}/video/ch01.mp4" if _video_path(slug).is_file() else None
 
 
+def _job_error(slug: str) -> str:
+    from app.modules import enterprise_persist as persist
+
+    if persist.use_durable(feature="papermorph jobs"):
+        from app import db
+
+        try:
+            with db.connect() as conn:
+                row = conn.execute(
+                    "SELECT error FROM papermorph_jobs WHERE slug = %s",
+                    (slug,),
+                ).fetchone()
+            return str(row["error"] or "") if row else ""
+        except Exception as exc:  # noqa: BLE001
+            persist.raise_mapped(exc, feature="papermorph jobs")
+    from app.api.enterprise_auth import require_ephemeral_bf
+
+    require_ephemeral_bf("papermorph jobs")
+    return str((_JOBS.get(slug) or {}).get("error") or "")
+
+
 def _video_state(slug: str) -> str:
     if _video_url(slug):
         return "ready"
+    from app.modules import enterprise_persist as persist
+
+    if persist.use_durable(feature="papermorph jobs"):
+        from app import db
+
+        try:
+            with db.connect() as conn:
+                row = conn.execute(
+                    "SELECT status FROM papermorph_jobs WHERE slug = %s",
+                    (slug,),
+                ).fetchone()
+            return str(row["status"] or "idle") if row else "idle"
+        except Exception as exc:  # noqa: BLE001
+            persist.raise_mapped(exc, feature="papermorph jobs")
+    from app.api.enterprise_auth import require_ephemeral_bf
+
+    require_ephemeral_bf("papermorph jobs")
     return str((_JOBS.get(slug) or {}).get("status") or "idle")
 
 
 def _write_state(slug: str, status: str, error: str) -> None:
+    from app.modules import enterprise_persist as persist
+
+    if persist.use_durable(feature="papermorph jobs"):
+        from app import db
+
+        try:
+            with db.connect() as conn:
+                with conn.transaction():
+                    conn.execute(
+                        """
+                        INSERT INTO papermorph_jobs (slug, status, error, updated_at)
+                        VALUES (%s, %s, %s, NOW())
+                        ON CONFLICT (slug) DO UPDATE SET
+                            status = EXCLUDED.status,
+                            error = EXCLUDED.error,
+                            updated_at = NOW()
+                        """,
+                        (slug, status, error or ""),
+                    )
+            return
+        except Exception as exc:  # noqa: BLE001
+            persist.raise_mapped(exc, feature="papermorph jobs")
+    from app.api.enterprise_auth import require_ephemeral_bf
+
+    require_ephemeral_bf("papermorph jobs")
     with _LOCK:
         _JOBS[slug] = {"status": status, "error": error}
 

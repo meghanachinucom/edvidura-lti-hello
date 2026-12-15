@@ -18,4 +18,15 @@ if [ "${RUN_MIGRATIONS:-0}" = "1" ]; then
   python scripts/apply_migrations.py
 fi
 
+# Fail closed when Phase 25/26 are missing (default on for demo/staging/production).
+# Set REQUIRE_SCHEMA_READY=0 only for emergency local boots.
+if [ "${REQUIRE_SCHEMA_READY:-1}" != "0" ]; then
+  case "${ENVIRONMENT:-}" in
+    production|staging|demo|prod|stage)
+      echo "Verifying required schema migrations…"
+      python scripts/check_schema_ready.py
+      ;;
+  esac
+fi
+
 exec uvicorn app.main:app --host 0.0.0.0 --port "$PORT"

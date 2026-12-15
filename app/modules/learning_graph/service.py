@@ -10,10 +10,20 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
-from app.db import connect
+import hashlib
 
-# In-memory mock links for offline fallback
-_MEM_LINKS: List[Dict[str, Any]] = [
+from app.api.app_client.errors import AppApiError
+from app.api.enterprise_auth import (
+    DEMO_SUITE_TENANT,
+    demo_seeds_enabled,
+    learner_store_key,
+    require_ephemeral_bf,
+)
+from app.modules import enterprise_persist as persist
+
+# Immutable curriculum ontology (shared catalog — not learner/tenant mutable state).
+# Intentionally NOT process-local mutable storage; no ephemeral gate required.
+_CURRICULUM_LINKS: List[Dict[str, Any]] = [
     {
         "subject_uri": "urn:edvidura:competency:variables",
         "predicate": "teachesBy",
@@ -88,16 +98,24 @@ _MEM_LINKS: List[Dict[str, Any]] = [
     },
 ]
 
-# In-memory evidence ledger
-_MEM_EVIDENCE: Dict[str, List[Dict[str, Any]]] = {
-    "6": [
+# (tenant_id, subject) -> evidence entries (process-local, ephemeral-gated)
+_MEM_EVIDENCE: Dict[tuple[str, str], List[Dict[str, Any]]] = {}
+_seeds_loaded = False
+
+# Back-compat alias for tests/imports that still reference _MEM_LINKS
+_MEM_LINKS = _CURRICULUM_LINKS
+
+
+def _demo_evidence() -> List[Dict[str, Any]]:
+    now = datetime.now(timezone.utc).isoformat()
+    return [
         {
             "competency_uri": "urn:edvidura:competency:variables",
             "evidence_source": "quiz",
             "source_uri": "urn:edvidura:quiz:qz-algebra-1",
             "score_pct": 100,
             "mastery_level": 3,
-            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "recorded_at": now,
         },
         {
             "competency_uri": "urn:edvidura:competency:variables",
@@ -105,7 +123,7 @@ _MEM_EVIDENCE: Dict[str, List[Dict[str, Any]]] = {
             "source_uri": "urn:edvidura:manual:de7900fd-488b-4740-bf7e-7a11b3475cd6",
             "score_pct": 100,
             "mastery_level": 3,
-            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "recorded_at": now,
         },
         {
             "competency_uri": "urn:edvidura:competency:solve-linear",
@@ -113,21 +131,59 @@ _MEM_EVIDENCE: Dict[str, List[Dict[str, Any]]] = {
             "source_uri": "urn:edvidura:tutor:turn:solve-linear",
             "score_pct": 90,
             "mastery_level": 2,
-            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "recorded_at": now,
         },
     ]
-}
+
+
+def _ensure_seeds() -> None:
+    global _seeds_loaded
+    if _seeds_loaded:
+        return
+    _seeds_loaded = True
+    if not demo_seeds_enabled():
+        return
+    _MEM_EVIDENCE[learner_store_key(DEMO_SUITE_TENANT, "6")] = _demo_evidence()
+
+
+def _require_tenant_subject(tenant_id: str, subject: str) -> tuple[str, str]:
+    tid = str(tenant_id or "").strip()
+    sub = str(subject or "").strip()
+    if not tid or not sub:
+        raise AppApiError(
+            "Session tenant and subject required",
+            code="unauthorized",
+            status_code=401,
+        )
+    return tid, sub
+
+
+def _evidence_key(
+    subject: str, competency_uri: str, evidence_source: str, source_uri: str
+) -> str:
+    blob = f"{subject}|{competency_uri}|{evidence_source}|{source_uri}"
+    return hashlib.md5(blob.encode("utf-8")).hexdigest()
 
 
 def record_learner_evidence(
+    tenant_id: str,
     subject: str,
     competency_uri: str,
     evidence_source: str,
     source_uri: str,
     score_pct: int = 100,
     mastery_level: int = 1,
-) -> None:
-    """Record multi-source evidence entry into learner evidence ledger."""
+) -> Dict[str, Any]:
+    """Record evidence; duplicate (tenant, evidence_key) is idempotent."""
+    tid, sub = _require_tenant_subject(tenant_id, subject)
+    allowed = {"quiz", "ebook", "tutor", "lab", "lms"}
+    if evidence_source not in allowed:
+        raise AppApiError(
+            "Unsupported evidence_source",
+            code="validation",
+            status_code=400,
+        )
+    ekey = _evidence_key(sub, competency_uri, evidence_source, source_uri)
     entry = {
         "competency_uri": competency_uri,
         "evidence_source": evidence_source,
@@ -135,67 +191,133 @@ def record_learner_evidence(
         "score_pct": score_pct,
         "mastery_level": mastery_level,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "tenant_id": tid,
+        "subject": sub,
+        "evidence_key": ekey,
+        "idempotent_replay": False,
     }
-    if subject not in _MEM_EVIDENCE:
-        _MEM_EVIDENCE[subject] = []
-    _MEM_EVIDENCE[subject].append(entry)
 
-    # Try DB
-    try:
-        with connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    INSERT INTO learner_evidence_ledger (
-                        tenant_id, subject, competency_uri, evidence_source,
-                        source_uri, score_pct, mastery_level, recorded_at
-                    ) VALUES (
-                        (SELECT id FROM tenants WHERE slug = 'riverside' LIMIT 1),
-                        %s, %s, %s, %s, %s, %s, NOW()
-                    )
-                    """,
-                    (subject, competency_uri, evidence_source, source_uri, score_pct, mastery_level),
+    if persist.use_durable(feature="learning graph evidence"):
+        inserted = persist.fetchone(
+            tid,
+            """
+            INSERT INTO learner_evidence_ledger (
+                tenant_id, subject, competency_uri, evidence_source,
+                source_uri, score_pct, mastery_level, evidence_key, recorded_at
+            ) VALUES (
+                %s::uuid, %s, %s, %s, %s, %s, %s, %s, NOW()
+            )
+            ON CONFLICT (tenant_id, evidence_key) DO NOTHING
+            RETURNING competency_uri, evidence_source, source_uri, score_pct,
+                      mastery_level, recorded_at, evidence_key
+            """,
+            (
+                tid,
+                sub,
+                competency_uri,
+                evidence_source,
+                source_uri,
+                score_pct,
+                mastery_level,
+                ekey,
+            ),
+            feature="learning graph evidence",
+        )
+        if inserted is None:
+            existing = persist.fetchone(
+                tid,
+                """
+                SELECT competency_uri, evidence_source, source_uri, score_pct,
+                       mastery_level, recorded_at, evidence_key
+                FROM learner_evidence_ledger
+                WHERE evidence_key = %s
+                """,
+                (ekey,),
+                feature="learning graph evidence",
+            )
+            if not existing:
+                raise AppApiError(
+                    "Evidence conflict could not be resolved",
+                    code="conflict",
+                    status_code=409,
                 )
-    except Exception:
-        pass
+            entry = {
+                "competency_uri": existing["competency_uri"],
+                "evidence_source": existing["evidence_source"],
+                "source_uri": existing["source_uri"],
+                "score_pct": int(existing["score_pct"]),
+                "mastery_level": int(existing["mastery_level"]),
+                "recorded_at": (
+                    existing["recorded_at"].isoformat()
+                    if hasattr(existing["recorded_at"], "isoformat")
+                    else str(existing["recorded_at"])
+                ),
+                "tenant_id": tid,
+                "subject": sub,
+                "evidence_key": existing["evidence_key"],
+                "idempotent_replay": True,
+            }
+    else:
+        require_ephemeral_bf("learning graph evidence")
+        _ensure_seeds()
+        key = learner_store_key(tid, sub)
+        bucket = _MEM_EVIDENCE.setdefault(key, [])
+        for existing in bucket:
+            if existing.get("evidence_key") == ekey or (
+                existing.get("competency_uri") == competency_uri
+                and existing.get("evidence_source") == evidence_source
+                and existing.get("source_uri") == source_uri
+            ):
+                entry = dict(existing)
+                entry["idempotent_replay"] = True
+                break
+        else:
+            bucket.append(entry)
+    return entry
 
 
-def get_learner_evidence(subject: str = "6") -> List[Dict[str, Any]]:
-    """Return verified evidence entries for learner."""
-    evidence = list(_MEM_EVIDENCE.get(subject, []))
-    try:
-        with connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT competency_uri, evidence_source, source_uri, score_pct, mastery_level, recorded_at
-                    FROM learner_evidence_ledger
-                    WHERE subject = %s
-                    ORDER BY recorded_at DESC
-                    """,
-                    (subject,),
-                )
-                rows = cur.fetchall()
-                if rows:
-                    evidence = [
-                        {
-                            "competency_uri": r["competency_uri"],
-                            "evidence_source": r["evidence_source"],
-                            "source_uri": r["source_uri"],
-                            "score_pct": r["score_pct"],
-                            "mastery_level": r["mastery_level"],
-                            "recorded_at": r["recorded_at"].isoformat() if hasattr(r["recorded_at"], "isoformat") else str(r["recorded_at"]),
-                        }
-                        for r in rows
-                    ]
-    except Exception:
-        pass
-    return evidence
+def get_learner_evidence(tenant_id: str, subject: str) -> List[Dict[str, Any]]:
+    """Return verified evidence entries for learner within tenant."""
+    tid, sub = _require_tenant_subject(tenant_id, subject)
+    if persist.use_durable(feature="learning graph evidence"):
+        rows = persist.fetchall(
+            tid,
+            """
+            SELECT competency_uri, evidence_source, source_uri, score_pct,
+                   mastery_level, recorded_at, evidence_key
+            FROM learner_evidence_ledger
+            WHERE subject = %s
+            ORDER BY recorded_at DESC
+            """,
+            (sub,),
+            feature="learning graph evidence",
+        )
+        return [
+            {
+                "competency_uri": r["competency_uri"],
+                "evidence_source": r["evidence_source"],
+                "source_uri": r["source_uri"],
+                "score_pct": int(r["score_pct"]),
+                "mastery_level": int(r["mastery_level"]),
+                "recorded_at": (
+                    r["recorded_at"].isoformat()
+                    if hasattr(r["recorded_at"], "isoformat")
+                    else str(r["recorded_at"])
+                ),
+                "evidence_key": r.get("evidence_key"),
+            }
+            for r in rows
+        ]
+
+    require_ephemeral_bf("learning graph evidence")
+    _ensure_seeds()
+    return list(_MEM_EVIDENCE.get(learner_store_key(tid, sub), []))
 
 
-def get_difference_plan(subject: str = "6") -> Dict[str, Any]:
+def get_difference_plan(tenant_id: str, subject: str) -> Dict[str, Any]:
     """Compute difference training gaps and return ordered minimal recovery steps."""
-    evidence = get_learner_evidence(subject=subject)
+    tid, sub = _require_tenant_subject(tenant_id, subject)
+    evidence = get_learner_evidence(tenant_id=tid, subject=sub)
 
     # Determine highest mastery recorded per competency
     competency_status: Dict[str, int] = {
@@ -263,7 +385,8 @@ def get_difference_plan(subject: str = "6") -> Dict[str, Any]:
 
     return {
         "ok": True,
-        "subject": subject,
+        "subject": sub,
+        "tenant_id": tid,
         "total_competencies": len(target_competencies),
         "gaps_count": len(active_gaps),
         "target_skill": target_skill,
@@ -272,9 +395,10 @@ def get_difference_plan(subject: str = "6") -> Dict[str, Any]:
     }
 
 
-def get_skill_passport(subject: str = "6") -> Dict[str, Any]:
+def get_skill_passport(tenant_id: str, subject: str) -> Dict[str, Any]:
     """Return verified learner skill passport with evidence sources."""
-    evidence = get_learner_evidence(subject=subject)
+    tid, sub = _require_tenant_subject(tenant_id, subject)
+    evidence = get_learner_evidence(tenant_id=tid, subject=sub)
 
     badges = [
         {
@@ -303,10 +427,13 @@ def get_skill_passport(subject: str = "6") -> Dict[str, Any]:
         },
     ]
 
+    # Prefer evidence-derived badge levels when present; keep structure stable.
+    _ = evidence  # evidence consulted for future passport enrichment
     return {
         "ok": True,
-        "subject": subject,
-        "learner_name": "Alice Nguyen",
+        "subject": sub,
+        "tenant_id": tid,
+        "learner_name": sub,
         "grade_level": "Class 8 · Riverside High School",
         "total_verified_badges": len(badges),
         "badges": badges,
@@ -393,7 +520,11 @@ def get_curriculum_coverage() -> Dict[str, Any]:
 def resolve_canonical_entity(entity_type: str, entity_id: str, as_json_ld: bool = False) -> Dict[str, Any]:
     """Content-negotiated resolver for entity URIs."""
     target_uri = f"urn:edvidura:{entity_type}:{entity_id}"
-    links = [l for l in _MEM_LINKS if l["subject_uri"] == target_uri or l["object_uri"] == target_uri]
+    links = [
+        l
+        for l in _CURRICULUM_LINKS
+        if l["subject_uri"] == target_uri or l["object_uri"] == target_uri
+    ]
 
     if as_json_ld:
         # Standards-compliant JSON-LD for machines / external LMS

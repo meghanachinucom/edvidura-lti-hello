@@ -122,10 +122,10 @@ function ReviewGateway() {
                   audit trails.
                 </p>
               </div>
-              <a href="/api/v1/auth/demo-launch?persona=admin" className="btn-primary mt-6 w-full">
-                <span>Launch as School Admin</span>
-                <ArrowRight size={14} aria-hidden />
-              </a>
+              <p className="mt-6 w-full rounded-surface border border-border bg-canvas px-3 py-3 text-center text-xs text-ink-muted leading-relaxed">
+                School-admin demo is not available via public link. Operators use a
+                secured POST with a server-side access code (never in the URL).
+              </p>
             </div>
           </div>
         </div>

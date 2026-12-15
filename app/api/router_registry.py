@@ -13,7 +13,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
+
+from app.api.app_client.auth import require_learner
 
 from app.api.admin_tenants import router as admin_tenants_router
 from app.api.ai import router as ai_api_router
@@ -134,13 +136,36 @@ def _lego_feature_routers() -> tuple[APIRouter, ...]:
     )
 
 
+_LEGO_MOUNT_DEPENDENCIES = [Depends(require_learner)]
+
+
 def all_routers() -> Iterable[APIRouter]:
+    """Introspection helper for non-Lego routers only.
+
+    Lego/BF routers are **intentionally omitted**. Mounting them without the
+    learner dependency is unsafe — use :func:`register_routers` (or
+    :func:`iter_lego_routers_for_mount`) instead.
+    """
     yield from CORE_ROUTERS
     yield from WEB_AND_LTI_ROUTERS
     yield from INTEGRATION_ROUTERS
-    yield from _lego_feature_routers()
+
+
+def iter_lego_routers_for_mount() -> Iterable[tuple[APIRouter, list]]:
+    """Yield ``(router, dependencies)`` pairs for secure Lego mounting."""
+    for router in _lego_feature_routers():
+        yield router, list(_LEGO_MOUNT_DEPENDENCIES)
 
 
 def register_routers(app: FastAPI) -> None:
-    for router in all_routers():
+    """Mount routers. Lego/enterprise APIs always require an App session."""
+    for router in CORE_ROUTERS:
         app.include_router(router)
+    for router in WEB_AND_LTI_ROUTERS:
+        app.include_router(router)
+    for router in INTEGRATION_ROUTERS:
+        app.include_router(router)
+    # Defense in depth: every enterprise/BF route needs auth at the router layer.
+    # Privileged writes still call require_staff / resource checks in handlers.
+    for router, deps in iter_lego_routers_for_mount():
+        app.include_router(router, dependencies=deps)

@@ -13,9 +13,10 @@ load_dotenv(ROOT / ".env", override=False)
 
 
 # Values that explicitly opt in to dev-grade behaviour. Anything else is treated as
-# production (see get_settings). ``demo`` is kept for render.yaml demo deploys.
+# production (see get_settings). Public ``demo`` is production-like (strong secrets,
+# no ephemeral BF) — see ``is_production_like``.
 _DEV_ENVIRONMENTS = frozenset(
-    {"development", "dev", "local", "test", "testing", "ci", "demo"}
+    {"development", "dev", "local", "test", "testing", "ci"}
 )
 
 
@@ -74,6 +75,10 @@ class Settings:
     sentry_traces_sample_rate: float = 0.0
     # HMAC key for sealed grade receipts (falls back to session_secret).
     receipt_signing_key: str = ""
+    # Dedicated secret for verifiable credential digests (no hardcoded salt).
+    # Production/staging must set this (or RECEIPT_SIGNING_KEY). Rotation
+    # invalidates previously minted signature digests — re-mint after change.
+    credential_signing_secret: str = ""
     # D01: if true, coach may persist turns later; default false = stateless.
     coach_store_turns: bool = False
     # PeBL Discussion-style: include full message text in xAPI (default off).
@@ -105,8 +110,14 @@ class Settings:
         return self.environment == "production"
 
     @property
+    def is_demo(self) -> bool:
+        """Isolated public demo SKU (not production certification)."""
+        return self.environment == "demo"
+
+    @property
     def is_production_like(self) -> bool:
-        return self.environment in {"production", "staging"}
+        # ``demo`` is intentionally production-like for secrets, RLS, and ephemeral BF.
+        return self.environment in {"production", "staging", "demo"}
 
     @property
     def private_key_pem(self) -> str:
@@ -151,6 +162,9 @@ def get_settings() -> Settings:
         environment = "production"
     elif env_raw in {"stage", "staging"}:
         environment = "staging"
+    elif env_raw == "demo":
+        # Controlled public demo: strong secrets + no process-local BF fallbacks.
+        environment = "demo"
     elif env_raw in _DEV_ENVIRONMENTS:
         environment = "development"
     else:
@@ -243,6 +257,9 @@ def get_settings() -> Settings:
         sentry_dsn=os.getenv("SENTRY_DSN", "").strip(),
         sentry_traces_sample_rate=max(0.0, min(1.0, traces)),
         receipt_signing_key=os.getenv("RECEIPT_SIGNING_KEY", "").strip(),
+        credential_signing_secret=os.getenv(
+            "CREDENTIAL_SIGNING_SECRET", ""
+        ).strip(),
         coach_store_turns=os.getenv("COACH_STORE_TURNS", "").strip().lower()
         in {"1", "true", "yes", "on"},
         # PeBL Discussion default: capture message text (set COACH_XAPI_FULL_TEXT=0 to opt out)

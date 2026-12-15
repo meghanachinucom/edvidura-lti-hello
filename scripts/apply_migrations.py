@@ -72,6 +72,14 @@ MIGRATIONS = [
     "migration_practice_journey.sql",
     "migration_tenant_institution_settings.sql",
     "migration_phase4_roster_indexes.sql",
+    "migration_phase25_enterprise_rls.sql",
+    "migration_phase26_durable_bf.sql",
+    "migration_phase26_g1_hardening.sql",
+    "migration_phase26_group2_workforce_video.sql",
+    "migration_phase26_group3_learner_progress.sql",
+    "migration_phase26_group4_assessment_collab.sql",
+    "migration_phase26_group5_durability_closure.sql",
+    "migration_phase26_group5_tenant_quiz_settings.sql",
 ]
 
 # Postgres SQLSTATE values that mean "already applied" / safe to continue.

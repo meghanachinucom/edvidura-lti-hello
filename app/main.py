@@ -255,7 +255,21 @@ def _landing_page(request: Request) -> HTMLResponse:
 
 @app.get("/demo")
 def public_classroom_demo():
-    """Shareable prototype — same filled CampusHub screens as local Vite / AI Studio."""
+    """Optional marketing landing → SPA. Off by default on production-like/demo.
+
+    Enable only with ``DEMO_PUBLIC_LANDING=1``. Seed/KPI fallbacks remain off in
+    production builds (``VITE_SEED_FALLBACKS=false``).
+    """
+    import os
+
+    landing_on = os.getenv("DEMO_PUBLIC_LANDING", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if _boot.is_production_like and not landing_on:
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
     if _spa_ready():
         return RedirectResponse("/app/?demo=1", status_code=302)
     origin = (_boot.frontend_origin or "http://127.0.0.1:3000").rstrip("/")
@@ -821,17 +835,25 @@ _SPA_CLIENT_ROOTS = {
     "blocks",
     "practice-journey",
     "xr-store",
+    # Design-system / access prototype routes (still linked from review tooling).
+    "__prototype",
 }
 
 
 @app.get("/{full_path:path}", response_class=HTMLResponse)
 async def spa_fallback(request: Request, full_path: str):
-    """Serve React SPA index.html for client-side TanStack routes on direct browser refresh."""
+    """Serve React SPA index.html for client-side TanStack routes on direct browser refresh.
+
+    Specific FastAPI routes (including Jinja ``/quiz`` and ``/quiz/result/{uuid}``,
+    and everything under ``/api/...``) are registered earlier and win. Do **not**
+    blanket-exclude ``quiz/`` here — that broke SPA hard-refresh for client quiz
+    paths that are not handled by a more specific backend route.
+    """
     root_segment = full_path.split("/")[0] if full_path else ""
     if (
         _spa_ready()
         and root_segment in _SPA_CLIENT_ROOTS
-        and not full_path.startswith(("api/", "lti/", "static/", "assets/", "quiz/"))
+        and not full_path.startswith(("api/", "lti/", "static/", "assets/"))
     ):
         return FileResponse(_SPA_DIST / "index.html", media_type="text/html; charset=utf-8")
     return JSONResponse({"detail": "Not Found"}, status_code=404)

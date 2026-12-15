@@ -8,9 +8,15 @@ from __future__ import annotations
 
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
-from uuid import UUID
 
-from app.db import connect
+from app.api.app_client.errors import AppApiError
+from app.api.enterprise_auth import (
+    DEMO_SUITE_TENANT,
+    demo_seeds_enabled,
+    learner_store_key,
+    require_ephemeral_bf,
+)
+from app.modules import enterprise_persist as persist
 from app.modules.xapi.service import record_statement
 
 RIVERSIDE_TENANT_ID = "66666666-6666-6666-6666-666666666666"
@@ -117,9 +123,13 @@ CURRICULUM_SKILLS = [
     },
 ]
 
-# In-memory mock store for offline fallback / testing
-_MEM_MASTERY: Dict[str, Dict[str, Any]] = {
-    "6": {
+# (tenant_id, subject) -> skill_id -> mastery record
+_MEM_MASTERY: Dict[tuple[str, str], Dict[str, Any]] = {}
+_seeds_loaded = False
+
+
+def _demo_alice_skills() -> Dict[str, Any]:
+    return {
         "variables": {
             "skill_id": "variables",
             "skill_name": "Variables & Algebraic Expressions",
@@ -127,7 +137,9 @@ _MEM_MASTERY: Dict[str, Dict[str, Any]] = {
             "mastery_level": 3,
             "ease_factor": 2.6,
             "interval_days": 2,
-            "next_review_at": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),
+            "next_review_at": (
+                datetime.now(timezone.utc) - timedelta(hours=1)
+            ).isoformat(),
             "misconceptions": ["Confusing coefficient with exponent"],
         },
         "solve-linear": {
@@ -137,7 +149,9 @@ _MEM_MASTERY: Dict[str, Dict[str, Any]] = {
             "mastery_level": 2,
             "ease_factor": 2.4,
             "interval_days": 1,
-            "next_review_at": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(),
+            "next_review_at": (
+                datetime.now(timezone.utc) - timedelta(hours=2)
+            ).isoformat(),
             "misconceptions": ["Sign inversion when moving terms"],
         },
         "word-problems": {
@@ -147,7 +161,9 @@ _MEM_MASTERY: Dict[str, Dict[str, Any]] = {
             "mastery_level": 1,
             "ease_factor": 2.2,
             "interval_days": 1,
-            "next_review_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+            "next_review_at": (
+                datetime.now(timezone.utc) + timedelta(days=2)
+            ).isoformat(),
             "misconceptions": ["Translating phrases like more than to subtraction"],
         },
         "graphing-lines": {
@@ -157,11 +173,138 @@ _MEM_MASTERY: Dict[str, Dict[str, Any]] = {
             "mastery_level": 0,
             "ease_factor": 2.5,
             "interval_days": 1,
-            "next_review_at": (datetime.now(timezone.utc) + timedelta(days=3)).isoformat(),
+            "next_review_at": (
+                datetime.now(timezone.utc) + timedelta(days=3)
+            ).isoformat(),
             "misconceptions": [],
         },
     }
-}
+
+
+def _ensure_seeds() -> None:
+    global _seeds_loaded
+    if _seeds_loaded:
+        return
+    _seeds_loaded = True
+    if not demo_seeds_enabled():
+        return
+    _MEM_MASTERY[learner_store_key(DEMO_SUITE_TENANT, "6")] = _demo_alice_skills()
+
+
+def _require_tenant_subject(tenant_id: str, subject: str) -> tuple[str, str]:
+    tid = str(tenant_id or "").strip()
+    sub = str(subject or "").strip()
+    if not tid or not sub:
+        raise AppApiError(
+            "Session tenant and subject required",
+            code="unauthorized",
+            status_code=401,
+        )
+    return tid, sub
+
+
+def _user_skills_mem(tenant_id: str, subject: str) -> Dict[str, Any]:
+    _ensure_seeds()
+    key = learner_store_key(tenant_id, subject)
+    return _MEM_MASTERY.setdefault(key, {})
+
+
+def _load_skills_db(tenant_id: str, subject: str) -> Dict[str, Any]:
+    rows = persist.fetchall(
+        tenant_id,
+        """
+        SELECT skill_id, skill_name, parent_topic, mastery_level,
+               ease_factor, interval_days, next_review_at, misconceptions_json,
+               row_version
+        FROM learner_skill_mastery
+        WHERE subject = %s
+        """,
+        (subject,),
+        feature="mastery tutor",
+    )
+    out: Dict[str, Any] = {}
+    for r in rows:
+        out[r["skill_id"]] = {
+            "skill_id": r["skill_id"],
+            "skill_name": r["skill_name"],
+            "parent_topic": r["parent_topic"],
+            "mastery_level": int(r["mastery_level"]),
+            "ease_factor": float(r["ease_factor"]),
+            "interval_days": int(r["interval_days"]),
+            "next_review_at": (
+                r["next_review_at"].isoformat()
+                if hasattr(r["next_review_at"], "isoformat")
+                else str(r["next_review_at"])
+            ),
+            "misconceptions": persist.as_json(r.get("misconceptions_json")) or [],
+            "row_version": int(r.get("row_version") or 1),
+        }
+    return out
+
+
+def _upsert_skill_db(tenant_id: str, subject: str, record: Dict[str, Any]) -> None:
+    persist.execute(
+        tenant_id,
+        """
+        INSERT INTO learner_skill_mastery (
+            tenant_id, subject, skill_id, skill_name, parent_topic,
+            mastery_level, ease_factor, interval_days, next_review_at,
+            misconceptions_json, updated_at, row_version
+        ) VALUES (
+            %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s::timestamptz,
+            %s::jsonb, NOW(), 1
+        )
+        ON CONFLICT (tenant_id, subject, skill_id) DO UPDATE SET
+            skill_name = EXCLUDED.skill_name,
+            parent_topic = EXCLUDED.parent_topic,
+            mastery_level = EXCLUDED.mastery_level,
+            ease_factor = EXCLUDED.ease_factor,
+            interval_days = EXCLUDED.interval_days,
+            next_review_at = EXCLUDED.next_review_at,
+            misconceptions_json = EXCLUDED.misconceptions_json,
+            updated_at = NOW(),
+            row_version = learner_skill_mastery.row_version + 1
+        """,
+        (
+            tenant_id,
+            subject,
+            record["skill_id"],
+            record["skill_name"],
+            record["parent_topic"],
+            record["mastery_level"],
+            record.get("ease_factor", 2.5),
+            record.get("interval_days", 1),
+            record["next_review_at"],
+            persist.dumps(record.get("misconceptions") or []),
+        ),
+        feature="mastery tutor",
+    )
+
+
+def _update_skill_optimistic(
+    tenant_id: str,
+    subject: str,
+    skill_id: str,
+    *,
+    new_level: int,
+    expected_version: int,
+    next_review_at: str,
+) -> bool:
+    """Return True if the versioned UPDATE persisted."""
+    n = persist.execute_rowcount(
+        tenant_id,
+        """
+        UPDATE learner_skill_mastery
+        SET mastery_level = %s,
+            next_review_at = %s::timestamptz,
+            updated_at = NOW(),
+            row_version = row_version + 1
+        WHERE subject = %s AND skill_id = %s AND row_version = %s
+        """,
+        (new_level, next_review_at, subject, skill_id, expected_version),
+        feature="mastery tutor",
+    )
+    return n > 0
 
 
 def _get_status_label(level: int, review_due: bool, locked: bool) -> str:
@@ -180,37 +323,14 @@ def _get_status_label(level: int, review_due: bool, locked: bool) -> str:
     return labels.get(level, "In Progress")
 
 
-def get_learner_skills(subject: str = "6", tenant_id: Optional[str] = None) -> List[Dict[str, Any]]:
+def get_learner_skills(tenant_id: str, subject: str) -> List[Dict[str, Any]]:
     """Return all skills with current mastery levels and prerequisite status."""
-    user_skills = dict(_MEM_MASTERY.get(subject, {}))
-
-    # Try loading from database
-    try:
-        with connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT skill_id, skill_name, parent_topic, mastery_level, 
-                           ease_factor, interval_days, next_review_at, misconceptions_json
-                    FROM learner_skill_mastery
-                    WHERE subject = %s
-                    """,
-                    (subject,),
-                )
-                rows = cur.fetchall()
-                for r in rows:
-                    user_skills[r["skill_id"]] = {
-                        "skill_id": r["skill_id"],
-                        "skill_name": r["skill_name"],
-                        "parent_topic": r["parent_topic"],
-                        "mastery_level": r["mastery_level"],
-                        "ease_factor": r["ease_factor"],
-                        "interval_days": r["interval_days"],
-                        "next_review_at": r["next_review_at"].isoformat() if hasattr(r["next_review_at"], "isoformat") else str(r["next_review_at"]),
-                        "misconceptions": r["misconceptions_json"] or [],
-                    }
-    except Exception:
-        pass
+    tid, sub = _require_tenant_subject(tenant_id, subject)
+    if persist.use_durable(feature="mastery tutor"):
+        user_skills = _load_skills_db(tid, sub)
+    else:
+        require_ephemeral_bf("mastery tutor")
+        user_skills = dict(_user_skills_mem(tid, sub))
 
     now = datetime.now(timezone.utc)
     results = []
@@ -270,22 +390,26 @@ def get_learner_skills(subject: str = "6", tenant_id: Optional[str] = None) -> L
     return results
 
 
-def get_reviews_due(subject: str = "6") -> List[Dict[str, Any]]:
+def get_reviews_due(tenant_id: str, subject: str) -> List[Dict[str, Any]]:
     """Return skills due for quick 2-minute review."""
-    skills = get_learner_skills(subject=subject)
+    skills = get_learner_skills(tenant_id=tenant_id, subject=subject)
     return [s for s in skills if s["is_review_due"] and not s["is_locked"]]
 
 
 def run_diagnostic_placement(
-    subject: str = "6",
+    tenant_id: str,
+    subject: str,
     skill_id: Optional[str] = None,
     answers: Optional[Dict[str, int]] = None,
 ) -> Dict[str, Any]:
     """Run placement check or evaluate diagnostic answers and set starting mastery level."""
+    tid, sub = _require_tenant_subject(tenant_id, subject)
+    durable = persist.use_durable(feature="mastery tutor")
+    if not durable:
+        require_ephemeral_bf("mastery tutor")
     target_skills = [s for s in CURRICULUM_SKILLS if not skill_id or s["id"] == skill_id]
 
     if answers is None:
-        # Return diagnostic placement questions
         questions = []
         for sk in target_skills:
             for q in sk.get("diagnostic_questions", []):
@@ -303,91 +427,94 @@ def run_diagnostic_placement(
             "questions": questions,
         }
 
-    # Score answers and update starting level
     score_by_skill: Dict[str, int] = {}
     total_by_skill: Dict[str, int] = {}
-
     for sk in target_skills:
         sid = sk["id"]
         score_by_skill[sid] = 0
         total_by_skill[sid] = len(sk.get("diagnostic_questions", []))
         for q in sk.get("diagnostic_questions", []):
-            qid = q["id"]
-            if answers.get(qid) == q["correct_index"]:
+            if answers.get(q["id"]) == q["correct_index"]:
                 score_by_skill[sid] += 1
 
     updated_skills = []
     now = datetime.now(timezone.utc)
 
-    db_available = True
-    for sid, correct in score_by_skill.items():
-        total = total_by_skill.get(sid, 1) or 1
-        pct = correct / total
-        # Level mapping: 100% -> Level 3, 50% -> Level 2, 0% -> Level 1
-        new_level = 3 if pct >= 0.9 else (2 if pct >= 0.5 else 1)
-        next_review = now + timedelta(days=2 if new_level >= 3 else 1)
+    def _persist_all(conn: Any) -> None:
+        for sid, correct in score_by_skill.items():
+            total = total_by_skill.get(sid, 1) or 1
+            pct = correct / total
+            new_level = 3 if pct >= 0.9 else (2 if pct >= 0.5 else 1)
+            next_review = now + timedelta(days=2 if new_level >= 3 else 1)
+            skill_name = next(
+                (s["name"] for s in CURRICULUM_SKILLS if s["id"] == sid), sid
+            )
+            parent_topic = next(
+                (s["parent_topic"] for s in CURRICULUM_SKILLS if s["id"] == sid),
+                "General",
+            )
+            conn.execute(
+                """
+                INSERT INTO learner_skill_mastery (
+                    tenant_id, subject, skill_id, skill_name, parent_topic,
+                    mastery_level, next_review_at, updated_at, row_version
+                ) VALUES (
+                    %s::uuid, %s, %s, %s, %s, %s, %s, NOW(), 1
+                ) ON CONFLICT (tenant_id, subject, skill_id) DO UPDATE SET
+                    mastery_level = EXCLUDED.mastery_level,
+                    next_review_at = EXCLUDED.next_review_at,
+                    updated_at = NOW(),
+                    row_version = learner_skill_mastery.row_version + 1
+                """,
+                (tid, sub, sid, skill_name, parent_topic, new_level, next_review),
+            )
+            updated_skills.append({
+                "skill_id": sid,
+                "score": f"{correct}/{total}",
+                "starting_level": new_level,
+            })
 
-        # In-memory update
-        if subject not in _MEM_MASTERY:
-            _MEM_MASTERY[subject] = {}
-        _MEM_MASTERY[subject][sid] = {
-            "skill_id": sid,
-            "skill_name": next((s["name"] for s in CURRICULUM_SKILLS if s["id"] == sid), sid),
-            "parent_topic": next((s["parent_topic"] for s in CURRICULUM_SKILLS if s["id"] == sid), "General"),
-            "mastery_level": new_level,
-            "ease_factor": 2.5,
-            "interval_days": 1,
-            "next_review_at": next_review.isoformat(),
-            "misconceptions": [],
-        }
-
-        # DB update
-        if db_available:
-            try:
-                with connect() as conn:
-                    with conn.cursor() as cur:
-                        cur.execute(
-                            """
-                            INSERT INTO learner_skill_mastery (
-                                tenant_id, subject, skill_id, skill_name, parent_topic, 
-                                mastery_level, next_review_at, updated_at
-                            ) VALUES (
-                                (SELECT id FROM tenants WHERE slug = 'riverside' LIMIT 1),
-                                %s, %s, %s, %s, %s, %s, NOW()
-                            ) ON CONFLICT (tenant_id, subject, skill_id) DO UPDATE SET
-                                mastery_level = EXCLUDED.mastery_level,
-                                next_review_at = EXCLUDED.next_review_at,
-                                updated_at = NOW()
-                            """,
-                            (
-                                subject,
-                                sid,
-                                _MEM_MASTERY[subject][sid]["skill_name"],
-                                _MEM_MASTERY[subject][sid]["parent_topic"],
-                                new_level,
-                                next_review,
-                            ),
-                        )
-            except Exception:
-                db_available = False
-
-
-        updated_skills.append({
-            "skill_id": sid,
-            "score": f"{correct}/{total}",
-            "starting_level": new_level,
-        })
+    if durable:
+        persist.run_in_tenant_tx(tid, _persist_all, feature="mastery tutor")
+    else:
+        skills = _user_skills_mem(tid, sub)
+        for sid, correct in score_by_skill.items():
+            total = total_by_skill.get(sid, 1) or 1
+            pct = correct / total
+            new_level = 3 if pct >= 0.9 else (2 if pct >= 0.5 else 1)
+            next_review = now + timedelta(days=2 if new_level >= 3 else 1)
+            skills[sid] = {
+                "skill_id": sid,
+                "skill_name": next(
+                    (s["name"] for s in CURRICULUM_SKILLS if s["id"] == sid), sid
+                ),
+                "parent_topic": next(
+                    (s["parent_topic"] for s in CURRICULUM_SKILLS if s["id"] == sid),
+                    "General",
+                ),
+                "mastery_level": new_level,
+                "ease_factor": 2.5,
+                "interval_days": 1,
+                "next_review_at": next_review.isoformat(),
+                "misconceptions": [],
+            }
+            updated_skills.append({
+                "skill_id": sid,
+                "score": f"{correct}/{total}",
+                "starting_level": new_level,
+            })
 
     return {
         "ok": True,
         "message": "Diagnostic placement completed. Initial mastery levels calibrated.",
         "results": updated_skills,
-        "skill_tree": get_learner_skills(subject=subject),
+        "skill_tree": get_learner_skills(tenant_id=tid, subject=sub),
     }
 
 
 def execute_tutor_turn(
-    subject: str = "6",
+    tenant_id: str,
+    subject: str,
     skill_id: str = "solve-linear",
     step: int = 1,
     answer: str = "",
@@ -395,75 +522,125 @@ def execute_tutor_turn(
     language: str = "en-IN",
 ) -> Dict[str, Any]:
     """Single question turn controller with 3-step hint ladder and mastery elevation."""
-    skill_def = next((s for s in CURRICULUM_SKILLS if s["id"] == skill_id), CURRICULUM_SKILLS[1])
+    tid, sub = _require_tenant_subject(tenant_id, subject)
+    durable = persist.use_durable(feature="mastery tutor")
+    if not durable:
+        require_ephemeral_bf("mastery tutor")
+
+    skill_def = next(
+        (s for s in CURRICULUM_SKILLS if s["id"] == skill_id), CURRICULUM_SKILLS[1]
+    )
     diag_q = skill_def.get("diagnostic_questions", [])[0]
 
-    # Evaluate answer
     cleaned_ans = (answer or "").strip().lower()
-    is_correct = False
-    opt_idx = -1
-
-    # Check if learner selected an option or typed the correct value
-    if cleaned_ans in ("b", "1", "subtract 5", "7", "subtract 5 from both sides", "coefficient", "11"):
-        is_correct = True
+    is_correct = cleaned_ans in (
+        "b",
+        "1",
+        "subtract 5",
+        "7",
+        "subtract 5 from both sides",
+        "coefficient",
+        "11",
+    )
 
     level_up = False
     new_level = 2
-    if subject in _MEM_MASTERY and skill_id in _MEM_MASTERY[subject]:
-        current_level = _MEM_MASTERY[subject][skill_id]["mastery_level"]
-        if is_correct:
-            new_level = min(5, current_level + 1)
-            level_up = new_level > current_level
-            _MEM_MASTERY[subject][skill_id]["mastery_level"] = new_level
-            _MEM_MASTERY[subject][skill_id]["next_review_at"] = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
-        else:
-            new_level = current_level
+    next_review = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
 
-    # DB update
-    try:
-        with connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    UPDATE learner_skill_mastery
-                    SET mastery_level = %s,
-                        next_review_at = NOW() + INTERVAL '3 days',
-                        updated_at = NOW()
-                    WHERE subject = %s AND skill_id = %s
-                    """,
-                    (new_level, subject, skill_id),
+    if durable:
+        skills = _load_skills_db(tid, sub)
+        if skill_id in skills:
+            current_level = int(skills[skill_id]["mastery_level"])
+            expected_ver = int(skills[skill_id].get("row_version") or 1)
+            if is_correct:
+                new_level = min(5, current_level + 1)
+                level_up = new_level > current_level
+                ok = _update_skill_optimistic(
+                    tid,
+                    sub,
+                    skill_id,
+                    new_level=new_level,
+                    expected_version=expected_ver,
+                    next_review_at=next_review,
                 )
-    except Exception:
-        pass
+                if not ok:
+                    # Concurrent change — re-read and do not silently invent success.
+                    refreshed = _load_skills_db(tid, sub).get(skill_id)
+                    if refreshed is None:
+                        raise AppApiError(
+                            "Tutor skill session not found",
+                            code="not_found",
+                            status_code=404,
+                        )
+                    raise AppApiError(
+                        "Tutor session was updated concurrently; retry",
+                        code="conflict",
+                        status_code=409,
+                    )
+            else:
+                new_level = current_level
+        elif is_correct:
+            new_level = 1
+            level_up = True
+            _upsert_skill_db(
+                tid,
+                sub,
+                {
+                    "skill_id": skill_id,
+                    "skill_name": skill_def["name"],
+                    "parent_topic": skill_def["parent_topic"],
+                    "mastery_level": new_level,
+                    "ease_factor": 2.5,
+                    "interval_days": 1,
+                    "next_review_at": next_review,
+                    "misconceptions": [],
+                },
+            )
+    else:
+        skills = _user_skills_mem(tid, sub)
+        if skill_id in skills:
+            current_level = skills[skill_id]["mastery_level"]
+            if is_correct:
+                new_level = min(5, current_level + 1)
+                level_up = new_level > current_level
+                skills[skill_id]["mastery_level"] = new_level
+                skills[skill_id]["next_review_at"] = next_review
+            else:
+                new_level = current_level
 
-    # Emit xAPI statement on level up or practice
     try:
         record_statement(
-            actor_id=subject,
-            actor_name="Alice Nguyen",
+            actor_id=sub,
+            actor_name=sub,
             verb="passed" if is_correct else "attempted",
             object_id=f"urn:edvidura:skill:{skill_id}",
             object_name=skill_def["name"],
             score=100.0 if is_correct else 50.0,
             success=is_correct,
-            tenant_slug="riverside",
+            tenant_slug=None,
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         pass
 
-    # 3-Step Hint Ladder
     hints = {
-        "hint_1_nudge": diag_q.get("hint_nudge", "Think about what inverse operation isolates the variable."),
-        "hint_2_step": diag_q.get("hint_step", "Subtract the constant from both sides first, then divide by the coefficient."),
-        "hint_3_example": diag_q.get("hint_example", "For 2x + 5 = 15: subtract 5 -> 2x = 10, then divide by 2 -> x = 5."),
+        "hint_1_nudge": diag_q.get(
+            "hint_nudge",
+            "Think about what inverse operation isolates the variable.",
+        ),
+        "hint_2_step": diag_q.get(
+            "hint_step",
+            "Subtract the constant from both sides first, then divide by the coefficient.",
+        ),
+        "hint_3_example": diag_q.get(
+            "hint_example",
+            "For 2x + 5 = 15: subtract 5 -> 2x = 10, then divide by 2 -> x = 5.",
+        ),
     }
-
     feedback = (
         "Outstanding! You correctly identified the inverse operation and balanced the equation."
         if is_correct
         else "Close! Take a look at the sign of the constant term. Use Hint 1 for a gentle nudge."
     )
-
     return {
         "ok": True,
         "is_correct": is_correct,
@@ -473,7 +650,11 @@ def execute_tutor_turn(
         "skill_name": skill_def["name"],
         "current_mastery_level": new_level,
         "level_up": level_up,
-        "celebration_message": f"Great job! You leveled up to Mastery Level {new_level} in {skill_def['name']}!" if level_up else None,
+        "celebration_message": (
+            f"Great job! You leveled up to Mastery Level {new_level} in {skill_def['name']}!"
+            if level_up
+            else None
+        ),
         "hints": hints,
         "next_step": step + 1,
         "next_review_scheduled": "In 3 days",

@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import logging
-from typing import List
+from typing import List, Optional
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 import psycopg
 
 from app import db
@@ -33,7 +34,9 @@ def create_institution(payload: InstitutionCreate, _ops: OpsAuth) -> dict:
             detail=f"Tenant with id '{payload.tenant_id}' does not exist.",
         )
 
-    existing = db.get_institution_by_code(payload.institution_code)
+    existing = db.get_institution_by_code(
+        payload.institution_code, tenant_id=payload.tenant_id
+    )
     if existing:
         logger.warning("Duplicate institution_code: %s", payload.institution_code)
         raise HTTPException(
@@ -94,6 +97,10 @@ def create_institution(payload: InstitutionCreate, _ops: OpsAuth) -> dict:
 
 @router.get("", response_model=List[InstitutionResponse])
 @router.get("/", response_model=List[InstitutionResponse], include_in_schema=False)
-def list_institutions(_ops: OpsAuth) -> list[dict]:
-    logger.info("Listing all institutions")
-    return db.list_institutions()
+def list_institutions(
+    _ops: OpsAuth,
+    tenant_id: Optional[UUID] = Query(default=None),
+) -> list[dict]:
+    """List institutions. Optional tenant_id scopes under RLS; omit walks tenants catalog."""
+    logger.info("Listing institutions (tenant_id=%s)", tenant_id)
+    return db.list_institutions(tenant_id=tenant_id)

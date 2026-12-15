@@ -1,10 +1,14 @@
 """Tests for Phase 3 Open-Source AI Capabilities and Phase 4 Voice/Multilingual endpoints."""
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import app
+from tests._enterprise_auth_client import AuthedClient, install_auth_mocks
 
-client = TestClient(app)
+client = AuthedClient()
+
+
+@pytest.fixture(autouse=True)
+def _enterprise_auth(monkeypatch):
+    install_auth_mocks(monkeypatch)
 
 
 def test_linked_data_graph():

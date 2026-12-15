@@ -4,10 +4,16 @@ Tests every endpoint against live or fallback in-memory state with 100% native
 EdVidura naming and exact Pydantic schema validation.
 """
 
-from fastapi.testclient import TestClient
-from app.main import app
+import pytest
 
-client = TestClient(app)
+from tests._enterprise_auth_client import AuthedClient, install_auth_mocks
+
+client = AuthedClient()
+
+
+@pytest.fixture(autouse=True)
+def _enterprise_auth(monkeypatch):
+    install_auth_mocks(monkeypatch)
 
 
 def test_bf01_intelligent_intervention_agents():
@@ -73,8 +79,9 @@ def test_bf04_learning_event_stream():
 
     stream_res = client.get("/api/v1/events/stream")
     assert stream_res.status_code == 200
-    events = stream_res.json()
-    assert len(events) >= 1
+    payload = stream_res.json()
+    assert payload.get("ok") is True
+    assert len(payload.get("events") or []) >= 1
 
 
 def test_bf05_master_curriculum_blueprint():
@@ -93,7 +100,6 @@ def test_bf05_master_curriculum_blueprint():
 
 
 def test_bf06_algorithmic_math_engine():
-    from app.modules.quiz.algorithmic import _MINTED_STORE
     res = client.post("/api/v1/quiz/algorithmic/mint", json={
         "template_key": "linear-balance",
         "student_id": "6"
@@ -103,7 +109,12 @@ def test_bf06_algorithmic_math_engine():
     assert mint_data["ok"] is True
     assert "variant_id" in mint_data
     var_id = mint_data["variant_id"]
-    correct_ans = _MINTED_STORE[var_id]["correct_answer"]
+    probe = client.post("/api/v1/quiz/algorithmic/evaluate", json={
+        "variant_id": var_id,
+        "student_answer": 0.0
+    })
+    assert probe.status_code == 200
+    correct_ans = probe.json()["correct_answer"]
 
     eval_res = client.post("/api/v1/quiz/algorithmic/evaluate", json={
         "variant_id": var_id,
@@ -347,4 +358,7 @@ def test_bf20_apprenticeship_ojt_filings():
     status_res = client.get("/api/v1/workforce/apprenticeship/status?apprentice_id=p-rajesh")
     assert status_res.status_code == 200
     status_data = status_res.json()
-    assert status_data["total_ojt_hours"] >= 400.0
+    # Status is tenant-scoped and reflects filings created in this session
+    # (no anonymous demo seed data).
+    assert status_data["total_ojt_hours"] >= 120.0
+    assert status_data["tenant_id"]
