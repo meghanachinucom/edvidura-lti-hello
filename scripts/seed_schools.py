@@ -291,46 +291,54 @@ def _ensure_tenant(tenant_id: str, slug: str, name: str) -> None:
 
 
 def _upsert_institution(school: dict) -> str:
-    row = _fetchone(
-        """
-        INSERT INTO institutions (
-            id, tenant_id, institution_code, institution_name,
-            issuer, client_id, deployment_ids, status
-        )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, 'active')
-        ON CONFLICT (institution_code) DO UPDATE SET
-            tenant_id = EXCLUDED.tenant_id,
-            institution_name = EXCLUDED.institution_name,
-            issuer = EXCLUDED.issuer,
-            client_id = EXCLUDED.client_id,
-            deployment_ids = EXCLUDED.deployment_ids,
-            status = 'active'
-        RETURNING id
-        """,
-        (
-            school["institution_id"],
-            school["tenant_id"],
-            school["institution_code"],
-            school["institution_name"],
-            school["issuer"],
-            school["client_id"],
-            ["1"],
-        ),
-    )
+    tid = school["tenant_id"]
+    with db.tenant_connection(tid) as conn:
+        row = conn.execute(
+            """
+            INSERT INTO institutions (
+                id, tenant_id, institution_code, institution_name,
+                issuer, client_id, deployment_ids, status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'active')
+            ON CONFLICT (institution_code) DO UPDATE SET
+                tenant_id = EXCLUDED.tenant_id,
+                institution_name = EXCLUDED.institution_name,
+                issuer = EXCLUDED.issuer,
+                client_id = EXCLUDED.client_id,
+                deployment_ids = EXCLUDED.deployment_ids,
+                status = 'active'
+            RETURNING id
+            """,
+            (
+                school["institution_id"],
+                tid,
+                school["institution_code"],
+                school["institution_name"],
+                school["issuer"],
+                school["client_id"],
+                ["1"],
+            ),
+        ).fetchone()
     return str(row["id"])
 
 
-def _upsert_person_student(institution_id: str, code: str, name: str, email: str) -> str:
-    row = _fetchone(
-        """
-        INSERT INTO students (institution_id, student_code, name, email, status)
-        VALUES (%s, %s, %s, %s, 'active')
-        ON CONFLICT (institution_id, student_code) DO UPDATE SET
-            name = EXCLUDED.name, email = EXCLUDED.email, status = 'active'
-        RETURNING id
-        """,
-        (institution_id, code, name, email),
-    )
+def _upsert_person_student(
+    tenant_id: str, institution_id: str, code: str, name: str, email: str
+) -> str:
+    with db.tenant_connection(tenant_id) as conn:
+        row = conn.execute(
+            """
+            INSERT INTO students (
+                tenant_id, institution_id, student_code, name, email, status
+            )
+            VALUES (%s, %s, %s, %s, %s, 'active')
+            ON CONFLICT (institution_id, student_code) DO UPDATE SET
+                tenant_id = EXCLUDED.tenant_id,
+                name = EXCLUDED.name, email = EXCLUDED.email, status = 'active'
+            RETURNING id
+            """,
+            (tenant_id, institution_id, code, name, email),
+        ).fetchone()
     return str(row["id"])
 
 
@@ -549,7 +557,9 @@ def _seed_school(key: str, school: dict) -> None:
 
     students: dict[str, str] = {}
     for code, name, email in school["students"]:
-        sid = _upsert_person_student(inst_id, code, name, email)
+        sid = _upsert_person_student(
+            school["tenant_id"], inst_id, code, name, email
+        )
         students[code] = sid
         print(f"  Student      {code}  {name}")
 
