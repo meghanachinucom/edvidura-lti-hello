@@ -23,6 +23,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 CONTRACT = ROOT / "docs" / "edvidura-app-api.openapi.json"
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 PUBLIC_PREFIXES = ("/api/v1/app", "/api/v1/auth")

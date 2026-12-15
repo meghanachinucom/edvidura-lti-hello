@@ -4,7 +4,10 @@
 # Not the full EdVidura product.
 
 PyLTI1p3>=2.0.0
-fastapi>=0.111.0
+# Pin FastAPI to the range verified against the App API + CI suite.
+# Upper bound avoids silent major/API drift on ubuntu-latest pip installs.
+# Starlette resolves transitively (0.37.x with older FastAPI, 1.x with newer).
+fastapi>=0.111.0,<0.170.0
 uvicorn[standard]>=0.29.0
 python-multipart>=0.0.9
 itsdangerous>=2.1.2

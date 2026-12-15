@@ -7,13 +7,17 @@ Usage:
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
-from app.main import app
-from app.openapi_docs import ENVELOPE_SCHEMAS, enrich_openapi, tag_for_path
-
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.main import app  # noqa: E402
+from app.openapi_docs import ENVELOPE_SCHEMAS, enrich_openapi, tag_for_path  # noqa: E402
+
 OUTPUT = ROOT / "docs" / "edvidura-app-api.openapi.json"
 PUBLIC_PREFIXES = ("/api/v1/app", "/api/v1/auth")
 PUBLIC_PATHS = {"/health"}

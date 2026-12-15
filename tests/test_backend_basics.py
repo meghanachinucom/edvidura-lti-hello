@@ -132,11 +132,14 @@ def test_health_uses_ping(monkeypatch):
 def test_openapi_has_unique_operations_and_no_removed_aliases():
     from app.main import app
 
+    # Prefer the generated OpenAPI document over app.routes: newer FastAPI
+    # versions nest included routers, so flat route.path inspection is brittle.
     schema = app.openapi()
     methods = {"get", "post", "put", "patch", "delete"}
+    paths = schema["paths"]
     operation_ids = [
         operation["operationId"]
-        for path_item in schema["paths"].values()
+        for path_item in paths.values()
         for method, operation in path_item.items()
         if method in methods
     ]
@@ -144,14 +147,10 @@ def test_openapi_has_unique_operations_and_no_removed_aliases():
     assert len(operation_ids) == len(set(operation_ids))
     assert (
         "/api/v1/app/manuals/{manual_id}/bookmarks/{bookmark_id}/delete"
-        not in schema["paths"]
+        not in paths
     )
-    assert "/legacy/ops/dashboard" not in schema["paths"]
-    assert (
-        sum(
-            getattr(route, "path", None) == "/api/v1/app/voice/cleanup"
-            and "POST" in getattr(route, "methods", set())
-            for route in app.routes
-        )
-        == 1
-    )
+    assert "/legacy/ops/dashboard" not in paths
+    voice_cleanup = paths.get("/api/v1/app/voice/cleanup")
+    assert isinstance(voice_cleanup, dict)
+    assert "post" in voice_cleanup
+    assert voice_cleanup["post"].get("operationId")

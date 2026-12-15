@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +19,13 @@ SCRIPTS = ROOT / "scripts"
 def _run(script: str, extra: list[str] | None = None) -> None:
     cmd = [sys.executable, str(SCRIPTS / script), *(extra or [])]
     print(f"→ {' '.join(cmd[1:])}")
-    completed = subprocess.run(cmd, cwd=str(ROOT), check=False)
+    # Ensure child scripts can import `app` without a developer PYTHONPATH.
+    env = dict(os.environ)
+    existing = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = (
+        str(ROOT) + (os.pathsep + existing if existing else "")
+    )
+    completed = subprocess.run(cmd, cwd=str(ROOT), check=False, env=env)
     if completed.returncode != 0:
         raise SystemExit(completed.returncode)
 
