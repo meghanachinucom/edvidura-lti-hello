@@ -42,5 +42,7 @@ GRANT USAGE ON SCHEMA public TO edvidura_bi;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO edvidura_bi;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO edvidura_bi;
 
--- BI role bypasses RLS for cross-tenant dashboards (filter by tenant_id in Metabase)
+-- BI role bypasses RLS for cross-tenant dashboards (filter by tenant_id in Metabase).
+-- Safe-demo / no-Metabase environments MUST follow with: ALTER ROLE edvidura_bi NOLOGIN;
+-- Do not leave LOGIN enabled with the bootstrap placeholder password.
 ALTER ROLE edvidura_bi BYPASSRLS;

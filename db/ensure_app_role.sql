@@ -1,20 +1,21 @@
--- Ensure a non-superuser, NOBYPASSRLS app role for SaaS / Railway.
--- Run as Postgres owner (superuser), then point DATABASE_URL at edvidura_app.
+-- Ensure edvidura_app grants + safety asserts (NO password embedded).
 --
--- Example:
+-- Password creation/rotation is FAIL CLOSED via:
+--   APP_ROLE_PASSWORD=… DATABASE_URL=<owner> python scripts/ensure_app_role.py
+--
+-- This SQL file only adjusts grants and proves NOSUPERUSER / NOBYPASSRLS.
+-- It will NOT create the role with a placeholder password.
+--
+-- Example (after ensure_app_role.py):
 --   psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/ensure_app_role.sql
---   # then set DATABASE_URL=postgresql://edvidura_app:...@host/db
 
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edvidura_app') THEN
-        CREATE ROLE edvidura_app LOGIN PASSWORD 'CHANGE_ME_STRONG_PASSWORD'
-            NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
-        RAISE NOTICE 'Created role edvidura_app — change password immediately';
-    ELSE
-        ALTER ROLE edvidura_app NOSUPERUSER NOBYPASSRLS;
-        RAISE NOTICE 'Updated edvidura_app: NOSUPERUSER NOBYPASSRLS';
+        RAISE EXCEPTION
+            'edvidura_app does not exist — run scripts/ensure_app_role.py with APP_ROLE_PASSWORD set';
     END IF;
+    ALTER ROLE edvidura_app NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
 END
 $$;
 
@@ -35,16 +36,19 @@ BEGIN
 END
 $$;
 
--- Prove RLS will apply for this role
 DO $$
 DECLARE
     bypass boolean;
     super boolean;
+    inherit boolean;
 BEGIN
-    SELECT rolbypassrls, rolsuper INTO bypass, super
+    SELECT rolbypassrls, rolsuper, rolinherit
+      INTO bypass, super, inherit
     FROM pg_roles WHERE rolname = 'edvidura_app';
-    IF bypass OR super THEN
-        RAISE EXCEPTION 'edvidura_app must be NOSUPERUSER NOBYPASSRLS (bypass=%, super=%)', bypass, super;
+    IF bypass OR super OR inherit THEN
+        RAISE EXCEPTION
+            'edvidura_app must be NOSUPERUSER NOBYPASSRLS NOINHERIT (bypass=%, super=%, inherit=%)',
+            bypass, super, inherit;
     END IF;
 END
 $$;

@@ -55,11 +55,16 @@ CREATE POLICY launch_events_tenant_isolation ON launch_events
         tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
     );
 
--- App role must NOT be superuser / BYPASSRLS (Docker POSTGRES_USER is superuser)
+-- App role must NOT be superuser / BYPASSRLS (Docker POSTGRES_USER is superuser).
+-- LOCAL DOCKER ONLY: weak password is intentional for compose smoke tests.
+-- Cloud / demo / production MUST create the role via scripts/ensure_app_role.py
+-- with APP_ROLE_PASSWORD (fail closed) — never deploy with this placeholder.
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edvidura_app') THEN
-        CREATE ROLE edvidura_app LOGIN PASSWORD 'edvidura_app' NOSUPERUSER NOBYPASSRLS;
+        CREATE ROLE edvidura_app LOGIN PASSWORD 'edvidura_app'
+            NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+        RAISE NOTICE 'edvidura_app created with LOCAL-ONLY password; rotate before any shared deploy';
     END IF;
 END
 $$;
