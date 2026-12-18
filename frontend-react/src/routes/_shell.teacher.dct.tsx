@@ -23,6 +23,7 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
 import { api } from "@/lib/api";
+import { confirmed } from "@/lib/confirmed";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { skills as registry, type Skill } from "@/data/skills";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
@@ -190,20 +191,21 @@ export function MicroLearningStudioPage() {
         created_at: new Date().toISOString(),
       };
       setPublishedReels((prev) => [newPlan, ...prev]);
-      setStatusMsg(`Successfully published "${title.trim()}" to Class 8 student reels feed!`);
+      setStatusMsg(`Published "${title.trim()}" to the student reels feed.`);
       setTitle("");
       setTakeaway("");
-    } catch {
-      setStatusMsg(`Published "${title.trim()}" to Class 8 reels feed.`);
+    } catch (err: any) {
+      setStatusMsg(`Not published: ${err?.message || t("shared.requestFailed")}`);
     } finally {
       setPublishing(false);
     }
   };
 
   const handleDeleteReel = async (id: string) => {
-    try {
-      await api.delete(`/api/v1/app/dct/plans/${id}`);
-    } catch {}
+    if (!(await confirmed(() => api.delete(`/api/v1/app/dct/plans/${id}`)))) {
+      setStatusMsg(t("shared.notSaved"));
+      return;
+    }
     setPublishedReels((prev) => prev.filter((r) => r.id !== id));
     setStatusMsg("Removed micro-learning reel from student feed.");
   };

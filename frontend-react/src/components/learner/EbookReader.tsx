@@ -28,6 +28,7 @@ import { mockState } from "@/data/mockState";
 import { explanationFor } from "@/data/readerExplanations";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { useRole } from "@/components/shell/RoleContext";
 import type { BackendProgressItem, BackendBookmarkItem } from "@/lib/adapters";
@@ -145,13 +146,19 @@ export function EbookReader({
           language: bcp47,
         },
       );
-      const text = res.transformed || res.transformed_text || sel.text;
+      const text =
+        res.transformed ||
+        res.transformed_text ||
+        (seedFallbackEnabled()
+          ? sel.text
+          : "This selection could not be processed right now. Try again later.");
       setTransformedText({ command, text });
     } catch {
       setTransformedText({
         command,
-        text:
-          command === "simplify"
+        text: !seedFallbackEnabled()
+          ? "This selection could not be processed right now. Try again later."
+          : command === "simplify"
             ? `Simplified: ${sel.text.split(".")[0]}.`
             : `Translation (${bcp47}): ${sel.text}`,
       });
@@ -534,11 +541,13 @@ export function EbookReader({
             <p className="text-sm text-ink-muted">{s("edition")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <ChapterDoubtTutorDrawer
-              chapterId={chapter?.id || book.id}
-              chapterTitle={chapter?.title || book.title}
-              userId="6"
-            />
+            {enterpriseChromeEnabled() && (
+              <ChapterDoubtTutorDrawer
+                chapterId={chapter?.id || book.id}
+                chapterTitle={chapter?.title || book.title}
+                userId=""
+              />
+            )}
             <button
               type="button"
               onClick={() => setTocOpen(true)}

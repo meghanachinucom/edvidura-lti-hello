@@ -36,8 +36,10 @@ function Page() {
   const m = mockState.teacher.gradeAssist;
   const [phase, setPhase] = useState<"idle" | "generating" | "generated" | "error">("idle");
   const [feedback, setFeedback] = useState("");
-  const [strengths, setStrengths] = useState<string[]>(g.strengths);
-  const [improvements, setImprovements] = useState<string[]>(g.improvements);
+  const [strengths, setStrengths] = useState<string[]>(seedFallbackEnabled() ? g.strengths : []);
+  const [improvements, setImprovements] = useState<string[]>(
+    seedFallbackEnabled() ? g.improvements : [],
+  );
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -207,7 +209,8 @@ function Page() {
           >
             {s("copy")}
           </button>
-          {phase === "generated" && (
+          {/* Save has no API; demo/review builds only. */}
+          {phase === "generated" && seedFallbackEnabled() && (
             <button
               type="button"
               className="btn-secondary flex-1 tablet:flex-none"

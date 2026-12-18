@@ -49,7 +49,11 @@ const columns: Column<Attempt>[] = [
     header: t("LR-03.colType"),
     cell: (a) => t(a.kind === "graded" ? "LR-03.typeGraded" : "LR-03.typePractice"),
   },
-  { key: "score", header: t("LR-03.colScore"), cell: (a) => t("shared.scoreOf", { n: a.score }) },
+  {
+    key: "score",
+    header: t("LR-03.colScore"),
+    cell: (a) => t("shared.scoreOf", { n: a.score, outOf: a.outOf }),
+  },
   {
     key: "moodle",
     header: t("LR-03.colMoodle"),
@@ -64,6 +68,7 @@ function Page() {
   const m = mockState.analytics;
   const [remoteAttempts, setRemoteAttempts] = useState<Attempt[] | null>(null);
   const [completedLessonCount, setCompletedLessonCount] = useState<number | null>(null);
+  const [totalLessonCount, setTotalLessonCount] = useState<number | null>(null);
   const seedRows =
     m.attempts === "empty"
       ? []
@@ -79,7 +84,7 @@ function Page() {
     (seedFallbackEnabled() ? lessons.filter((l) => l.markedDone).length : 0);
   const pct = (a: Attempt) => (a.score / a.outOf) * 100;
   const avg = rows.length ? Math.round(rows.reduce((x, a) => x + pct(a), 0) / rows.length) : 0;
-  const best = rows.reduce((x, a) => Math.max(x, a.score), 0);
+  const bestAttempt = rows.reduce<Attempt | null>((x, a) => (!x || pct(a) > pct(x) ? a : x), null);
   const below = rows.filter((a) => pct(a) < m.passMark).length;
 
   // Passport state
@@ -91,13 +96,19 @@ function Page() {
     let active = true;
     Promise.all([
       api.get<{ attempts: BackendAttemptCard[] }>("/api/v1/app/attempts"),
-      api.get<{ percent?: number; completed?: number; total?: number }>("/api/v1/app/progress").catch(() => null),
+      api
+        .get<{ percent?: number; completed?: number; total?: number }>("/api/v1/app/progress")
+        .catch(() => null),
     ])
       .then(([attemptsRes, progressRes]) => {
         if (!active) return;
-        setRemoteAttempts(adaptAttempts(Array.isArray(attemptsRes?.attempts) ? attemptsRes.attempts : []));
+        setRemoteAttempts(
+          adaptAttempts(Array.isArray(attemptsRes?.attempts) ? attemptsRes.attempts : []),
+        );
         if (progressRes && typeof (progressRes as any).completed === "number") {
           setCompletedLessonCount((progressRes as any).completed);
+          if (typeof (progressRes as any).total === "number")
+            setTotalLessonCount((progressRes as any).total);
         }
       })
       .catch(() => {
@@ -114,7 +125,7 @@ function Page() {
   const loadPassport = () => {
     setPassportLoading(true);
     Promise.all([
-      api.get("/api/v1/app/learner/passport?subject=6").catch(() => null),
+      api.get("/api/v1/app/learner/passport").catch(() => null),
       api.get("/api/v1/app/skills-passport").catch(() => null),
       api.get("/api/v1/app/cat").catch(() => null),
     ]).then(([ledgerPass, pass, cat]: any[]) => {
@@ -131,12 +142,24 @@ function Page() {
   }, [activeTab]);
 
   const stats = [
-    { label: s("lessonsDone"), value: s("lessonsValue", { n: done, total: lessons.length }) },
+    {
+      label: s("lessonsDone"),
+      value: s("lessonsValue", {
+        n: done,
+        total: totalLessonCount ?? (seedFallbackEnabled() ? lessons.length : 0),
+      }),
+    },
     ...(rows.length
       ? [
           { label: s("attempts"), value: String(rows.length) },
           { label: s("average"), value: `${avg}%` },
-          { label: s("best"), value: t("shared.scoreOf", { n: best }) },
+          {
+            label: s("best"),
+            value: t("shared.scoreOf", {
+              n: bestAttempt?.score ?? 0,
+              outOf: bestAttempt?.outOf ?? 0,
+            }),
+          },
           { label: s("belowPass"), value: String(below) },
         ]
       : []),
@@ -164,7 +187,8 @@ function Page() {
       {activeTab === "attempts" && (
         <>
           <p className="max-w-reading text-ink">{s("lead")}</p>
-          <LearnerFocusAnalytics />
+          {/* Static seed focus data — no focus-time API yet. */}
+          {seedFallbackEnabled() && <LearnerFocusAnalytics />}
 
           <section aria-label={s("summary")} className={DESIGN_PRESETS.kpiGrid}>
             {stats.map((x) => (
@@ -196,12 +220,7 @@ function Page() {
                 format={(v) => `${v}%`}
                 percentage
               />
-              <DataTable
-                caption={s("recent")}
-                columns={columns}
-                rows={rows}
-                rowKey={(a) => a.id}
-              />
+              <DataTable caption={s("recent")} columns={columns} rows={rows} rowKey={(a) => a.id} />
             </>
           ) : (
             <EmptyState

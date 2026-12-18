@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import { confirmed } from "@/lib/confirmed";
 import { useRole } from "@/components/shell/RoleContext";
 import { adaptLesson, type BackendLessonItem } from "@/lib/adapters";
 import { PageHeading } from "@/components/shared/PageHeading";
@@ -202,15 +203,19 @@ export function ContentStudioPage() {
     try {
       if (editingLesson) {
         // Backend PUT if possible
-        try {
-          await api.put(`/api/v1/app/lessons/${editingLesson.id}`, {
+        const ok = await confirmed(() =>
+          api.put(`/api/v1/app/lessons/${editingLesson.id}`, {
             title: lessonTitle.trim(),
             kind: lessonKind,
             video_url: lessonVideo.trim(),
             status: lessonPublished ? "published" : "draft",
             body_md: lessonBody,
-          });
-        } catch {}
+          }),
+        );
+        if (!ok) {
+          setStatusMsg(t("shared.notSaved"));
+          return;
+        }
         setLessons((ls) =>
           ls.map((item) =>
             item.id === editingLesson.id
@@ -231,16 +236,19 @@ export function ContentStudioPage() {
       } else {
         // Backend POST
         const newId = `les-${Date.now()}`;
-        try {
-          await api.post("/api/v1/app/lessons", {
+        const ok = await confirmed(() =>
+          api.post("/api/v1/app/lessons", {
             title: lessonTitle.trim(),
             kind: lessonKind,
-            course_id: "RHS-C08",
             video_url: lessonVideo.trim(),
             status: lessonPublished ? "published" : "draft",
             body_md: lessonBody,
-          });
-        } catch {}
+          }),
+        );
+        if (!ok) {
+          setStatusMsg(t("shared.notSaved"));
+          return;
+        }
         setLessons((ls) => [
           {
             id: newId,
@@ -267,11 +275,15 @@ export function ContentStudioPage() {
 
   const handleTogglePublish = async (l: StudioLesson) => {
     const nextStatus = !l.published;
-    try {
-      await api.post(`/api/v1/app/lessons/${l.id}/status`, {
+    const ok = await confirmed(() =>
+      api.post(`/api/v1/app/lessons/${l.id}/status`, {
         status: nextStatus ? "published" : "draft",
-      });
-    } catch {}
+      }),
+    );
+    if (!ok) {
+      setStatusMsg(t("shared.notSaved"));
+      return;
+    }
     setLessons((ls) =>
       ls.map((item) => (item.id === l.id ? { ...item, published: nextStatus } : item)),
     );
@@ -281,6 +293,12 @@ export function ContentStudioPage() {
   const handleSaveCheckpoint = (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkpointLesson) return;
+    // No checkpoint API yet: only the offline prototype can attach checkpoints.
+    if (!seedFallbackEnabled()) {
+      setStatusMsg(t("shared.notSaved"));
+      setCheckpointLesson(null);
+      return;
+    }
     setLessons((ls) =>
       ls.map((item) =>
         item.id === checkpointLesson.id
@@ -301,9 +319,12 @@ export function ContentStudioPage() {
 
   const handleDelete = async () => {
     if (!toDelete) return;
-    try {
-      await api.delete(`/api/v1/app/lessons/${toDelete}`);
-    } catch {}
+    const ok = await confirmed(() => api.delete(`/api/v1/app/lessons/${toDelete}`));
+    if (!ok) {
+      setStatusMsg(t("shared.notSaved"));
+      setToDelete(null);
+      return;
+    }
     setLessons((ls) => ls.filter((item) => item.id !== toDelete));
     setStatusMsg("Lesson deleted from curriculum.");
     setToDelete(null);
@@ -409,9 +430,7 @@ export function ContentStudioPage() {
         <button
           type="button"
           onClick={() => handleTogglePublish(l)}
-          className={
-            l.published ? DESIGN_PRESETS.badgeSuccess : DESIGN_PRESETS.badgeDraft
-          }
+          className={l.published ? DESIGN_PRESETS.badgeSuccess : DESIGN_PRESETS.badgeDraft}
           title="Toggle published / draft"
         >
           {l.published ? "Published" : "Draft"}
@@ -470,13 +489,17 @@ export function ContentStudioPage() {
               </button>
               <Link
                 to="/teacher/manuals"
-                className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"}
+                className={
+                  DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"
+                }
               >
                 Manuals
               </Link>
               <Link
                 to="/teacher/studio"
-                className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"}
+                className={
+                  DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"
+                }
               >
                 Studio
               </Link>
@@ -513,7 +536,9 @@ export function ContentStudioPage() {
         </div>
         <div className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Drafts</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Drafts
+            </span>
             <Edit3 size={16} className="text-ink-muted" aria-hidden />
           </div>
           <p className="mt-2 font-heading text-2xl font-extrabold text-ink">{draftCount}</p>

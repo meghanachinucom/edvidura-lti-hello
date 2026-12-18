@@ -117,4 +117,4 @@ export const historyQuizzes = [
 ];
 
 export const quizTitle = (id: string) =>
-  [checkpointQuiz, ...historyQuizzes].find((x) => x.id === id)?.title ?? "Riverside Algebra check";
+  [checkpointQuiz, ...historyQuizzes].find((x) => x.id === id)?.title ?? id;

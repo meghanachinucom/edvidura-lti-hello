@@ -71,6 +71,17 @@ function Page() {
   );
   const [mode, setMode] = useState<Mode>(null);
   const [msg, setMsg] = useState<Msg>(null);
+  const [writeErr, setWriteErr] = useState<string | null>(null);
+  // No manual create/publish/version API yet: these writes exist only in the offline prototype.
+  const writeAllowed = () => {
+    if (seedFallbackEnabled()) {
+      setWriteErr(null);
+      return true;
+    }
+    setMsg(null);
+    setWriteErr(t("shared.notSaved"));
+    return false;
+  };
   const [historyFor, setHistoryFor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,22 +115,24 @@ function Page() {
   }, []);
 
   const publish = (id: string) => {
+    if (!writeAllowed()) return;
     const r = records.find((x) => x.ebookId === id)!;
     setRecords((rs) => rs.map((x) => (x.ebookId === id ? { ...x, status: "published" } : x)));
     setMsg({ kind: "published", n: r.versions.length });
   };
 
   const addVersion = (id: string, note: string) => {
+    if (!writeAllowed()) return;
     const r = records.find((x) => x.ebookId === id)!;
     const n = r.versions.length + 1;
     setRecords((rs) =>
       rs.map((x) =>
         x.ebookId === id
           ? {
-            ...x,
-            status: "published",
-            versions: [...x.versions, { n, date: new Date().toISOString(), note }],
-          }
+              ...x,
+              status: "published",
+              versions: [...x.versions, { n, date: new Date().toISOString(), note }],
+            }
           : x,
       ),
     );
@@ -191,7 +204,7 @@ function Page() {
     const book = ebookById(r.ebookId);
     return acc + (book?.chaptersCount || 4);
   }, 0);
-  const activeReaders = 220;
+  const activeReaders = seedFallbackEnabled() ? 220 : 0;
 
   return (
     <div className={DESIGN_PRESETS.pageContainer}>
@@ -201,10 +214,7 @@ function Page() {
           context="Publish eBooks for learners. Lessons stay under Content; drafting tools under Studio."
           action={
             <div className="flex flex-wrap gap-2">
-              <Link
-                to="/teacher/content"
-                className={DESIGN_PRESETS.btnSecondary + " text-xs"}
-              >
+              <Link to="/teacher/content" className={DESIGN_PRESETS.btnSecondary + " text-xs"}>
                 Content
               </Link>
               <Link to="/teacher/studio" className={DESIGN_PRESETS.btnSecondary + " text-xs"}>
@@ -260,7 +270,9 @@ function Page() {
         </article>
 
         <article className={DESIGN_PRESETS.kpiCard}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Active readers</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Active readers
+          </p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
             {activeReaders > 0 ? activeReaders : "—"}
           </p>
@@ -332,6 +344,7 @@ function Page() {
           onCancel={() => setMode(null)}
           onDone={(title, chaptersCount, published) => {
             setMode(null);
+            if (!writeAllowed()) return;
             const newId = `ebook-${Date.now()}`;
             setRecords((prev) => [
               {
@@ -359,6 +372,7 @@ function Page() {
           onCancel={() => setMode(null)}
           onDone={(fileName) => {
             setMode(null);
+            if (!writeAllowed()) return;
             setMsg({
               kind: "ready",
               n: 1,
@@ -370,6 +384,7 @@ function Page() {
 
       {mode === "deeplink" && <DeepLinkPickerModal onCancel={() => setMode(null)} />}
 
+      {writeErr && <ErrorAlert message={writeErr} />}
       {msg && (
         <StatusBanner variant="success">
           {msg.custom ||
@@ -405,10 +420,11 @@ function Page() {
                       {book?.subjectCode || "Class 8"}
                     </span>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${isPub
-                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                        : "bg-amber-100 text-amber-800 border-amber-300"
-                        }`}
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                        isPub
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                          : "bg-amber-100 text-amber-800 border-amber-300"
+                      }`}
                     >
                       {isPub ? `Published · v${v.n}` : "Draft"}
                     </span>
@@ -419,7 +435,8 @@ function Page() {
                       {book?.title || r.ebookId}
                     </h4>
                     <p className="text-xs text-ink-muted mt-1 leading-relaxed line-clamp-2">
-                      {book?.description || "Structured interactive textbook with formative concept checks and audio narration."}
+                      {book?.description ||
+                        "Structured interactive textbook with formative concept checks and audio narration."}
                     </p>
                   </div>
 
@@ -604,10 +621,11 @@ function WysiwygEditorForm({
             key={i}
             type="button"
             onClick={() => setCurrentChapter(i)}
-            className={`rounded-t px-3 py-1.5 text-xs font-semibold transition ${currentChapter === i
-              ? "border-b-2 border-secondary bg-secondary/10 text-secondary"
-              : "text-ink-muted hover:text-ink"
-              }`}
+            className={`rounded-t px-3 py-1.5 text-xs font-semibold transition ${
+              currentChapter === i
+                ? "border-b-2 border-secondary bg-secondary/10 text-secondary"
+                : "text-ink-muted hover:text-ink"
+            }`}
           >
             {i + 1}. {ch.title.split(":")[0]}
           </button>
@@ -823,6 +841,11 @@ function AiUploadConversionForm({
       setErr("Please select a file to upload.");
       return;
     }
+    // The conversion pipeline below is simulated; there is no upload API yet.
+    if (!seedFallbackEnabled()) {
+      setErr(t("shared.demoOnlyHelp"));
+      return;
+    }
     setErr(null);
     setFileName(f.name);
     setStep(1);
@@ -993,10 +1016,11 @@ function DeepLinkPickerModal({ onCancel }: { onCancel: () => void }) {
           {availableItems.map((item) => (
             <label
               key={item.id}
-              className={`flex items-start gap-3 rounded-control border p-3 cursor-pointer transition ${selectedItem === item.id
-                ? "border-secondary bg-secondary/10"
-                : "border-border hover:bg-page-bg"
-                }`}
+              className={`flex items-start gap-3 rounded-control border p-3 cursor-pointer transition ${
+                selectedItem === item.id
+                  ? "border-secondary bg-secondary/10"
+                  : "border-border hover:bg-page-bg"
+              }`}
             >
               <input
                 type="radio"

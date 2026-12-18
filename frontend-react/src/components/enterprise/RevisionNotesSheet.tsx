@@ -8,7 +8,7 @@ interface RevisionNotesSheetProps {
 }
 
 export function RevisionNotesSheet({
-  userId = "6",
+  userId = "",
   defaultTopic = "Linear Equations & Industrial Balance",
   embedded = false,
 }: RevisionNotesSheetProps) {

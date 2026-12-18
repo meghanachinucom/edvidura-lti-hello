@@ -2,6 +2,8 @@ import { Bookmark, Check, ChevronLeft, ChevronRight, Clock, Sparkles, X } from "
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { t } from "@/i18n";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
@@ -44,6 +46,8 @@ export interface QuizSessionProps {
 }
 
 /** LR-05: one form; one question at a time for a calmer mobile flow. */
+const emptyQuiz: Quiz = { ...checkpointQuiz, id: "qz-none", title: "", questions: [] };
+
 export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
   const m = mockState.quiz;
   const navigate = useNavigate();
@@ -61,7 +65,7 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
   }, [propPractice]);
 
   const [loading, setLoading] = useState(true);
-  const [quiz, setQuiz] = useState<Quiz>(checkpointQuiz);
+  const [quiz, setQuiz] = useState<Quiz>(seedFallbackEnabled() ? checkpointQuiz : emptyQuiz);
   const [answers, setAnswers] = useState<Record<string, OptionKey>>({});
   const [struck, setStruck] = useState<Record<string, OptionKey[]>>({});
   const [bookmarked, setBookmarked] = useState<string[]>([]);
@@ -101,7 +105,7 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
           setQuiz(
             adaptQuiz({
               id: resp.id || "qz-active",
-              title: resp.title || checkpointQuiz.title,
+              title: resp.title || (seedFallbackEnabled() ? checkpointQuiz.title : "Quiz"),
               questions: resp.questions,
             }),
           );
@@ -116,9 +120,9 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
         console.warn("Live quiz questions fetch fallback:", err);
       }
 
-      // Prototype fallback
+      // Prototype fallback (dev/review only); production shows the "no questions" state.
       if (active) {
-        setQuiz(checkpointQuiz);
+        setQuiz(seedFallbackEnabled() ? checkpointQuiz : emptyQuiz);
         setLoading(false);
       }
     }
@@ -206,7 +210,7 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
           <div className="min-w-0">
             <PageHeading text={quiz.title} />
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <QuizModeBadge kind={m.sessionType} />
+              <QuizModeBadge kind={isPractice ? "practice" : "graded"} />
               <span className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-2 py-1 text-xs font-semibold text-ink-muted">
                 <Clock className="size-3.5 text-secondary" aria-hidden />
                 {formatTime(secondsElapsed)}
@@ -231,7 +235,11 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
           />
         </div>
         {questions.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5" role="navigation" aria-label="Question navigator">
+          <div
+            className="mt-3 flex flex-wrap gap-1.5"
+            role="navigation"
+            aria-label="Question navigator"
+          >
             {questions.map((q, i) => {
               const answered = Boolean(answers[q.id]);
               const current = i === safeIndex;
@@ -258,21 +266,23 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
         )}
       </div>
 
-      <div className="mt-4">
-        <button
-          type="button"
-          className="text-xs font-semibold text-ink-muted hover:text-ink"
-          aria-expanded={showIntegrity}
-          onClick={() => setShowIntegrity((open) => !open)}
-        >
-          {showIntegrity ? "Hide integrity tools" : "Show integrity tools"}
-        </button>
-        {showIntegrity && (
-          <div className="mt-2">
-            <ExamIntegrityMonitor />
-          </div>
-        )}
-      </div>
+      {enterpriseChromeEnabled() && (
+        <div className="mt-4">
+          <button
+            type="button"
+            className="text-xs font-semibold text-ink-muted hover:text-ink"
+            aria-expanded={showIntegrity}
+            onClick={() => setShowIntegrity((open) => !open)}
+          >
+            {showIntegrity ? "Hide integrity tools" : "Show integrity tools"}
+          </button>
+          {showIntegrity && (
+            <div className="mt-2">
+              <ExamIntegrityMonitor />
+            </div>
+          )}
+        </div>
+      )}
 
       {loading || m.sessionScreen === "loading" ? (
         <div className="mt-6">
@@ -307,7 +317,9 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
                       {s("questionOf", { n: i + 1, total: questions.length })}
                     </p>
                     {q.topic && (
-                      <span className="inline-block text-xs font-bold text-secondary">{q.topic}</span>
+                      <span className="inline-block text-xs font-bold text-secondary">
+                        {q.topic}
+                      </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
@@ -341,7 +353,9 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
                 </div>
 
                 <legend className="sr-only">{q.text}</legend>
-                <p className="text-base font-heading font-bold text-ink leading-relaxed">{q.text}</p>
+                <p className="text-base font-heading font-bold text-ink leading-relaxed">
+                  {q.text}
+                </p>
 
                 {q.hint && (
                   <div className="pt-1">
@@ -478,10 +492,11 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
               <button
                 type="button"
                 disabled={submitting || questions.length === 0}
-                onClick={() =>
-                  setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
+                onClick={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+                className={
+                  DESIGN_PRESETS.btnPrimary +
+                  " flex-1 inline-flex items-center justify-center gap-1"
                 }
-                className={DESIGN_PRESETS.btnPrimary + " flex-1 inline-flex items-center justify-center gap-1"}
               >
                 Next
                 <ChevronRight size={16} aria-hidden />
@@ -495,14 +510,17 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
                 {submitting ? s("submitting") : s("submit")}
               </button>
             )}
-            <button
-              type="button"
-              disabled={submitting || m.sessionScreen !== "ready"}
-              onClick={() => setSaved(true)}
-              className={DESIGN_PRESETS.btnSecondary + " px-3 text-sm"}
-            >
-              {s("save")}
-            </button>
+            {/* Save-for-later is not persisted yet; demo/review builds only. */}
+            {seedFallbackEnabled() && (
+              <button
+                type="button"
+                disabled={submitting || m.sessionScreen !== "ready"}
+                onClick={() => setSaved(true)}
+                className={DESIGN_PRESETS.btnSecondary + " px-3 text-sm"}
+              >
+                {s("save")}
+              </button>
+            )}
           </div>
           <SlowNetworkNote pending={submitting} />
         </div>

@@ -58,7 +58,11 @@ const columns: Column<Attempt>[] = [
     header: s("colType"),
     cell: (a) => (a.kind === "graded" ? s("typeGraded") : s("typePractice")),
   },
-  { key: "score", header: s("colScore"), cell: (a) => t("shared.scoreOf", { n: a.score }) },
+  {
+    key: "score",
+    header: s("colScore"),
+    cell: (a) => t("shared.scoreOf", { n: a.score, outOf: a.outOf }),
+  },
   {
     key: "moodle",
     header: s("colMoodle"),
@@ -128,9 +132,7 @@ function Page() {
           setRows([...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)));
         } else {
           setRows([]);
-          setLoadError(
-            err instanceof Error ? err.message : "Could not load quiz attempts.",
-          );
+          setLoadError(err instanceof Error ? err.message : "Could not load quiz attempts.");
         }
         setLoading(false);
       }

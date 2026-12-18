@@ -331,10 +331,10 @@ export function adaptAttempt(backend: BackendAttemptCard): Attempt {
   return {
     id: backend.id,
     personId: backend.subject || "p-learner",
-    quizId: "qz-checkpoint",
+    quizId: backend.course_label || "Quiz attempt",
     kind: moodleStatus === "practice" ? "practice" : "graded",
     score: backend.score,
-    outOf: 5,
+    outOf: Math.max(Number(backend.max_score) || 0, 1),
     moodleStatus,
     submittedAt: backend.created_at || new Date().toISOString(),
   };

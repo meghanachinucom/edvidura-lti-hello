@@ -12,6 +12,8 @@ import {
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import type { BackendSchoolOverview } from "@/lib/adapters";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/institutions")({
@@ -50,66 +52,82 @@ interface CampusItem {
   status: "Active" | "Onboarding";
 }
 
+const seedCampuses: CampusItem[] = [
+  {
+    id: "inst-riverside",
+    name: "Riverside High School (Main Campus)",
+    code: "RIVERSIDE",
+    location: "Sector 4, Hyderabad",
+    studentsCount: 220,
+    teachersCount: 10,
+    classesCount: 10,
+    moodleSite: "http://localhost:8085",
+    blueprintSynced: true,
+    status: "Active",
+  },
+  {
+    id: "inst-west",
+    name: "Riverside West High School",
+    code: "RHS-WEST",
+    location: "Gachibowli Campus, Hyderabad",
+    studentsCount: 240,
+    teachersCount: 12,
+    classesCount: 12,
+    moodleSite: "https://moodle.west.riverside.edu",
+    blueprintSynced: true,
+    status: "Active",
+  },
+  {
+    id: "inst-greenvalley",
+    name: "Green Valley Public School",
+    code: "GVPS-01",
+    location: "Bengaluru North Campus",
+    studentsCount: 180,
+    teachersCount: 8,
+    classesCount: 8,
+    moodleSite: "https://lms.greenvalley.edu.in",
+    blueprintSynced: false,
+    status: "Onboarding",
+  },
+];
+
 export function MultiCampusDirectoryPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "Active" | "Onboarding">("all");
 
-  const [campuses, setCampuses] = useState<CampusItem[]>([
-    {
-      id: "inst-riverside",
-      name: "Riverside High School (Main Campus)",
-      code: "RIVERSIDE",
-      location: "Sector 4, Hyderabad",
-      studentsCount: 220,
-      teachersCount: 10,
-      classesCount: 10,
-      moodleSite: "http://localhost:8085",
-      blueprintSynced: true,
-      status: "Active",
-    },
-    {
-      id: "inst-west",
-      name: "Riverside West High School",
-      code: "RHS-WEST",
-      location: "Gachibowli Campus, Hyderabad",
-      studentsCount: 240,
-      teachersCount: 12,
-      classesCount: 12,
-      moodleSite: "https://moodle.west.riverside.edu",
-      blueprintSynced: true,
-      status: "Active",
-    },
-    {
-      id: "inst-greenvalley",
-      name: "Green Valley Public School",
-      code: "GVPS-01",
-      location: "Bengaluru North Campus",
-      studentsCount: 180,
-      teachersCount: 8,
-      classesCount: 8,
-      moodleSite: "https://lms.greenvalley.edu.in",
-      blueprintSynced: false,
-      status: "Onboarding",
-    },
-  ]);
+  const [campuses, setCampuses] = useState<CampusItem[]>(seedFallbackEnabled() ? seedCampuses : []);
 
   useEffect(() => {
     api
-      .get<{ institution?: any }>("/api/v1/app/school-admin/overview")
+      .get<BackendSchoolOverview>("/api/v1/app/school-admin/overview")
       .then((res) => {
-        if (res && res.institution) {
+        const inst = res?.institution;
+        if (!inst) return;
+        if (seedFallbackEnabled()) {
           setCampuses((prev) =>
             prev.map((c) =>
               c.code === "RIVERSIDE"
-                ? {
-                    ...c,
-                    name: res.institution.name || c.name,
-                    code: res.institution.code || c.code,
-                  }
+                ? { ...c, name: inst.name || c.name, code: inst.code || c.code }
                 : c,
             ),
           );
+          return;
         }
+        const snap = res.snapshot ?? {};
+        setCampuses([
+          {
+            id: inst.id || inst.code || "tenant",
+            name: inst.name || "",
+            code: inst.code || "",
+            location: "",
+            studentsCount: Number(snap.student_count ?? 0),
+            teachersCount: Number(snap.teacher_count ?? 0),
+            classesCount: Number(snap.class_count ?? 0),
+            moodleSite: inst.moodle_site || inst.lms_url || "",
+            blueprintSynced: false,
+            status: Number(snap.binding_count ?? 0) > 0 ? "Active" : "Onboarding",
+          },
+        ]);
       })
       .catch(() => {});
   }, []);

@@ -112,6 +112,7 @@ function Page() {
       await api.post("/api/v1/app/lessons", {
         title: title.trim() || "AI authored draft",
         body_md: body,
+        status: publish ? "published" : "draft",
       });
       setSaving(false);
       setMsg(publish ? "appliedPublished" : "saved");
@@ -260,7 +261,8 @@ function Page() {
         >
           {saving ? s("saving") : s("save")}
         </button>
-        {hasDraft && (
+        {/* "Apply" has no API; demo/review builds only. */}
+        {hasDraft && seedFallbackEnabled() && (
           <button
             type="button"
             className="btn-secondary flex-1 tablet:flex-none"

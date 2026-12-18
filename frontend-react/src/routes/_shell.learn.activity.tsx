@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { learnerActivity, type ActivityRow } from "@/data/activity";
 import { formatIST } from "@/lib/time";
 import { api } from "@/lib/api";
+import { useRole } from "@/components/shell/RoleContext";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
@@ -36,6 +37,8 @@ export const Route = createFileRoute("/_shell/learn/activity")({
 export function Page() {
   const [filter, setFilter] = useState<"all" | "lessons" | "quizzes" | "ebooks" | "coach">("all");
   const [streamEvents, setStreamEvents] = useState<any[]>([]);
+  const { session } = useRole();
+  const me = session?.username ?? "";
 
   useEffect(() => {
     let active = true;
@@ -52,13 +55,13 @@ export function Page() {
     };
   }, []);
 
-  // Merge live stream events for Alice into timeline
+  // Only the signed-in learner's own stream events.
   const liveRows: ActivityRow[] = streamEvents
-    .filter((e) => e.actor?.id === "6" || e.actor_id === "6")
+    .filter((e) => !!me && (e.actor?.id === me || e.actor_id === me))
     .map((e, idx) => ({
       id: e.event_id || `live-${idx}`,
-      personId: "6",
-      personName: "Alice Nguyen",
+      personId: me,
+      personName: session?.name ?? "",
       action:
         e.event_type === "quiz_question_mastered"
           ? "Submitted quiz"
@@ -67,7 +70,7 @@ export function Page() {
             : e.event_type === "tutor_hint_ladder_unlocked"
               ? "Chatted with Vidura"
               : "Marked lesson done",
-      item: e.object || "Class 8 Algebra Learning Event",
+      item: e.object || "Learning event",
       at: e.ingested_at || new Date().toISOString(),
       kind: e.event_type?.includes("quiz")
         ? "quizzes"
@@ -79,9 +82,7 @@ export function Page() {
       detail: e.payload?.detail || "Recorded live in learning event stream.",
     }));
 
-  const allActivities = seedFallbackEnabled()
-    ? [...liveRows, ...learnerActivity]
-    : liveRows;
+  const allActivities = seedFallbackEnabled() ? [...liveRows, ...learnerActivity] : liveRows;
   const filtered =
     filter === "all" ? allActivities : allActivities.filter((a) => a.kind === filter);
 

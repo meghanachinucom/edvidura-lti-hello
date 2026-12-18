@@ -94,6 +94,37 @@ function pickReply(q: string, count: number): CoachExchange | undefined {
   );
 }
 
+const seedSkillTree: SkillTreeItem[] = [
+  {
+    id: "variables",
+    name: "Variables & Expressions",
+    mastery_level: 2,
+    max_level: 5,
+    status: "Building Confidence",
+  },
+  {
+    id: "solve-linear",
+    name: "Solving Linear Equations",
+    mastery_level: 2,
+    max_level: 5,
+    status: "Review Due",
+  },
+  {
+    id: "word-problems",
+    name: "Linear Word Problems",
+    mastery_level: 1,
+    max_level: 5,
+    status: "Getting Started",
+  },
+  {
+    id: "graphing-lines",
+    name: "Graphing Lines & Coordinates",
+    mastery_level: 0,
+    max_level: 5,
+    status: "Locked",
+  },
+];
+
 function Page() {
   const m = mockState.coach;
   const { bcp47 } = useLocale();
@@ -107,36 +138,9 @@ function Page() {
   const [studyTab, setStudyTab] = useState<"progress" | "quiz" | "notes">("progress");
 
   // Skill Tree Data
-  const [skillTree, setSkillTree] = useState<SkillTreeItem[]>([
-    {
-      id: "variables",
-      name: "Variables & Expressions",
-      mastery_level: 2,
-      max_level: 5,
-      status: "Building Confidence",
-    },
-    {
-      id: "solve-linear",
-      name: "Solving Linear Equations",
-      mastery_level: 2,
-      max_level: 5,
-      status: "Review Due",
-    },
-    {
-      id: "word-problems",
-      name: "Linear Word Problems",
-      mastery_level: 1,
-      max_level: 5,
-      status: "Getting Started",
-    },
-    {
-      id: "graphing-lines",
-      name: "Graphing Lines & Coordinates",
-      mastery_level: 0,
-      max_level: 5,
-      status: "Locked",
-    },
-  ]);
+  const [skillTree, setSkillTree] = useState<SkillTreeItem[]>(
+    seedFallbackEnabled() ? seedSkillTree : [],
+  );
 
   // Chat State
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -152,8 +156,13 @@ function Page() {
   const [diagStep, setDiagStep] = useState(0);
   const [diagAnswers, setDiagAnswers] = useState<Record<string, number>>({});
   const [diagComplete, setDiagComplete] = useState(false);
-  const [diagTier, setDiagTier] = useState("Proficient");
-  const [diagPercentile, setDiagPercentile] = useState(84);
+  const [diagTier, setDiagTier] = useState<string | null>(
+    seedFallbackEnabled() ? "Proficient" : null,
+  );
+  const [diagPercentile, setDiagPercentile] = useState<number | null>(
+    seedFallbackEnabled() ? 84 : null,
+  );
+  const [diagError, setDiagError] = useState<string | null>(null);
 
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const input = useRef<HTMLInputElement>(null);
@@ -171,7 +180,7 @@ function Page() {
   // Fetch live skill tree on mount
   useEffect(() => {
     api
-      .get<{ ok?: boolean; skills?: SkillTreeItem[] }>("/api/v1/app/tutor/skill-tree?subject=6")
+      .get<{ ok?: boolean; skills?: SkillTreeItem[] }>("/api/v1/app/tutor/skill-tree")
       .then((res) => {
         if (res && res.skills && res.skills.length > 0) {
           setSkillTree(res.skills);
@@ -186,15 +195,21 @@ function Page() {
     setDiagStep(0);
     setDiagAnswers({});
     setDiagComplete(false);
+    setDiagError(null);
     try {
       const res = await api.post<{ ok?: boolean; questions?: any[] }>(
         "/api/v1/app/tutor/diagnostic",
-        { subject: "6" },
+        {},
       );
       if (res && res.questions) {
         setDiagnosticQuestions(res.questions.slice(0, 3));
       }
     } catch {
+      if (!seedFallbackEnabled()) {
+        setShowDiagnostic(false);
+        setDiagError("The level check is unavailable right now. Try again later.");
+        return;
+      }
       setDiagnosticQuestions([
         {
           question_id: "q_var_1",
@@ -234,21 +249,20 @@ function Page() {
           skill_tree?: SkillTreeItem[];
           tier?: string;
           percentile?: number;
-        }>("/api/v1/app/tutor/diagnostic", { subject: "6", answers: newAnswers });
+        }>("/api/v1/app/tutor/diagnostic", { answers: newAnswers });
         if (cal && cal.skill_tree) {
           setSkillTree(cal.skill_tree);
         }
         if (cal?.tier) setDiagTier(cal.tier);
         if (cal?.percentile) setDiagPercentile(cal.percentile);
-
-        // Also notify skills benchmark endpoint
-        await api.post("/api/v1/skills/benchmark/start", {
-          user_id: "6",
-          skill_code: "solve-linear",
-          measured_score: 85,
-        });
       } catch {
-        // Fallback update
+        if (!seedFallbackEnabled()) {
+          setDiagComplete(false);
+          setShowDiagnostic(false);
+          setDiagError("Your answers could not be calibrated. Nothing was changed.");
+          return;
+        }
+        // Offline prototype only
         setSkillTree((prev) =>
           prev.map((s) => (s.id === "solve-linear" ? { ...s, mastery_level: 3 } : s)),
         );
@@ -271,7 +285,6 @@ function Page() {
         step: level,
         answer: "",
         mode: "guided",
-        subject: "6",
       });
       if (res && (res.hint || res.feedback)) {
         setHintText(res.hint || res.feedback || "");
@@ -323,9 +336,7 @@ function Page() {
       if (answerText) {
         const sourcesList =
           resp.sources ||
-          (resp.citations
-            ? resp.citations.map((c) => c.title || c.id || "Class 8 RHS-C08 Manual")
-            : ["Class 8 RHS-C08 Manual"]);
+          (resp.citations ? resp.citations.map((c) => c.title || c.id || "Source") : []);
 
         if (resp.socratic?.all_skills) {
           setSkillTree((prev) =>
@@ -368,7 +379,11 @@ function Page() {
       const reply = pickReply(q, id);
       setTurns((ts) =>
         ts.map((x) =>
-          x.id !== id ? x : m.reply === "error" || !reply ? { ...x, failed: true } : { ...x, reply },
+          x.id !== id
+            ? x
+            : m.reply === "error" || !reply
+              ? { ...x, failed: true }
+              : { ...x, reply },
         ),
       );
     } else {
@@ -481,8 +496,7 @@ function Page() {
                         question,
                         answer,
                         checkYourself: "",
-                        sources:
-                          citations && citations.length > 0 ? citations : ["Ask Vidura Live"],
+                        sources: citations && citations.length > 0 ? citations : [],
                       },
                     },
                   ]);
@@ -491,7 +505,10 @@ function Page() {
             </div>
           )}
           {/* Scrollable Chat Area */}
-          <div ref={chatScrollRef} className="flex-1 min-h-[460px] max-h-[600px] overflow-y-auto p-5 sm:p-6 space-y-4">
+          <div
+            ref={chatScrollRef}
+            className="flex-1 min-h-[460px] max-h-[600px] overflow-y-auto p-5 sm:p-6 space-y-4"
+          >
             {turns.length === 0 && (
               <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4 max-w-md mx-auto my-auto">
                 <div className="size-14 rounded-full bg-secondary/10 flex items-center justify-center text-secondary shadow-2xs">
@@ -826,20 +843,27 @@ function Page() {
                       <span>Check My Level (3-Q Check)</span>
                     </button>
 
-                    {/* Benchmark standing badge */}
-                    <div className="rounded-control border border-border bg-page-bg p-3 text-center space-y-1">
-                      <div className="flex items-center justify-center gap-2">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-secondary/15 text-secondary">
-                          {diagTier} Tier
-                        </span>
-                        <span className="text-xs font-bold text-ink">
-                          {diagPercentile}th Percentile
-                        </span>
+                    {/* Benchmark standing badge (only after a real calibration) */}
+                    {diagTier && (
+                      <div className="rounded-control border border-border bg-page-bg p-3 text-center space-y-1">
+                        <div className="flex items-center justify-center gap-2">
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-secondary/15 text-secondary">
+                            {diagTier} Tier
+                          </span>
+                          <span className="text-xs font-bold text-ink">
+                            {diagPercentile}th Percentile
+                          </span>
+                        </div>
+                        <p className="text-xs text-ink-muted">
+                          Verified via standardized Class 8 Algebra curriculum checks.
+                        </p>
                       </div>
-                      <p className="text-xs text-ink-muted">
-                        Verified via standardized Class 8 Algebra curriculum checks.
+                    )}
+                    {diagError && (
+                      <p role="alert" className="text-xs text-error">
+                        {diagError}
                       </p>
-                    </div>
+                    )}
                   </div>
                 )}
 
@@ -888,11 +912,13 @@ function Page() {
                     <CheckCircle2 className="size-7 text-emerald-600 mx-auto" />
                     <div>
                       <p className="text-xs font-bold text-emerald-950">
-                        Level Calibrated · {diagTier} Tier
+                        Level Calibrated{diagTier ? ` · ${diagTier} Tier` : ""}
                       </p>
-                      <p className="text-xs text-emerald-700 font-medium">
-                        {diagPercentile}th Percentile Standing in Class 8 Algebra
-                      </p>
+                      {diagPercentile != null && (
+                        <p className="text-xs text-emerald-700 font-medium">
+                          {diagPercentile}th Percentile Standing in Class 8 Algebra
+                        </p>
+                      )}
                     </div>
                     <p className="text-xs text-emerald-800">
                       Your skill ladder has been updated with calibrated masteries.
@@ -935,13 +961,11 @@ function Page() {
             )}
 
             {/* TAB 2: QUICK QUIZ */}
-            {studyTab === "quiz" && (
-              <ChatQuizMinter userId="6" defaultTopic={selectedTopic} embedded={true} />
-            )}
+            {studyTab === "quiz" && <ChatQuizMinter defaultTopic={selectedTopic} embedded={true} />}
 
             {/* TAB 3: STUDY SHEET */}
             {studyTab === "notes" && (
-              <RevisionNotesSheet userId="6" defaultTopic={selectedTopic} embedded={true} />
+              <RevisionNotesSheet defaultTopic={selectedTopic} embedded={true} />
             )}
           </div>
         </aside>

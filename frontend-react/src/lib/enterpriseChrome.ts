@@ -1,8 +1,9 @@
 /**
  * Optional enterprise / Lego demo panels.
- * Off in production unless VITE_ENTERPRISE_CHROME=true.
- * In local/dev, also off unless explicitly enabled (keeps K–12 UI honest).
+ * These panels carry seed data, so production builds always return false,
+ * even if VITE_ENTERPRISE_CHROME=true. Local/dev: off unless explicitly enabled.
  */
 export function enterpriseChromeEnabled(): boolean {
+  if (import.meta.env.PROD || import.meta.env.MODE === "production") return false;
   return import.meta.env["VITE_ENTERPRISE_CHROME"] === "true";
 }

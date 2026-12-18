@@ -11,6 +11,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { api } from "../../lib/api";
+import { t } from "@/i18n";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 interface LearningEvent {
   event_id?: string;
@@ -22,43 +24,47 @@ interface LearningEvent {
 }
 
 export function LiveEventStreamViewer() {
-  const [events, setEvents] = useState<LearningEvent[]>([
-    {
-      event_type: "quiz_question_mastered",
-      actor_id: "Alice Nguyen (Student #6)",
-      object_id: "Linear Balance Checkpoint: Section A",
-      payload: { score: 100, attempts: 1 },
-      timestamp: "Just now",
-    },
-    {
-      event_type: "video_cue_checkpoint_passed",
-      actor_id: "Marcus Vance (Student #9)",
-      object_id: "Transformer Principles: Checkpoint 2 (01:15)",
-      payload: { timestamp_seconds: 75.0, correct: true },
-      timestamp: "2 mins ago",
-    },
-    {
-      event_type: "spatial_lab_completed",
-      actor_id: "P. Rajesh (Student #14)",
-      object_id: "Electrical Earthing Simulation Stage",
-      payload: { sim_score: 95.0, duration_minutes: 14 },
-      timestamp: "5 mins ago",
-    },
-    {
-      event_type: "doubt_tutor_consulted",
-      actor_id: "Bob Smith (Student #7)",
-      object_id: "Ask Vidura: Chapter 1 Variables Rationale",
-      payload: { hints_used: 2, resolved: true },
-      timestamp: "12 mins ago",
-    },
-    {
-      event_type: "peer_review_calibrated",
-      actor_id: "Carlos Vega (Student #8)",
-      object_id: "Double-Blind Peer Review #A42",
-      payload: { rubric_score: 28, max_score: 30 },
-      timestamp: "18 mins ago",
-    },
-  ]);
+  const [events, setEvents] = useState<LearningEvent[]>(() =>
+    !seedFallbackEnabled()
+      ? []
+      : [
+          {
+            event_type: "quiz_question_mastered",
+            actor_id: "Alice Nguyen (Student #6)",
+            object_id: "Linear Balance Checkpoint: Section A",
+            payload: { score: 100, attempts: 1 },
+            timestamp: "Just now",
+          },
+          {
+            event_type: "video_cue_checkpoint_passed",
+            actor_id: "Marcus Vance (Student #9)",
+            object_id: "Transformer Principles: Checkpoint 2 (01:15)",
+            payload: { timestamp_seconds: 75.0, correct: true },
+            timestamp: "2 mins ago",
+          },
+          {
+            event_type: "spatial_lab_completed",
+            actor_id: "P. Rajesh (Student #14)",
+            object_id: "Electrical Earthing Simulation Stage",
+            payload: { sim_score: 95.0, duration_minutes: 14 },
+            timestamp: "5 mins ago",
+          },
+          {
+            event_type: "doubt_tutor_consulted",
+            actor_id: "Bob Smith (Student #7)",
+            object_id: "Ask Vidura: Chapter 1 Variables Rationale",
+            payload: { hints_used: 2, resolved: true },
+            timestamp: "12 mins ago",
+          },
+          {
+            event_type: "peer_review_calibrated",
+            actor_id: "Carlos Vega (Student #8)",
+            object_id: "Double-Blind Peer Review #A42",
+            payload: { rubric_score: 28, max_score: 30 },
+            timestamp: "18 mins ago",
+          },
+        ],
+  );
 
   const [loading, setLoading] = useState(false);
   const [ingesting, setIngesting] = useState(false);
@@ -80,7 +86,7 @@ export function LiveEventStreamViewer() {
         setEvents(res);
       }
     } catch {
-      // Retain active events
+      if (!seedFallbackEnabled()) setStatusMsg("Could not load the live event stream.");
     } finally {
       setLoading(false);
     }
@@ -111,8 +117,12 @@ export function LiveEventStreamViewer() {
       setEvents((prev) => [newEv, ...prev]);
       setStatusMsg("Live learning telemetry event broadcasted to class feed.");
     } catch {
-      setEvents((prev) => [newEv, ...prev]);
-      setStatusMsg("Event added to live telemetry stream.");
+      if (seedFallbackEnabled()) {
+        setEvents((prev) => [newEv, ...prev]);
+        setStatusMsg("Event added to live telemetry stream.");
+      } else {
+        setStatusMsg(t("shared.notSaved"));
+      }
     } finally {
       setIngesting(false);
       setShowRecordModal(false);
@@ -146,6 +156,8 @@ export function LiveEventStreamViewer() {
     a.click();
     setStatusMsg("Telemetry stream exported as CSV.");
   };
+
+  const actorOptions = Array.from(new Set(events.map((ev) => ev.actor_id).filter(Boolean)));
 
   const filteredEvents = events.filter((ev) => {
     if (typeFilter !== "all" && ev.event_type !== typeFilter) return false;
@@ -193,14 +205,17 @@ export function LiveEventStreamViewer() {
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setShowRecordModal(!showRecordModal)}
-            className="btn-secondary text-xs font-bold px-3 py-1.5 inline-flex items-center gap-1.5"
-          >
-            <Plus className="size-3.5" />
-            <span>Record Live Event</span>
-          </button>
+          {/* Manual events are synthetic learner telemetry; demo/review builds only. */}
+          {seedFallbackEnabled() && (
+            <button
+              type="button"
+              onClick={() => setShowRecordModal(!showRecordModal)}
+              className="btn-secondary text-xs font-bold px-3 py-1.5 inline-flex items-center gap-1.5"
+            >
+              <Plus className="size-3.5" />
+              <span>Record Live Event</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportCSV}
@@ -351,11 +366,11 @@ export function LiveEventStreamViewer() {
             className="text-xs rounded-control border border-border-control bg-surface px-2 py-1 text-ink font-medium"
           >
             <option value="all">All Students</option>
-            <option value="Alice">Alice Nguyen</option>
-            <option value="Marcus">Marcus Vance</option>
-            <option value="Rajesh">P. Rajesh</option>
-            <option value="Bob">Bob Smith</option>
-            <option value="Carlos">Carlos Vega</option>
+            {actorOptions.map((actor) => (
+              <option key={actor} value={actor}>
+                {actor}
+              </option>
+            ))}
           </select>
         </div>
 

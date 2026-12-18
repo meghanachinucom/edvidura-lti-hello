@@ -33,6 +33,8 @@ import type { Ebook } from "@/data/ebooks";
 import { mockState } from "@/data/mockState";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { InteractiveChapterStage } from "@/components/learner/InteractiveChapterStage";
 import { ChapterDoubtTutorDrawer } from "@/components/enterprise/ChapterDoubtTutorDrawer";
 
@@ -98,13 +100,19 @@ export function StandaloneReader({
           language: bcp47,
         },
       );
-      const text = res.transformed || res.transformed_text || selectedText;
+      const text =
+        res.transformed ||
+        res.transformed_text ||
+        (seedFallbackEnabled()
+          ? selectedText
+          : "This selection could not be processed right now. Try again later.");
       setTransformedText({ command, text });
     } catch {
       setTransformedText({
         command,
-        text:
-          command === "simplify"
+        text: !seedFallbackEnabled()
+          ? "This selection could not be processed right now. Try again later."
+          : command === "simplify"
             ? `Simplified: ${selectedText.split(".")[0]}.`
             : `Translation (${bcp47}): ${selectedText}`,
       });
@@ -317,11 +325,13 @@ export function StandaloneReader({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <ChapterDoubtTutorDrawer
-              chapterId={chapter?.id || book.id}
-              chapterTitle={chapter?.title || book.title}
-              userId="6"
-            />
+            {enterpriseChromeEnabled() && (
+              <ChapterDoubtTutorDrawer
+                chapterId={chapter?.id || book.id}
+                chapterTitle={chapter?.title || book.title}
+                userId=""
+              />
+            )}
             <button
               type="button"
               onClick={() => setTocOpen(true)}

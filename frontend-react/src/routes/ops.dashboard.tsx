@@ -173,7 +173,7 @@ function Page() {
       setLrsMessage("Queued LRS telemetry retry for pending and failed statements.");
       loadOverview();
     } catch (err: any) {
-      setLrsMessage("LRS retry dispatched to background worker.");
+      setLrsMessage(`LRS retry failed: ${err?.message || "request rejected"}`);
     } finally {
       setRetryingLrs(false);
     }
@@ -339,9 +339,13 @@ function Page() {
         </article>
         <article className="rounded-surface border border-border border-t-4 border-t-metric bg-surface p-4 shadow-sm">
           <p className="text-sm text-ink-muted">Database State</p>
-          <p className="mt-2 font-heading text-lg font-bold text-success flex items-center gap-1.5">
-            <CheckCircle2 size={20} /> Healthy
-          </p>
+          {data ? (
+            <p className="mt-2 font-heading text-lg font-bold text-success flex items-center gap-1.5">
+              <CheckCircle2 size={20} /> Healthy
+            </p>
+          ) : (
+            <p className="mt-2 font-heading text-lg font-bold text-ink-muted">Unknown</p>
+          )}
         </article>
       </section>
 
@@ -362,7 +366,7 @@ function Page() {
               <div className="flex items-center justify-between p-3 rounded-surface bg-highlight text-sm text-ink">
                 <span>Pending Queued Statements:</span>
                 <span className="font-mono font-semibold">
-                  {data?.integration_status?.lrs_pending ?? 0}
+                  {data?.integration_status?.lrs_pending ?? "—"}
                 </span>
               </div>
               <button
@@ -433,7 +437,7 @@ function Page() {
                           {t.status}
                         </span>
                       </td>
-                      <td className="p-3 text-ink-muted capitalize">{t.segment || "vocational"}</td>
+                      <td className="p-3 text-ink-muted capitalize">{t.segment || "—"}</td>
                       <td className="p-3 text-right">
                         <button
                           type="button"
@@ -549,7 +553,7 @@ function Page() {
                     <td className="p-3 font-semibold">{p.tenant_id}</td>
                     <td className="p-3">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-success/10 text-success uppercase">
-                        Connected
+                        Registered
                       </span>
                     </td>
                   </tr>

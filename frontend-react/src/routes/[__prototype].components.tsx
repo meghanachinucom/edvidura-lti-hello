@@ -25,6 +25,7 @@ import { institute } from "@/data/institute";
 import { coachExchanges } from "@/data/coach";
 import { draftQuestions } from "@/data/aiDrafts";
 import { formatIST } from "@/lib/time";
+import { demoOnly } from "@/components/shared/DemoOnlyNotice";
 
 // PROTOTYPE ONLY review page. `?frame=1` renders just the device sample for the size frames.
 export const Route = createFileRoute("/__prototype/components")({
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/__prototype/components")({
       { property: "og:description", content: t("PX-components.intro") },
     ],
   }),
-  component: Gallery,
+  component: demoOnly(Gallery),
 });
 
 const [coachA, coachB] = coachExchanges as [(typeof coachExchanges)[0], (typeof coachExchanges)[0]];

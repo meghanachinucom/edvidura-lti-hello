@@ -11,6 +11,7 @@ import { LearnerTabs } from "@/components/learner/LearnerTabs";
 import { TeacherTabs } from "@/components/teacher/TeacherTabs";
 import { AdminTabs } from "@/components/admin/AdminTabs";
 import { FocusStreakPill } from "@/components/enterprise/FocusStreakPill";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
 import { useRole } from "./RoleContext";
 
 function DOMTranslationBridge() {
@@ -145,7 +146,8 @@ export function AppShell() {
       </a>
       <TopNav />
       <div className="min-h-screen pt-0 tablet:pl-[72px] desktop:pl-60">
-        {role === "learner" && !blocked && (
+        {/* FocusStreakPill shows a simulated streak; nothing is measured. */}
+        {role === "learner" && !blocked && enterpriseChromeEnabled() && (
           <div className="sticky top-0 z-20 flex h-10 items-center justify-end border-b border-border/50 bg-page-bg/90 px-4 backdrop-blur-xs">
             <FocusStreakPill />
           </div>

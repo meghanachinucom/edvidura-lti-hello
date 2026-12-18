@@ -4,6 +4,7 @@ import { GraduationCap, ExternalLink } from "lucide-react";
 import { useRole } from "@/components/shell/RoleContext";
 import { roleHome } from "@/data/nav";
 import { t } from "@/i18n";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { BrandLogo, IconTile } from "@/components/brand";
 
 export const Route = createFileRoute("/")({
@@ -92,18 +93,23 @@ function Landing() {
               Launch Details
             </p>
             <div className="mt-2 space-y-1 text-xs text-ink">
-              <p>
-                <span className="font-semibold text-ink-muted">Institution:</span> Riverside High
-                School
-              </p>
-              <p>
-                <span className="font-semibold text-ink-muted">Course:</span> Class 8 · Algebra I
-                (Course 10)
-              </p>
-              <p>
-                <span className="font-semibold text-ink-muted">Activity:</span> Activity 21 —
-                Riverside Algebra check
-              </p>
+              {/* Sample launch context for review builds only. */}
+              {seedFallbackEnabled() && (
+                <>
+                  <p>
+                    <span className="font-semibold text-ink-muted">Institution:</span> Riverside
+                    High School
+                  </p>
+                  <p>
+                    <span className="font-semibold text-ink-muted">Course:</span> Class 8 · Algebra
+                    I (Course 10)
+                  </p>
+                  <p>
+                    <span className="font-semibold text-ink-muted">Activity:</span> Activity 21 —
+                    Riverside Algebra check
+                  </p>
+                </>
+              )}
               <p>
                 <span className="font-semibold text-ink-muted">Authentication:</span> Single Sign-On
                 (LTI 1.3 Core)

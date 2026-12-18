@@ -14,6 +14,7 @@ import {
   type ViduraAnswer,
 } from "@/data/askVidura";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // M2 Ask Vidura — quick panel from FAB; full experience lives at /learn/coach.
 const s = (k: string) => t(`M2.${k}`);
@@ -24,6 +25,7 @@ interface Turn {
   answer?: ViduraAnswer | null | undefined;
   socraticHint?: string | undefined;
   masteryLevel?: number | undefined;
+  failed?: boolean;
 }
 
 /**
@@ -109,16 +111,10 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
             res.socratic?.diagnostic_question ||
             res.check_question ||
             "Review the lesson worked example.",
-          citations: [
-            {
-              lesson: res.citations?.[0]?.title || "Algebra I Chapter 1",
-              section: res.citations?.[0]?.id || "Section 1",
-            },
-            {
-              lesson: res.citations?.[1]?.title || "Linear Equations Lesson",
-              section: res.citations?.[1]?.id || "Section 2",
-            },
-          ],
+          citations: (res.citations ?? [])
+            .slice(0, 2)
+            .filter((c) => c.title || c.id)
+            .map((c) => ({ lesson: c.title || c.id || "", section: c.id || "" })),
         };
         setTurns((ts) =>
           ts.map((x) =>
@@ -135,9 +131,14 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
         return;
       }
     } catch {
-      // fallback
+      // handled below
     }
 
+    if (!seedFallbackEnabled()) {
+      setBusy(false);
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, answer: null, failed: true } : x)));
+      return;
+    }
     timer.current = setTimeout(() => {
       setBusy(false);
       setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, answer: pickViduraAnswer(q) } : x)));
@@ -221,6 +222,7 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
                 answer={x.answer}
                 socraticHint={x.socraticHint}
                 masteryLevel={x.masteryLevel}
+                failed={x.failed}
                 bcp47={bcp47}
                 onStep={() => send(undefined, `Guide me on: ${x.answer?.check}`)}
               />
@@ -289,8 +291,10 @@ function Answer({
   masteryLevel,
   bcp47,
   onStep,
+  failed,
 }: {
   answer: ViduraAnswer | null;
+  failed?: boolean | undefined;
   socraticHint?: string | undefined;
   masteryLevel?: number | undefined;
   bcp47: string;
@@ -308,15 +312,18 @@ function Answer({
       </div>
 
       {answer === null ? (
-        <p className="text-xs text-ink-muted">{VIDURA_OFF_SCOPE}</p>
+        <p className="text-xs text-ink-muted">
+          {failed ? "Ask Vidura is unavailable right now. Try again later." : VIDURA_OFF_SCOPE}
+        </p>
       ) : (
         <>
           <p className="leading-relaxed">{answer.answer}</p>
           <div>
             <p className="text-xs font-semibold text-ink-muted mb-1">{s("citations")}</p>
             <div className="flex flex-wrap gap-1 text-xs">
-              <CitationChip {...answer.citations[0]} />
-              <CitationChip {...answer.citations[1]} />
+              {answer.citations.map((c, i) => (
+                <CitationChip key={i} {...c} />
+              ))}
             </div>
           </div>
 

@@ -195,7 +195,7 @@ export function InteractiveChapterStage({
         explanation?: string;
       }>(`/api/v1/app/manuals/${manualId}/beats/${currentBeat.id}/check`, {
         selected_option: optIdx,
-        subject: "6",
+        subject: "",
       });
       if (res) {
         setIsCorrect(Boolean(res.is_correct));

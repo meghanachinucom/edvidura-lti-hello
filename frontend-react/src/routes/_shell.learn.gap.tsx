@@ -140,7 +140,9 @@ function mapPathItem(item: any, idx: number): RoadmapSkill {
   const steps = Array.isArray(item?.steps) ? item.steps : [];
   const coachStep = steps.find((s: any) => String(s?.type || "").includes("coach"));
   const quizStep = steps.find((s: any) => String(s?.type || "").includes("quiz"));
-  const reelStep = steps.find((s: any) => String(s?.type || "").includes("reel") || String(s?.type || "").includes("micro"));
+  const reelStep = steps.find(
+    (s: any) => String(s?.type || "").includes("reel") || String(s?.type || "").includes("micro"),
+  );
   return {
     id: String(item?.id || `skill-${idx}`),
     name: String(item?.title || item?.name || `Skill ${idx + 1}`),
@@ -174,15 +176,15 @@ function Page() {
     let active = true;
     Promise.all([
       api
-        .get<{ ok?: boolean; personalized_study_path?: any[] }>(
-          "/api/v1/app/ple/difference-plan?subject=6",
-        )
+        .get<{ ok?: boolean; personalized_study_path?: any[] }>("/api/v1/app/ple/difference-plan")
         .catch(() => null),
       api.get<{ progress_pct?: number; message?: string }>("/api/v1/app/plan").catch(() => null),
     ]).then(([diff, plan]) => {
       if (!active) return;
       if (plan) setPlanMeta(plan);
-      const path = Array.isArray(diff?.personalized_study_path) ? diff!.personalized_study_path : [];
+      const path = Array.isArray(diff?.personalized_study_path)
+        ? diff!.personalized_study_path
+        : [];
       if (path.length > 0) {
         const mapped = path.map(mapPathItem);
         setRoadmap(mapped);
@@ -380,9 +382,7 @@ function Page() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Trophy size={16} aria-hidden />
-                        <span>
-                          {sk.quizScore != null ? `${sk.quizScore}%` : "Quiz"}
-                        </span>
+                        <span>{sk.quizScore != null ? `${sk.quizScore}%` : "Quiz"}</span>
                       </Link>
                     </div>
                   </div>
@@ -395,110 +395,112 @@ function Page() {
 
       {/* Clean Visual Learning Map (4 Aligned Columns) */}
       {selectedSkill && (
-      <section
-        aria-labelledby="map-heading"
-        className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-xs space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <div>
-            <h2 id="map-heading" className="font-heading text-lg font-bold text-slate-900">
-              Visual Learning Map
-            </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Select any skill above to inspect how curriculum standards connect into learning
-              resources and certified mastery proof.
-            </p>
-          </div>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-            Active Focus: {selectedSkill.name}
-          </span>
-        </div>
-
-        {/* 4 Aligned Columns with clear spacing */}
-        <div className="grid grid-cols-1 gap-4 tablet:grid-cols-4 pt-2">
-          {/* Column 1: Course Skills */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              1. Course Skill
+        <section
+          aria-labelledby="map-heading"
+          className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-xs space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h2 id="map-heading" className="font-heading text-lg font-bold text-slate-900">
+                Visual Learning Map
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Select any skill above to inspect how curriculum standards connect into learning
+                resources and certified mastery proof.
+              </p>
             </div>
-            <div className="rounded-lg border-2 border-secondary bg-white p-3 shadow-xs">
-              <div className="text-xs font-bold text-slate-900">{selectedSkill.name}</div>
-              <div className="text-xs font-mono font-semibold text-secondary mt-1">
-                Level {selectedSkill.level} of 5 · {selectedSkill.status}
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              Active Focus: {selectedSkill.name}
+            </span>
+          </div>
+
+          {/* 4 Aligned Columns with clear spacing */}
+          <div className="grid grid-cols-1 gap-4 tablet:grid-cols-4 pt-2">
+            {/* Column 1: Course Skills */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                1. Course Skill
+              </div>
+              <div className="rounded-lg border-2 border-secondary bg-white p-3 shadow-xs">
+                <div className="text-xs font-bold text-slate-900">{selectedSkill.name}</div>
+                <div className="text-xs font-mono font-semibold text-secondary mt-1">
+                  Level {selectedSkill.level} of 5 · {selectedSkill.status}
+                </div>
               </div>
             </div>
+
+            {/* Column 2: Lessons & Textbooks */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                2. Textbook & Lesson
+              </div>
+              <Link
+                to="/manuals/$manualId"
+                params={{ manualId: selectedSkill.bookChapter.manualId }}
+                className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-secondary transition shadow-xs group"
+              >
+                <div className="text-xs font-bold text-slate-900 group-hover:text-secondary">
+                  {selectedSkill.bookChapter.title}
+                </div>
+                <div className="text-xs text-slate-500 mt-1">
+                  Theory, diagrams & worked problems
+                </div>
+              </Link>
+            </div>
+
+            {/* Column 3: Interactive Practice */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                3. Interactive Practice
+              </div>
+              <Link
+                to="/learn/coach"
+                className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-secondary transition shadow-xs group"
+              >
+                <div className="text-xs font-bold text-slate-900 group-hover:text-secondary">
+                  Ask Vidura: {selectedSkill.coachTopic}
+                </div>
+                <div className="text-xs text-slate-500 mt-1">Multi-turn guided ladder practice</div>
+              </Link>
+            </div>
+
+            {/* Column 4: Mastery Proof */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                4. Mastery Proof
+              </div>
+              <Link
+                to="/active-quizzes"
+                className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-secondary transition shadow-xs group"
+              >
+                <div className="text-xs font-bold text-slate-900 group-hover:text-secondary">
+                  Verified Quiz Check
+                </div>
+                <div className="text-xs text-emerald-700 font-semibold mt-1">
+                  {selectedSkill.quizScore !== undefined
+                    ? "✓ Credential Recorded"
+                    : "Pending Assessment"}
+                </div>
+              </Link>
+            </div>
           </div>
 
-          {/* Column 2: Lessons & Textbooks */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              2. Textbook & Lesson
-            </div>
-            <Link
-              to="/manuals/$manualId"
-              params={{ manualId: selectedSkill.bookChapter.manualId }}
-              className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-secondary transition shadow-xs group"
+          {/* Quiet Verifiable Record Link */}
+          <div className="flex items-center justify-between pt-4 border-t border-slate-100 text-xs">
+            <span className="text-slate-500">
+              Curriculum alignments are cryptographically backed by learning evidence records.
+            </span>
+            <a
+              href="/api/v1/ld/graph"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-secondary hover:underline"
             >
-              <div className="text-xs font-bold text-slate-900 group-hover:text-secondary">
-                {selectedSkill.bookChapter.title}
-              </div>
-              <div className="text-xs text-slate-500 mt-1">Theory, diagrams & worked problems</div>
-            </Link>
+              <Download size={13} />
+              <span>Download Verifiable Mastery Record</span>
+            </a>
           </div>
-
-          {/* Column 3: Interactive Practice */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              3. Interactive Practice
-            </div>
-            <Link
-              to="/learn/coach"
-              className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-secondary transition shadow-xs group"
-            >
-              <div className="text-xs font-bold text-slate-900 group-hover:text-secondary">
-                Ask Vidura: {selectedSkill.coachTopic}
-              </div>
-              <div className="text-xs text-slate-500 mt-1">Multi-turn guided ladder practice</div>
-            </Link>
-          </div>
-
-          {/* Column 4: Mastery Proof */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              4. Mastery Proof
-            </div>
-            <Link
-              to="/active-quizzes"
-              className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-secondary transition shadow-xs group"
-            >
-              <div className="text-xs font-bold text-slate-900 group-hover:text-secondary">
-                Verified Quiz Check
-              </div>
-              <div className="text-xs text-emerald-700 font-semibold mt-1">
-                {selectedSkill.quizScore !== undefined
-                  ? "✓ Credential Recorded"
-                  : "Pending Assessment"}
-              </div>
-            </Link>
-          </div>
-        </div>
-
-        {/* Quiet Verifiable Record Link */}
-        <div className="flex items-center justify-between pt-4 border-t border-slate-100 text-xs">
-          <span className="text-slate-500">
-            Curriculum alignments are cryptographically backed by learning evidence records.
-          </span>
-          <a
-            href="/api/v1/ld/graph"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-semibold text-secondary hover:underline"
-          >
-            <Download size={13} />
-            <span>Download Verifiable Mastery Record</span>
-          </a>
-        </div>
-      </section>
+        </section>
       )}
     </div>
   );

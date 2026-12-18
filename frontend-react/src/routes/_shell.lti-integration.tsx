@@ -5,8 +5,9 @@ import { PageHeading } from "@/components/shared/PageHeading";
 import { StatusGem } from "@/components/shared/StatusGem";
 import { StatusBanner } from "@/components/shared/StatusBanner";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
+import { demoOnly } from "@/components/shared/DemoOnlyNotice";
 
-export const Route = createFileRoute("/_shell/lti-integration")({ component: Page });
+export const Route = createFileRoute("/_shell/lti-integration")({ component: demoOnly(Page) });
 
 const platforms = [
   {
@@ -108,7 +109,9 @@ function Page() {
                 type="button"
                 className={DESIGN_PRESETS.btnSecondary}
                 onClick={() =>
-                  setSyncNote(`NRPS roster sync requested for ${g.name}. Check school activity for results.`)
+                  setSyncNote(
+                    `NRPS roster sync requested for ${g.name}. Check school activity for results.`,
+                  )
                 }
               >
                 <span className="inline-flex items-center gap-1.5">

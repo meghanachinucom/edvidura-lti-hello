@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { mapApiEvidence, mapApiLearner } from "@/lib/practiceJourneyApi";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 import {
@@ -68,14 +69,15 @@ export const Route = createFileRoute("/_shell/practice-journey")({
 });
 
 function PracticeJourneyPage() {
-  const { role } = useRole();
+  const { role, session } = useRole();
+  const sessionSubject = session?.username ?? "";
   const isInstructor = role === "instructor" || role === "trainingOfficer";
   const allowedTabs = isInstructor ? INSTRUCTOR_TABS : LEARNER_TABS;
   const [tab, setTab] = useState<Tab>(isInstructor ? "review" : "practice");
-  const [subject, setSubject] = useState("student-demo");
+  const [subject, setSubject] = useState(sessionSubject);
   const [taskId, setTaskId] = useState(WELDING_TASKS[0]?.id || "weld_fillet_flat");
   const [mediaRef, setMediaRef] = useState("weld_uneven_bead_01.jpg");
-  const [learner, setLearner] = useState<LearnerState>(() => defaultLearner("student-demo"));
+  const [learner, setLearner] = useState<LearnerState>(() => defaultLearner(sessionSubject));
   const [items, setItems] = useState<EvidenceItem[]>([]);
   const [requests, setRequests] = useState<StudentRequest[]>([]);
   const [statusMsg, setStatusMsg] = useState(t("PJ.setupHint"));
@@ -108,9 +110,7 @@ function PracticeJourneyPage() {
         )
         .catch(() => null),
     ]);
-    const mapped = Array.isArray(evidenceRes?.items)
-      ? evidenceRes!.items.map(mapApiEvidence)
-      : [];
+    const mapped = Array.isArray(evidenceRes?.items) ? evidenceRes!.items.map(mapApiEvidence) : [];
     setItems(mapped);
     if (learnerRes?.learner) setLearner(mapApiLearner(learnerRes.learner, sub));
   };
@@ -163,15 +163,55 @@ function PracticeJourneyPage() {
 
   const flowSteps = useMemo(() => {
     const all = [
-      { id: "practice" as const, label: t("PJ.tabs.practice"), done: prereqReady && journey.length > 0, count: null as number | null },
-      { id: "review" as const, label: t("PJ.tabs.review"), done: items.some((i) => i.status === "decided" && !i.pretend), count: liveQueue.length || null },
-      { id: "improve" as const, label: t("PJ.tabs.improve"), done: Boolean(latestPlan?.plan?.some((s) => s.done || s.skipped)), count: latestPlan?.plan?.length || null },
-      { id: "progress" as const, label: t("PJ.tabs.progress"), done: journey.some((i) => i.status === "decided"), count: journey.length || null },
-      { id: "insights" as const, label: t("PJ.tabs.insights"), done: false, count: alerts.length || null },
-      { id: "simulate" as const, label: t("PJ.tabs.simulate"), done: pretendRows.length > 0, count: pretendQueue.length || null },
+      {
+        id: "practice" as const,
+        label: t("PJ.tabs.practice"),
+        done: prereqReady && journey.length > 0,
+        count: null as number | null,
+      },
+      {
+        id: "review" as const,
+        label: t("PJ.tabs.review"),
+        done: items.some((i) => i.status === "decided" && !i.pretend),
+        count: liveQueue.length || null,
+      },
+      {
+        id: "improve" as const,
+        label: t("PJ.tabs.improve"),
+        done: Boolean(latestPlan?.plan?.some((s) => s.done || s.skipped)),
+        count: latestPlan?.plan?.length || null,
+      },
+      {
+        id: "progress" as const,
+        label: t("PJ.tabs.progress"),
+        done: journey.some((i) => i.status === "decided"),
+        count: journey.length || null,
+      },
+      {
+        id: "insights" as const,
+        label: t("PJ.tabs.insights"),
+        done: false,
+        count: alerts.length || null,
+      },
+      {
+        id: "simulate" as const,
+        label: t("PJ.tabs.simulate"),
+        done: pretendRows.length > 0,
+        count: pretendQueue.length || null,
+      },
     ];
     return all.filter((s) => allowedTabs.includes(s.id));
-  }, [allowedTabs, prereqReady, journey, items, liveQueue.length, latestPlan, alerts.length, pretendRows.length, pretendQueue.length]);
+  }, [
+    allowedTabs,
+    prereqReady,
+    journey,
+    items,
+    liveQueue.length,
+    latestPlan,
+    alerts.length,
+    pretendRows.length,
+    pretendQueue.length,
+  ]);
 
   function syncSubject(next: string) {
     setSubject(next);
@@ -186,7 +226,7 @@ function PracticeJourneyPage() {
         theory: true,
         safety: true,
         drills: true,
-        safety_confirmed_by: "instructor-demo",
+        safety_confirmed_by: sessionSubject,
         consent_recording: true,
       });
       if (res?.learner) setLearner(mapApiLearner(res.learner, subject));
@@ -239,7 +279,12 @@ function PracticeJourneyPage() {
     }
   }
 
-  function updateFinding(itemId: string, findingIndex: number, action: FindingAction, editedNote?: string) {
+  function updateFinding(
+    itemId: string,
+    findingIndex: number,
+    action: FindingAction,
+    editedNote?: string,
+  ) {
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== itemId || !item.evaluation) return item;
@@ -324,6 +369,11 @@ function PracticeJourneyPage() {
       setStatusMsg(t("PJ.requests.needMessage"));
       return;
     }
+    // Requests are only held on this page (no request API yet).
+    if (!seedFallbackEnabled()) {
+      setStatusMsg(t("shared.notSaved"));
+      return;
+    }
     const latest = journey[0];
     const req: StudentRequest = {
       id: `req-${Date.now()}`,
@@ -347,13 +397,16 @@ function PracticeJourneyPage() {
         text={t("PJ.title")}
         subtitle={`${t("PJ.lead")} Workshop track — separate from classroom lessons and quizzes.`}
       />
-      <div className={`${DESIGN_PRESETS.card} border-secondary/25 bg-secondary/[0.03] text-sm text-ink-muted`}>
+      <div
+        className={`${DESIGN_PRESETS.card} border-secondary/25 bg-secondary/[0.03] text-sm text-ink-muted`}
+      >
         <span className="inline-flex items-center gap-2 font-semibold text-ink">
           <HardHat size={16} className="text-secondary" aria-hidden />
           Workshop practice track
         </span>
         <p className="mt-1">
-          Evidence, instructor review, and welding scenarios live here. Course lessons stay under Lessons.
+          Evidence, instructor review, and welding scenarios live here. Course lessons stay under
+          Lessons.
         </p>
       </div>
       {loading && (
@@ -362,7 +415,10 @@ function PracticeJourneyPage() {
         </p>
       )}
 
-      <nav aria-label={t("PJ.flow.label")} className="overflow-x-auto rounded-surface border border-border bg-surface shadow-sm">
+      <nav
+        aria-label={t("PJ.flow.label")}
+        className="overflow-x-auto rounded-surface border border-border bg-surface shadow-sm"
+      >
         <ol className="flex min-w-max divide-x divide-border">
           {flowSteps.map((step, index) => {
             const active = tab === step.id;
@@ -377,12 +433,18 @@ function PracticeJourneyPage() {
                 >
                   <span
                     className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      step.done ? "bg-success text-white" : active ? "bg-secondary text-white" : "bg-surface-container-low text-ink-muted"
+                      step.done
+                        ? "bg-success text-white"
+                        : active
+                          ? "bg-secondary text-white"
+                          : "bg-surface-container-low text-ink-muted"
                     }`}
                   >
                     {step.done ? <CheckCircle2 className="size-3.5" /> : index + 1}
                   </span>
-                  <span className={`whitespace-nowrap text-sm font-bold ${active ? "text-teal-700" : "text-ink"}`}>
+                  <span
+                    className={`whitespace-nowrap text-sm font-bold ${active ? "text-teal-700" : "text-ink"}`}
+                  >
                     {step.label}
                     {step.count != null && step.count > 0 ? ` (${step.count})` : ""}
                   </span>
@@ -404,19 +466,32 @@ function PracticeJourneyPage() {
               {(
                 [
                   [learner.theoryDone, t("PJ.checklist.theory")],
-                  [learner.safetyDone && Boolean(learner.safetyConfirmedBy), t("PJ.checklist.safety")],
+                  [
+                    learner.safetyDone && Boolean(learner.safetyConfirmedBy),
+                    t("PJ.checklist.safety"),
+                  ],
                   [learner.drillsDone, t("PJ.checklist.drills")],
                   [learner.consentRecording, t("PJ.checklist.consent")],
                 ] as const
               ).map(([ok, label]) => (
                 <li key={label} className="flex items-center gap-2 text-sm text-ink">
-                  {ok ? <CheckCircle2 className="size-4 text-success" /> : <Circle className="size-4 text-ink-muted" />}
+                  {ok ? (
+                    <CheckCircle2 className="size-4 text-success" />
+                  ) : (
+                    <Circle className="size-4 text-ink-muted" />
+                  )}
                   {label}
                 </li>
               ))}
             </ul>
             {!prereqReady ? (
-              <Button type="button" variant="edviduraPrimary" size="edvidura" onClick={markPrereqs} disabled={busy}>
+              <Button
+                type="button"
+                variant="edviduraPrimary"
+                size="edvidura"
+                onClick={markPrereqs}
+                disabled={busy}
+              >
                 {t("PJ.student.prereq")}
               </Button>
             ) : (
@@ -436,7 +511,9 @@ function PracticeJourneyPage() {
                 <select
                   className="min-h-11 rounded-control border border-border-control bg-surface px-3"
                   value={learner.pace}
-                  onChange={(e) => setLearner((p) => ({ ...p, pace: e.target.value as LearnerState["pace"] }))}
+                  onChange={(e) =>
+                    setLearner((p) => ({ ...p, pace: e.target.value as LearnerState["pace"] }))
+                  }
                 >
                   <option value="slow">{t("PJ.student.paceSlow")}</option>
                   <option value="normal">{t("PJ.student.paceNormal")}</option>
@@ -465,7 +542,9 @@ function PracticeJourneyPage() {
             }}
           >
             <div>
-              <h2 className="font-heading text-lg font-bold text-ink">{t("PJ.student.submitTitle")}</h2>
+              <h2 className="font-heading text-lg font-bold text-ink">
+                {t("PJ.student.submitTitle")}
+              </h2>
               <p className="mt-1 text-sm text-ink-muted">{t("PJ.student.submitLead")}</p>
             </div>
             <label className="grid gap-1.5 text-sm font-semibold text-ink">
@@ -495,8 +574,9 @@ function PracticeJourneyPage() {
               <div className="rounded-control border border-border bg-surface-container-low/50 px-3 py-2 text-xs text-ink-muted space-y-1">
                 <div>{t("PJ.student.photoMeta")}</div>
                 <div>
-                  {String(selectedTask.meta["process"])} · {String(selectedTask.meta["weld_type"])} ·{" "}
-                  {String(selectedTask.meta["position"])} · {String(selectedTask.meta["material"])} ·{" "}
+                  {String(selectedTask.meta["process"])} · {String(selectedTask.meta["weld_type"])}{" "}
+                  · {String(selectedTask.meta["position"])} ·{" "}
+                  {String(selectedTask.meta["material"])} ·{" "}
                   {String(selectedTask.meta["thickness_mm"])}mm
                 </div>
               </div>
@@ -544,11 +624,17 @@ function PracticeJourneyPage() {
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-heading text-lg font-bold text-ink">{t("PJ.instructor.title")}</h2>
+              <h2 className="font-heading text-lg font-bold text-ink">
+                {t("PJ.instructor.title")}
+              </h2>
               <p className="text-sm text-ink-muted">{t("PJ.instructor.lead")}</p>
             </div>
             <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
-              <input type="checkbox" checked={skipVrDefault} onChange={(e) => setSkipVrDefault(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={skipVrDefault}
+                onChange={(e) => setSkipVrDefault(e.target.checked)}
+              />
               {t("PJ.instructor.skipVr")}
             </label>
           </div>
@@ -561,7 +647,10 @@ function PracticeJourneyPage() {
               </h3>
               <ul className="space-y-2 text-sm">
                 {requests.map((r) => (
-                  <li key={r.id} className="rounded-control border border-border bg-surface px-3 py-2">
+                  <li
+                    key={r.id}
+                    className="rounded-control border border-border bg-surface px-3 py-2"
+                  >
                     <strong>{r.subject}</strong> · {r.kind}
                     <div className="text-ink-muted">{r.message}</div>
                   </li>
@@ -578,10 +667,14 @@ function PracticeJourneyPage() {
                 <ReviewCard
                   key={item.id}
                   item={item}
-                  history={items.filter((i) => i.subject === item.subject && i.id !== item.id && !i.pretend)}
+                  history={items.filter(
+                    (i) => i.subject === item.subject && i.id !== item.id && !i.pretend,
+                  )}
                   onFinding={updateFinding}
                   onNotes={(notes) =>
-                    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, inPersonNotes: notes } : i)))
+                    setItems((prev) =>
+                      prev.map((i) => (i.id === item.id ? { ...i, inPersonNotes: notes } : i)),
+                    )
                   }
                   onDecide={(decision, message) => decide(item, decision, message)}
                   busy={busy}
@@ -603,10 +696,15 @@ function PracticeJourneyPage() {
             <EmptyState title={t("PJ.help.empty")} help={t("PJ.help.emptyHint")} />
           ) : (
             <div className="rounded-surface border border-border bg-surface p-5 shadow-sm space-y-3">
-              <h3 className="font-heading text-lg font-bold text-ink">{taskById(latestPlan.taskId)?.title}</h3>
+              <h3 className="font-heading text-lg font-bold text-ink">
+                {taskById(latestPlan.taskId)?.title}
+              </h3>
               <ol className="space-y-3">
                 {latestPlan.plan.map((step) => (
-                  <li key={step.n} className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border px-3 py-3">
+                  <li
+                    key={step.n}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border px-3 py-3"
+                  >
                     <div>
                       <div className="font-semibold text-ink">
                         {step.n}. {step.label}
@@ -619,13 +717,23 @@ function PracticeJourneyPage() {
                     </div>
                     <div className="flex gap-2">
                       {step.kind === "vr_exercise" && !step.done && !step.skipped && (
-                        <Button type="button" size="sm" variant="outline" onClick={() => markPlanStep(latestPlan.id, step.n, true)}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => markPlanStep(latestPlan.id, step.n, true)}
+                        >
                           <SkipForward className="size-3.5" />
                           {t("PJ.help.skipVr")}
                         </Button>
                       )}
                       {!step.done && !step.skipped && (
-                        <Button type="button" size="sm" variant="edviduraSecondary" onClick={() => markPlanStep(latestPlan.id, step.n, false)}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="edviduraSecondary"
+                          onClick={() => markPlanStep(latestPlan.id, step.n, false)}
+                        >
                           {t("PJ.help.markDone")}
                         </Button>
                       )}
@@ -659,7 +767,10 @@ function PracticeJourneyPage() {
             <h3 className="font-heading font-bold text-ink">{t("PJ.journey.map")}</h3>
             <div className="grid gap-2 tablet:grid-cols-2">
               {progression.map((cell) => (
-                <div key={`${cell.scenario}-${cell.key}`} className="rounded-control border border-border px-3 py-2 text-sm">
+                <div
+                  key={`${cell.scenario}-${cell.key}`}
+                  className="rounded-control border border-border px-3 py-2 text-sm"
+                >
                   <div className="font-semibold text-ink">{cell.label}</div>
                   <div className="text-xs uppercase tracking-wide text-ink-muted">
                     {cell.scenario} · L{cell.level} · {cell.status}
@@ -675,11 +786,17 @@ function PracticeJourneyPage() {
                 variant="edviduraPrimary"
                 disabled={!level1Gate.ok || levelUnlocked.includes(1)}
                 onClick={() => {
+                  if (!seedFallbackEnabled()) {
+                    setStatusMsg(t("shared.notSaved"));
+                    return;
+                  }
                   setLevelUnlocked((prev) => [...prev, 1]);
                   setStatusMsg(t("PJ.journey.levelUnlocked", { level: 1 }));
                 }}
               >
-                {levelUnlocked.includes(1) ? t("PJ.journey.levelDone") : t("PJ.journey.confirmLevel")}
+                {levelUnlocked.includes(1)
+                  ? t("PJ.journey.levelDone")
+                  : t("PJ.journey.confirmLevel")}
               </Button>
             </div>
           </div>
@@ -691,7 +808,10 @@ function PracticeJourneyPage() {
               {journey.map((item, index) => {
                 const task = taskById(item.taskId);
                 return (
-                  <li key={item.id} className="relative rounded-surface border border-border bg-surface p-4 shadow-sm pl-12">
+                  <li
+                    key={item.id}
+                    className="relative rounded-surface border border-border bg-surface p-4 shadow-sm pl-12"
+                  >
                     <span className="absolute left-4 top-4 flex size-6 items-center justify-center rounded-full bg-secondary/15 text-xs font-bold text-secondary">
                       {journey.length - index}
                     </span>
@@ -700,9 +820,13 @@ function PracticeJourneyPage() {
                       {item.status}
                       {item.decision ? ` · ${item.decision.decision}` : ""}
                       {item.comparisonTrend ? ` · vs previous: ${item.comparisonTrend}` : ""}
-                      {item.evaluation?.surfaceCheckOnly ? ` · ${t("PJ.instructor.surfaceOnly")}` : ""}
+                      {item.evaluation?.surfaceCheckOnly
+                        ? ` · ${t("PJ.instructor.surfaceOnly")}`
+                        : ""}
                     </div>
-                    {item.decision?.message && <p className="mt-2 text-sm text-ink">{item.decision.message}</p>}
+                    {item.decision?.message && (
+                      <p className="mt-2 text-sm text-ink">{item.decision.message}</p>
+                    )}
                     {item.inPersonNotes && (
                       <p className="mt-1 text-xs text-ink-muted">
                         {t("PJ.instructor.inPerson")}: {item.inPersonNotes}
@@ -723,13 +847,28 @@ function PracticeJourneyPage() {
               placeholder={t("PJ.requests.placeholder")}
             />
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => sendStudentRequest("reply")}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => sendStudentRequest("reply")}
+              >
                 {t("PJ.requests.reply")}
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => sendStudentRequest("question")}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => sendStudentRequest("question")}
+              >
                 {t("PJ.requests.question")}
               </Button>
-              <Button type="button" size="sm" variant="edviduraSecondary" onClick={() => sendStudentRequest("human_review")}>
+              <Button
+                type="button"
+                size="sm"
+                variant="edviduraSecondary"
+                onClick={() => sendStudentRequest("human_review")}
+              >
                 {t("PJ.requests.humanReview")}
               </Button>
             </div>
@@ -746,10 +885,13 @@ function PracticeJourneyPage() {
               })}
             </p>
             <p className="text-sm font-semibold text-ink">
-              {t("PJ.readiness.notCert")} <span className="text-error">{String(readiness.isCertificate)}</span>
+              {t("PJ.readiness.notCert")}{" "}
+              <span className="text-error">{String(readiness.isCertificate)}</span>
             </p>
           </div>
-          <p className="rounded-surface border border-border bg-secondary/10 px-4 py-3 text-sm text-ink">{t("PJ.journey.disclaimer")}</p>
+          <p className="rounded-surface border border-border bg-secondary/10 px-4 py-3 text-sm text-ink">
+            {t("PJ.journey.disclaimer")}
+          </p>
         </section>
       )}
 
@@ -770,7 +912,10 @@ function PracticeJourneyPage() {
               ) : (
                 <ul className="space-y-2 text-sm text-ink">
                   {alerts.map((a, i) => (
-                    <li key={`${a.kind}-${a.subject}-${i}`} className="rounded-control border border-border px-3 py-2 space-y-2">
+                    <li
+                      key={`${a.kind}-${a.subject}-${i}`}
+                      className="rounded-control border border-border px-3 py-2 space-y-2"
+                    >
                       <div>
                         <strong>{a.subject}</strong> — {a.message}
                         <div className="text-ink-muted">{a.suggestedAction}</div>
@@ -871,7 +1016,9 @@ function PracticeJourneyPage() {
           ) : (
             <>
               <div>
-                <h2 className="font-heading text-lg font-bold text-ink">{t("PJ.simulate.title")}</h2>
+                <h2 className="font-heading text-lg font-bold text-ink">
+                  {t("PJ.simulate.title")}
+                </h2>
                 <p className="text-sm text-ink-muted">{t("PJ.simulate.lead")}</p>
               </div>
               <div className="flex flex-wrap items-end gap-3 rounded-surface border border-border bg-surface p-4 shadow-sm">
@@ -931,13 +1078,17 @@ function PracticeJourneyPage() {
               ) : (
                 <ul className="grid gap-3 tablet:grid-cols-2">
                   {pretendRows.map((row) => (
-                    <li key={row.type} className="rounded-surface border border-border bg-surface p-4 shadow-sm">
+                    <li
+                      key={row.type}
+                      className="rounded-surface border border-border bg-surface p-4 shadow-sm"
+                    >
                       <div className="font-bold text-ink">{row.type}</div>
                       <div className="text-sm text-ink-muted">
                         {t("PJ.simulate.stall")}: {row.stallStage || t("PJ.simulate.none")}
                       </div>
                       <div className="text-sm text-ink-muted">
-                        {t("PJ.simulate.decisions")}: {row.decisions} · {t("PJ.simulate.loops")}: {row.loops}
+                        {t("PJ.simulate.decisions")}: {row.decisions} · {t("PJ.simulate.loops")}:{" "}
+                        {row.loops}
                       </div>
                     </li>
                   ))}
@@ -945,7 +1096,9 @@ function PracticeJourneyPage() {
               )}
               {pretendQueue.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="font-heading font-bold text-ink">{t("PJ.simulate.expertQueue")}</h3>
+                  <h3 className="font-heading font-bold text-ink">
+                    {t("PJ.simulate.expertQueue")}
+                  </h3>
                   {pretendQueue.map((item) => (
                     <ReviewCard
                       key={item.id}
@@ -955,7 +1108,9 @@ function PracticeJourneyPage() {
                       busy={busy}
                       onFinding={updateFinding}
                       onNotes={(notes) =>
-                        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, inPersonNotes: notes } : i)))
+                        setItems((prev) =>
+                          prev.map((i) => (i.id === item.id ? { ...i, inPersonNotes: notes } : i)),
+                        )
                       }
                       onDecide={(decision, message) => decide(item, decision, message)}
                     />
@@ -1007,7 +1162,12 @@ function ReviewCard({
   history: EvidenceItem[];
   pretend?: boolean;
   busy?: boolean;
-  onFinding: (itemId: string, findingIndex: number, action: FindingAction, editedNote?: string) => void;
+  onFinding: (
+    itemId: string,
+    findingIndex: number,
+    action: FindingAction,
+    editedNote?: string,
+  ) => void;
   onNotes: (notes: string) => void;
   onDecide: (decision: Decision, message: string) => void;
 }) {
@@ -1015,11 +1175,12 @@ function ReviewCard({
   const hours = waitHours(item);
   const stale = hours >= PROGRAMME.queueWarnAfterHours;
   const draft =
-    item.evaluation?.suggestedComment ||
-    "Good effort — next, focus on the flagged skill.";
+    item.evaluation?.suggestedComment || "Good effort — next, focus on the flagged skill.";
 
   return (
-    <article className={`rounded-surface border bg-surface p-5 shadow-sm space-y-3 ${pretend ? "border-warning/50" : "border-border"}`}>
+    <article
+      className={`rounded-surface border bg-surface p-5 shadow-sm space-y-3 ${pretend ? "border-warning/50" : "border-border"}`}
+    >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-heading text-lg font-bold text-ink">{task?.title || item.taskId}</h3>
@@ -1050,7 +1211,9 @@ function ReviewCard({
       </header>
       <MediaPreview mediaRef={item.mediaRef} />
       {history.length > 0 && (
-        <p className="text-xs text-ink-muted">{t("PJ.instructor.history", { count: history.length })}</p>
+        <p className="text-xs text-ink-muted">
+          {t("PJ.instructor.history", { count: history.length })}
+        </p>
       )}
       {item.attemptMeta && (
         <p className="text-xs text-ink-muted">
@@ -1062,14 +1225,21 @@ function ReviewCard({
       )}
       <ul className="space-y-2">
         {(item.evaluation?.findings || []).map((f, idx) => (
-          <li key={`${item.id}-${idx}`} className="rounded-control border-l-4 border-accent bg-surface-container-low px-3 py-2 text-sm space-y-2">
+          <li
+            key={`${item.id}-${idx}`}
+            className="rounded-control border-l-4 border-accent bg-surface-container-low px-3 py-2 text-sm space-y-2"
+          >
             <div>
               <strong>{f.skill}</strong> · {f.severity}
               {f.safetyCritical ? ` · ${t("PJ.student.safetyStep")}` : ""}
               <div className="text-ink-muted">
                 {f.whatSeen} ({f.where})
               </div>
-              {f.editedNote && <div className="text-xs text-secondary">{t("PJ.instructor.edited")}: {f.editedNote}</div>}
+              {f.editedNote && (
+                <div className="text-xs text-secondary">
+                  {t("PJ.instructor.edited")}: {f.editedNote}
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               {(["accept", "edit", "reject"] as FindingAction[]).map((action) => (
@@ -1081,7 +1251,10 @@ function ReviewCard({
                   disabled={busy}
                   onClick={() => {
                     if (action === "edit") {
-                      const note = window.prompt(t("PJ.instructor.editPrompt"), f.editedNote || f.whatSeen);
+                      const note = window.prompt(
+                        t("PJ.instructor.editPrompt"),
+                        f.editedNote || f.whatSeen,
+                      );
                       if (note == null) return;
                       onFinding(item.id, idx, action, note);
                     } else {

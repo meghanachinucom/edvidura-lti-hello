@@ -14,7 +14,7 @@ interface ChatQuizMinterProps {
 }
 
 export function ChatQuizMinter({
-  userId = "6",
+  userId = "",
   defaultTopic = "Linear Equations & Industrial Balance",
   embedded = false,
 }: ChatQuizMinterProps) {

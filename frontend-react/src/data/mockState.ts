@@ -11,8 +11,6 @@ export const mockState = {
   screens: {} as Record<string, ScreenState>,
   /** Milliseconds a "slow" mock action takes before SlowNetworkNote appears. */
   slowAfterMs: 3000,
-  /** SH-04 Receipt verify: "auto" checks the pasted text against receipts.ts; or force a result. */
-  receiptVerify: { result: "auto" as "auto" | "valid" | "invalid", checkingMs: 800 },
   /** SH-05 Deep link picker. */
   deepLink: {
     list: "populated" as "populated" | "empty",

@@ -8,6 +8,7 @@ import { ebookById, type Ebook } from "@/data/ebooks";
 import { ebookChapters, type Chapter } from "@/data/ebookContent";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptEbook, adaptChapters, type BackendManualDetail } from "@/lib/adapters";
 import { ChapterDoubtTutorDrawer } from "@/components/enterprise/ChapterDoubtTutorDrawer";
@@ -89,13 +90,15 @@ function Page() {
 
   return (
     <div className="relative">
-      <div className="fixed bottom-6 right-6 z-40">
-        <ChapterDoubtTutorDrawer
-          chapterId={chapters[0]?.id || manualId}
-          chapterTitle={chapters[0]?.title || book.title}
-          userId="6"
-        />
-      </div>
+      {enterpriseChromeEnabled() && (
+        <div className="fixed bottom-6 right-6 z-40">
+          <ChapterDoubtTutorDrawer
+            chapterId={chapters[0]?.id || manualId}
+            chapterTitle={chapters[0]?.title || book.title}
+            userId=""
+          />
+        </div>
+      )}
       <StandaloneReader key={book.id} book={book} chapters={chapters} />
     </div>
   );

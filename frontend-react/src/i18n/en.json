@@ -257,6 +257,10 @@
     "trainingOfficer": "Training Officer"
   },
   "shared": {
+    "demoOnlyTitle": "Not available yet",
+    "demoOnlyHelp": "This screen is not connected to the live service yet. Ask your EdVidura administrator to complete this step.",
+    "notSaved": "Not saved: the live service did not confirm this change.",
+    "requestFailed": "The request failed. Nothing was changed.",
     "time": {
       "ist": "IST",
       "today": "Today",
@@ -334,7 +338,7 @@
       "video": "Video",
       "quiz": "Quiz"
     },
-    "scoreOf": "{n} of 5",
+    "scoreOf": "{n} of {outOf}",
     "tabs": {
       "label": "Primary tabs"
     },
@@ -517,6 +521,10 @@
     "empty": "Paste a receipt to verify it.",
     "valid": "Valid seal.",
     "invalid": "Invalid.",
+    "unavailable": "Verification is unavailable right now. Try again later.",
+    "notProvided": "Not provided by the issuer",
+    "issuer": "Issuer",
+    "demoSample": "Demo sample receipt (review builds only).",
     "learner": "Learner",
     "quiz": "Quiz",
     "issued": "Issued",
@@ -698,6 +706,7 @@
       "label": "Gradebook state",
       "practice": "Practice attempt — not sent to Moodle gradebook.",
       "sent": "Score sent to the Moodle gradebook.",
+      "pending": "Saved in EdVidura. Waiting for the Moodle gradebook to confirm the score.",
       "error": "Saved in EdVidura. Moodle sync note: Moodle didn't respond. Your score is safe here.",
       "unavailable": "Saved in EdVidura. Moodle gradebook sync was not available on this launch."
     },

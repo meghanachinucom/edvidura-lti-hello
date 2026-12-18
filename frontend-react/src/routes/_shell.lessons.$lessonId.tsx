@@ -26,6 +26,7 @@ import { interactiveChapterFor } from "@/data/interactiveLesson";
 import { InteractiveLesson } from "@/components/learner/InteractiveLesson";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptLesson } from "@/lib/adapters";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
@@ -179,7 +180,10 @@ function Player({
   const [notesStatus, setNotesStatus] = useState<"idle" | "saved" | "error">("idle");
   const [showExtras, setShowExtras] = useState(false);
 
+  // No un-complete API exists, so Undo is only offered in demo/review builds.
+  const canUndo = seedFallbackEnabled();
   const toggle = async () => {
+    if (done && !canUndo) return;
     setSaving(true);
     setError(false);
     try {
@@ -233,11 +237,7 @@ function Player({
 
       <PageHeading
         text={lesson.title}
-        context={
-          lesson.order
-            ? `Lesson ${lesson.order} · ${kindLabel}`
-            : kindLabel
-        }
+        context={lesson.order ? `Lesson ${lesson.order} · ${kindLabel}` : kindLabel}
       />
 
       {chapter && (
@@ -274,11 +274,7 @@ function Player({
         })}
       </div>
 
-      <div
-        role="tabpanel"
-        aria-labelledby={`lesson-tab-${step}`}
-        className="space-y-4"
-      >
+      <div role="tabpanel" aria-labelledby={`lesson-tab-${step}`} className="space-y-4">
         {step === "watch" && (
           <div className={`${DESIGN_PRESETS.card} space-y-4`}>
             <div className="flex items-center justify-between gap-3">
@@ -299,34 +295,35 @@ function Player({
                 id: `lec-${lesson.id}`,
                 title: lesson.title,
                 description:
-                  (lesson as { summary?: string }).summary ||
-                  `Lesson ${lesson.order || ""}`.trim(),
+                  (lesson as { summary?: string }).summary || `Lesson ${lesson.order || ""}`.trim(),
                 durationSec: 0,
                 coverUrl: getLessonImage(lesson),
                 speaker: "",
                 chapters: [],
               }}
             />
-            <div className="border-t border-border pt-3">
-              <button
-                type="button"
-                className="flex w-full items-center justify-between text-left text-sm"
-                aria-expanded={showExtras}
-                onClick={() => setShowExtras((open) => !open)}
-              >
-                <span className="font-semibold text-ink">Video checkpoints</span>
-                {showExtras ? (
-                  <ChevronUp size={16} className="text-ink-muted" aria-hidden />
-                ) : (
-                  <ChevronDown size={16} className="text-ink-muted" aria-hidden />
+            {enterpriseChromeEnabled() && (
+              <div className="border-t border-border pt-3">
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between text-left text-sm"
+                  aria-expanded={showExtras}
+                  onClick={() => setShowExtras((open) => !open)}
+                >
+                  <span className="font-semibold text-ink">Video checkpoints</span>
+                  {showExtras ? (
+                    <ChevronUp size={16} className="text-ink-muted" aria-hidden />
+                  ) : (
+                    <ChevronDown size={16} className="text-ink-muted" aria-hidden />
+                  )}
+                </button>
+                {showExtras && (
+                  <div className="mt-3">
+                    <VideoCheckpointCard videoId={`les-${lesson.id}`} />
+                  </div>
                 )}
-              </button>
-              {showExtras && (
-                <div className="mt-3">
-                  <VideoCheckpointCard videoId={`les-${lesson.id}`} />
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -430,14 +427,20 @@ function Player({
             <button
               type="button"
               onClick={toggle}
-              disabled={saving}
-              aria-disabled={saving}
+              disabled={saving || (done && !canUndo)}
+              aria-disabled={saving || (done && !canUndo)}
               className={
                 (done ? DESIGN_PRESETS.btnSecondary : DESIGN_PRESETS.btnPrimary) +
                 " inline-flex items-center gap-1.5 text-sm"
               }
             >
-              {saving ? s("saving") : done ? "Completed · Undo" : "Mark complete"}
+              {saving
+                ? s("saving")
+                : done
+                  ? canUndo
+                    ? "Completed · Undo"
+                    : "Completed"
+                  : "Mark complete"}
             </button>
             {nextId ? (
               <Link

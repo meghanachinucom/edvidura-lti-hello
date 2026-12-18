@@ -1,3 +1,4 @@
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import type { OptionKey } from "./quiz";
 
 /** Breakdown rows for each of Meena's attempts. Question text is mock content. */
@@ -107,5 +108,11 @@ export const attemptAnswers: Record<string, AnswerRow[]> = {
 export const recordAttemptAnswers = (attemptId: string, rows: AnswerRow[]) => {
   attemptAnswers[attemptId] = rows;
 };
+
+const SEED_ATTEMPT_IDS = new Set(["at-m1", "at-m2", "at-m3"]);
+
+/** Answer rows for an attempt; the bundled sample attempts only exist in dev/review builds. */
+export const answersFor = (attemptId: string): AnswerRow[] | undefined =>
+  SEED_ATTEMPT_IDS.has(attemptId) && !seedFallbackEnabled() ? undefined : attemptAnswers[attemptId];
 
 export type { OptionKey };

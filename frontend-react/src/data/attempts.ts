@@ -7,7 +7,7 @@ export interface Attempt {
   quizId: string;
   kind: AttemptKind;
   score: number;
-  outOf: 5;
+  outOf: number;
   moodleStatus: MoodleStatus;
   submittedAt: string; // UTC ISO
 }

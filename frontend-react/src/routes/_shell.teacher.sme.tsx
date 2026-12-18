@@ -26,6 +26,7 @@ import { lessons } from "@/data/lessons";
 import { mockState } from "@/data/mockState";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { api } from "@/lib/api";
+import { DemoOnlyNotice } from "@/components/shared/DemoOnlyNotice";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-15 Source documents, SME Document Search, AuditPro, and Air-Gap Pack Hub.
@@ -236,19 +237,25 @@ function Page() {
           <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
             Search results
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{searchResults.length}</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            {searchResults.length}
+          </p>
           <span className="text-xs text-ink-muted">From last query</span>
         </article>
         <article className={DESIGN_PRESETS.kpiCard}>
           <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
             Manual options
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{manualOptions.length}</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            {manualOptions.length}
+          </p>
           <span className="text-xs text-ink-muted">eBook / chapter links</span>
         </article>
       </div>
 
-      {activeTab === "sources" && (
+      {/* Source registry is simulated (no SME sources API yet). */}
+      {activeTab === "sources" && !seedFallbackEnabled() && <DemoOnlyNotice />}
+      {activeTab === "sources" && seedFallbackEnabled() && (
         <>
           <div>
             <p className="mt-2 max-w-reading text-ink">{s("lead")}</p>
@@ -361,13 +368,18 @@ function Page() {
               </div>
               <h4 className="font-heading text-sm font-bold text-ink">Upload Reference Document</h4>
               <p className="text-xs text-ink-muted">
-                Drag & drop CBSE curricula, trade manuals, or PDF technical orders to automatically chunk & index.
+                Drag & drop CBSE curricula, trade manuals, or PDF technical orders to automatically
+                chunk & index.
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setActive((prev) => [
-                    { id: `src-${Date.now()}`, title: "Class 8 Mathematics Syllabus & NEP Guidelines (2026–27)", type: "manual" },
+                    {
+                      id: `src-${Date.now()}`,
+                      title: "Class 8 Mathematics Syllabus & NEP Guidelines (2026–27)",
+                      type: "manual",
+                    },
                     ...prev,
                   ]);
                 }}
@@ -629,7 +641,7 @@ function Page() {
                       </p>
                     </div>
                     <span className="font-mono text-xs text-secondary bg-secondary/10 px-2 py-1 rounded">
-                      {entry.hash ? `SEAL:${entry.hash.substring(0, 16)}...` : "VERIFIED_SEAL"}
+                      {entry.hash ? `SEAL:${entry.hash.substring(0, 16)}...` : "UNSEALED"}
                     </span>
                   </div>
                 ))}
@@ -650,14 +662,14 @@ function Page() {
                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                   Items Analyzed
                 </span>
-                <p className="mt-2 text-2xl font-bold text-ink">{iqReport?.total_items ?? 48}</p>
+                <p className="mt-2 text-2xl font-bold text-ink">{iqReport?.total_items ?? "—"}</p>
               </div>
               <div className="rounded-surface border border-border p-4 bg-surface">
                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                   Flagged for Review
                 </span>
                 <p className="mt-2 text-2xl font-bold text-secondary">
-                  {iqReport?.flagged_count ?? 2}
+                  {iqReport?.flagged_count ?? "—"}
                 </p>
               </div>
               <div className="rounded-surface border border-border p-4 bg-surface">
@@ -665,7 +677,7 @@ function Page() {
                   Mean Discrimination
                 </span>
                 <p className="mt-2 text-2xl font-bold text-success">
-                  {iqReport?.mean_discrimination ?? "0.42 (Optimal)"}
+                  {iqReport?.mean_discrimination ?? "—"}
                 </p>
               </div>
             </div>
@@ -695,6 +707,10 @@ function Page() {
             </p>
             {airgapLoading && !airgapData ? (
               <p className="mt-4 text-sm text-ink-muted">Checking air-gap readiness...</p>
+            ) : !airgapData?.ready && !seedFallbackEnabled() ? (
+              <p className="mt-4 text-sm text-ink-muted">
+                Air-gap readiness has not been confirmed by the server.
+              </p>
             ) : (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center gap-3 p-4 rounded-surface border border-success/30 bg-success/5">
@@ -778,8 +794,12 @@ function Page() {
 
             <div className="space-y-4">
               <div className="flex items-center justify-between text-xs text-ink-muted bg-surface-sunken p-3 rounded-xl border border-border">
-                <span>Total Indexed Chunks: <strong>8</strong></span>
-                <span>Embedding Model: <strong>multilingual-e5-small</strong></span>
+                <span>
+                  Total Indexed Chunks: <strong>8</strong>
+                </span>
+                <span>
+                  Embedding Model: <strong>multilingual-e5-small</strong>
+                </span>
               </div>
 
               {[
@@ -802,7 +822,10 @@ function Page() {
                   text: "Safety clearance procedures require zero-voltage verification across three-phase conductors prior to earthing switches being engaged in maintenance regimes.",
                 },
               ].map((c) => (
-                <div key={c.id} className="rounded-xl border border-border bg-page-bg p-4 space-y-2 text-xs">
+                <div
+                  key={c.id}
+                  className="rounded-xl border border-border bg-page-bg p-4 space-y-2 text-xs"
+                >
                   <div className="flex items-center justify-between font-mono">
                     <span className="font-bold text-secondary">{c.id}</span>
                     <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">

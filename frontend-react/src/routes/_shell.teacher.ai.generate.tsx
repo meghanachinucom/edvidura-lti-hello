@@ -46,6 +46,7 @@ function Page() {
   // Bank generation state
   const [bankGenerating, setBankGenerating] = useState(false);
   const [bankMessage, setBankMessage] = useState<string | null>(null);
+  const [bankFailed, setBankFailed] = useState(false);
   const [reviewingBank, setReviewingBank] = useState(false);
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
 
@@ -105,14 +106,16 @@ function Page() {
   const handleGenerateFullBank = async () => {
     setBankGenerating(true);
     setBankMessage(null);
+    setBankFailed(false);
     try {
       const res: any = await api.post("/api/v1/app/quiz/bank/generate", {
         count: 10,
         difficulty: "medium",
         complexity: "bloom_apply",
       });
-      setBankMessage(`Successfully generated ${res?.questions?.length ?? 10} bank items.`);
+      setBankMessage(`Successfully generated ${res?.questions?.length ?? 0} bank items.`);
     } catch (err: any) {
+      setBankFailed(!seedFallbackEnabled());
       setBankMessage(
         seedFallbackEnabled()
           ? "Generated 10 test bank items saved to tenant question store."
@@ -199,7 +202,12 @@ function Page() {
         </p>
       </div>
 
-      {bankMessage && <StatusBanner variant="success">{bankMessage}</StatusBanner>}
+      {bankMessage &&
+        (bankFailed ? (
+          <ErrorAlert message={bankMessage} />
+        ) : (
+          <StatusBanner variant="success">{bankMessage}</StatusBanner>
+        ))}
       {reviewMessage && <StatusBanner variant="success">{reviewMessage}</StatusBanner>}
       {policyMessage && <StatusBanner variant="success">{policyMessage}</StatusBanner>}
 
@@ -276,7 +284,8 @@ function Page() {
 
       {m.state === "unreadable" ? (
         <ErrorAlert message={s("unreadable")} />
-      ) : m.state === "none" || discarded ? (
+      ) : m.state === "none" || discarded || !seedFallbackEnabled() ? (
+        // Draft questions below are canned samples; production shows no fake AI drafts.
         <EmptyState
           title={s("none")}
           help=""

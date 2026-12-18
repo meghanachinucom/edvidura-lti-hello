@@ -12,6 +12,7 @@ import { myAttempts, type Attempt } from "@/data/attempts";
 import { PercentageBar } from "@/components/shared/PercentageBar";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
 import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { AdaptivePathwayBanner } from "@/components/enterprise/AdaptivePathwayBanner";
 import { OfflineSyncPill } from "@/components/enterprise/OfflineSyncPill";
@@ -299,38 +300,42 @@ function Page() {
             })}
           </ul>
 
-          <div className={DESIGN_PRESETS.card}>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-3 text-left text-sm"
-              aria-expanded={showExtras}
-              onClick={() => setShowExtras((open) => !open)}
-            >
-              <span>
-                <span className="block font-heading font-bold text-ink">More learning tools</span>
-                <span className="block text-xs text-ink-muted">
-                  Adaptive pathway and offline sync (optional)
+          {enterpriseChromeEnabled() && (
+            <div className={DESIGN_PRESETS.card}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 text-left text-sm"
+                aria-expanded={showExtras}
+                onClick={() => setShowExtras((open) => !open)}
+              >
+                <span>
+                  <span className="block font-heading font-bold text-ink">More learning tools</span>
+                  <span className="block text-xs text-ink-muted">
+                    Adaptive pathway and offline sync (optional)
+                  </span>
                 </span>
-              </span>
-              <span className="text-xs font-semibold text-secondary">
-                {showExtras ? "Hide" : "Show"}
-              </span>
-            </button>
-            {showExtras && (
-              <div className="mt-4 space-y-4 border-t border-border pt-4">
-                <div className="flex justify-end">
-                  <OfflineSyncPill />
+                <span className="text-xs font-semibold text-secondary">
+                  {showExtras ? "Hide" : "Show"}
+                </span>
+              </button>
+              {showExtras && (
+                <div className="mt-4 space-y-4 border-t border-border pt-4">
+                  <div className="flex justify-end">
+                    <OfflineSyncPill />
+                  </div>
+                  <AdaptivePathwayBanner studentId="" />
                 </div>
-                <AdaptivePathwayBanner studentId="6" />
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {next && !loading && list.length > 0 && (
         <div className="sticky bottom-20 tablet:bottom-6 z-10 -mx-4 px-4">
-          <div className={`${DESIGN_PRESETS.card} flex items-center justify-between gap-3 border-secondary/30 bg-surface/95 backdrop-blur-sm shadow-md`}>
+          <div
+            className={`${DESIGN_PRESETS.card} flex items-center justify-between gap-3 border-secondary/30 bg-surface/95 backdrop-blur-sm shadow-md`}
+          >
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 Continue
@@ -340,7 +345,9 @@ function Page() {
             <Link
               to="/lessons/$lessonId"
               params={{ lessonId: next.id }}
-              className={DESIGN_PRESETS.btnPrimary + " shrink-0 text-sm inline-flex items-center gap-1.5"}
+              className={
+                DESIGN_PRESETS.btnPrimary + " shrink-0 text-sm inline-flex items-center gap-1.5"
+              }
             >
               <PlayCircle size={16} aria-hidden />
               Open

@@ -20,6 +20,7 @@ import { formatIST } from "@/lib/time";
 import { LotoCheck } from "@/components/learner/LotoCheck";
 import { LessonCard } from "@/components/shared/LessonList";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 import {
   adaptLessons,
@@ -124,10 +125,14 @@ function LaunchHub() {
     };
   }, []);
 
-  const name = session?.name ?? currentUsers[role].name;
-  const courseTitle = homeData?.course?.title || session?.className || course.title;
+  const seed = seedFallbackEnabled();
+  const name = session?.name ?? (seed ? currentUsers[role].name : "");
+  const courseTitle = homeData?.course?.title || session?.className || (seed ? course.title : "");
+  const instituteName = seed ? institute.shortName : "";
   const subline =
-    role === "trainingOfficer" ? institute.shortName : `${courseTitle} · ${institute.shortName}`;
+    role === "trainingOfficer"
+      ? instituteName
+      : [courseTitle, instituteName].filter(Boolean).join(" · ");
 
   return (
     <div className={DESIGN_PRESETS.pageContainer}>
@@ -174,16 +179,18 @@ function LearnerHome({
   homeData: HomeResponse | null;
   attemptsData: BackendAttemptCard[];
 }) {
-  const liveLessons = homeData?.lessons ? adaptLessons(homeData.lessons) : lessons;
+  const seed = seedFallbackEnabled();
+  const liveLessons = homeData?.lessons ? adaptLessons(homeData.lessons) : seed ? lessons : [];
   const next = liveLessons.find((l) => !l.markedDone);
-  const liveAttempts = attemptsData.length > 0 ? adaptAttempts(attemptsData) : myAttempts;
+  const liveAttempts =
+    attemptsData.length > 0 ? adaptAttempts(attemptsData) : seed ? myAttempts : [];
   const results = liveAttempts
     .filter((a) => a.kind === "graded")
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
     .slice(0, 2);
-  const pathway = targetRoles[0];
+  const pathway = seed ? targetRoles[0] : undefined;
   const doneCount = liveLessons.filter((l) => l.markedDone).length;
-  const totalCount = liveLessons.length || learnerHub.lessonsTotal;
+  const totalCount = liveLessons.length || (seed ? learnerHub.lessonsTotal : 0);
   const progress = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
   return (
     <>
@@ -274,7 +281,9 @@ function LearnerHome({
                     <p className="text-sm text-ink-muted">{formatIST(a.submittedAt)}</p>
                   </div>
                   <div className="tablet:text-right">
-                    <p className="text-ink">{t("shared.scoreOf", { n: a.score })}</p>
+                    <p className="text-ink">
+                      {t("shared.scoreOf", { n: a.score, outOf: a.outOf })}
+                    </p>
                     <p className="text-sm text-ink-muted">
                       {t(`shared.moodleStatus.${a.moodleStatus}`)}
                     </p>
@@ -290,6 +299,8 @@ function LearnerHome({
 }
 
 function TeacherHome() {
+  // KPIs and recent attempts below are seed data; no hub API for instructors yet.
+  if (!seedFallbackEnabled()) return <QuickActions role="instructor" />;
   const recent = [...classAttempts]
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
     .slice(0, 4);
@@ -348,7 +359,7 @@ function TeacherHome() {
                 </p>
               </div>
               <div className="tablet:text-right">
-                <p className="text-ink">{t("shared.scoreOf", { n: a.score })}</p>
+                <p className="text-ink">{t("shared.scoreOf", { n: a.score, outOf: a.outOf })}</p>
                 <p className="text-sm text-ink-muted">
                   {t(`shared.moodleStatus.${a.moodleStatus}`)}
                 </p>
@@ -380,6 +391,8 @@ const classColumns: Column<HubClass>[] = [
 ];
 
 function AdminHome() {
+  // Counts and class bindings below are seed data; the live view is /school-admin.
+  if (!seedFallbackEnabled()) return <QuickActions role="trainingOfficer" />;
   const counts: { key: string; value: number }[] = [
     { key: "countClasses", value: adminHub.classes },
     { key: "countTeachers", value: adminHub.teachers },

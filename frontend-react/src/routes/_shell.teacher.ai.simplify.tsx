@@ -201,14 +201,17 @@ function Page() {
         </StatusBanner>
       )}
       <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-border bg-surface p-3 tablet:static tablet:border-0 tablet:bg-transparent tablet:p-0">
-        <button
-          type="button"
-          className="btn-primary flex-1 tablet:flex-none"
-          disabled={!has}
-          onClick={() => setMsg(m.save === "error" ? "saveError" : "applied")}
-        >
-          {s("apply")}
-        </button>
+        {/* "Apply" has no API; demo/review builds only. */}
+        {seedFallbackEnabled() && (
+          <button
+            type="button"
+            className="btn-primary flex-1 tablet:flex-none"
+            disabled={!has}
+            onClick={() => setMsg(m.save === "error" ? "saveError" : "applied")}
+          >
+            {s("apply")}
+          </button>
+        )}
         {has && (
           <button
             type="button"
