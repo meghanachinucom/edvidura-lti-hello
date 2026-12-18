@@ -10088,6 +10088,81 @@
           "response": []
         },
         {
+          "name": "Create Live Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is success or expected client error', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201, 204, 400, 401, 403, 404, 409, 422, 501]);",
+                  "});",
+                  "pm.test('Response time < 5s', function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const body = pm.response.json();",
+                  "  if (body && Object.prototype.hasOwnProperty.call(body, 'ok')) {",
+                  "    pm.test('App envelope ok=true', function () {",
+                  "      pm.expect(body.ok).to.eql(true);",
+                  "      pm.expect(body.error).to.eql(null);",
+                  "    });",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/app/live/session",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "app",
+                "live",
+                "session"
+              ]
+            },
+            "description": "Create an ephemeral Ask Vidura Live session.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locale\": \"en-IN\",\n  \"topic\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Health Check",
           "event": [
             {
@@ -10142,6 +10217,76 @@
             "description": "Public probe: lean JSON. Rich fields only outside production/staging.\n\n**Roles:** public. Student = learner; Teacher = instructor; Admin = school admin.",
             "auth": {
               "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Live Config",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is success or expected client error', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201, 204, 400, 401, 403, 404, 409, 422, 501]);",
+                  "});",
+                  "pm.test('Response time < 5s', function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && pm.response.text()) {",
+                  "  const body = pm.response.json();",
+                  "  if (body && Object.prototype.hasOwnProperty.call(body, 'ok')) {",
+                  "    pm.test('App envelope ok=true', function () {",
+                  "      pm.expect(body.ok).to.eql(true);",
+                  "      pm.expect(body.error).to.eql(null);",
+                  "    });",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/app/live/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "app",
+                "live",
+                "config"
+              ],
+              "query": [
+                {
+                  "key": "locale",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Return Live Mode feature status, capabilities, and normalized locale.\n\nNever exposes internal provider names, model names, or secrets.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
