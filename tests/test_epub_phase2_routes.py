@@ -149,16 +149,18 @@ def test_unauthenticated_requests_rejected(client: TestClient):
         ("GET", f"/api/v1/manuals/{MANUAL_1}/progress?v=1", None),
         ("POST", f"/api/v1/manuals/{MANUAL_1}/bookmarks", {"v": 1, "title": "B"}),
         ("GET", f"/api/v1/manuals/{MANUAL_1}/bookmarks?v=1", None),
-        ("POST", f"/api/v1/manuals/{MANUAL_1}/bookmarks/{uuid.uuid4()}/delete", None),
+        ("DELETE", f"/api/v1/manuals/{MANUAL_1}/bookmarks/{uuid.uuid4()}", None),
         ("POST", f"/api/v1/manuals/{MANUAL_1}/annotations", {"v": 1, "annotation_text": "A"}),
         ("GET", f"/api/v1/manuals/{MANUAL_1}/annotations?v=1", None),
         ("POST", f"/api/v1/manuals/{MANUAL_1}/annotations/{uuid.uuid4()}", {"annotation_text": "Updated"}),
-        ("POST", f"/api/v1/manuals/{MANUAL_1}/annotations/{uuid.uuid4()}/delete", None),
+        ("DELETE", f"/api/v1/manuals/{MANUAL_1}/annotations/{uuid.uuid4()}", None),
     ]
 
     for method, url, body in endpoints:
         if method == "POST":
             res = client.post(url, json=body or {})
+        elif method == "DELETE":
+            res = client.delete(url)
         else:
             res = client.get(url)
         assert res.status_code == 401, f"{method} {url} returned {res.status_code}, expected 401"
@@ -294,20 +296,20 @@ def test_bookmark_lifecycle_and_ownership(
     assert len(res_list_b.json()["bookmarks"]) == 0
 
     # Learner B attempts to delete Learner A's bookmark -> 404 (safe, no leak)
-    res_del_b = client.post(
-        f"/api/v1/manuals/{MANUAL_1}/bookmarks/{bm_id}/delete?token={token_learner_b}"
+    res_del_b = client.delete(
+        f"/api/v1/manuals/{MANUAL_1}/bookmarks/{bm_id}?token={token_learner_b}"
     )
     assert res_del_b.status_code == 404
 
     # Tampered/wrong manual ID delete attempt
-    res_del_wrong_manual = client.post(
-        f"/api/v1/manuals/{uuid.uuid4()}/bookmarks/{bm_id}/delete?token={token_learner_a}"
+    res_del_wrong_manual = client.delete(
+        f"/api/v1/manuals/{uuid.uuid4()}/bookmarks/{bm_id}?token={token_learner_a}"
     )
     assert res_del_wrong_manual.status_code == 404
 
     # Learner A deletes bookmark -> 200
-    res_del_a = client.post(
-        f"/api/v1/manuals/{MANUAL_1}/bookmarks/{bm_id}/delete?token={token_learner_a}"
+    res_del_a = client.delete(
+        f"/api/v1/manuals/{MANUAL_1}/bookmarks/{bm_id}?token={token_learner_a}"
     )
     assert res_del_a.status_code == 200
     assert res_del_a.json()["status"] == "ok"
@@ -375,14 +377,14 @@ def test_annotation_lifecycle_update_and_ownership(
     assert res_up_wrong_manual.status_code == 404
 
     # Learner B attempts to delete Learner A's annotation -> 404
-    res_del_b = client.post(
-        f"/api/v1/manuals/{MANUAL_1}/annotations/{ann_id}/delete?token={token_learner_b}"
+    res_del_b = client.delete(
+        f"/api/v1/manuals/{MANUAL_1}/annotations/{ann_id}?token={token_learner_b}"
     )
     assert res_del_b.status_code == 404
 
     # Learner A deletes annotation -> 200
-    res_del_a = client.post(
-        f"/api/v1/manuals/{MANUAL_1}/annotations/{ann_id}/delete?token={token_learner_a}"
+    res_del_a = client.delete(
+        f"/api/v1/manuals/{MANUAL_1}/annotations/{ann_id}?token={token_learner_a}"
     )
     assert res_del_a.status_code == 200
 

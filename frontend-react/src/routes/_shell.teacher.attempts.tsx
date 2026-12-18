@@ -1,15 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock3,
-  Download,
-  Eye,
-  Search,
-  Sparkles,
-  XCircle,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, Eye, Search, Sparkles } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
@@ -29,6 +20,7 @@ import { formatIST } from "@/lib/time";
 import { downloadBlob } from "@/lib/download";
 import { LessonName } from "@/components/shared/LessonList";
 import { lessonById } from "@/data/lessons";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   Dialog,
@@ -38,6 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { UnifiedRubricGraderDrawer } from "@/components/enterprise/UnifiedRubricGraderDrawer";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/attempts")({
   head: () => ({
@@ -118,14 +111,17 @@ function Page() {
 
   // Inbound External Grade Ingestion state
   const [inboundOpen, setInboundOpen] = useState(false);
-  const [inboundSubject, setInboundSubject] = useState("user-student-01");
-  const [inboundLearner, setInboundLearner] = useState("Rajesh Kumar");
-  const [inboundScore, setInboundScore] = useState(85);
+  const [inboundSubject, setInboundSubject] = useState(
+    seedFallbackEnabled() ? "user-student-01" : "",
+  );
+  const [inboundLearner, setInboundLearner] = useState(seedFallbackEnabled() ? "Rajesh Kumar" : "");
+  const [inboundScore, setInboundScore] = useState(seedFallbackEnabled() ? 85 : 0);
   const [inboundMax, setInboundMax] = useState(100);
   const [inboundActivity, setInboundActivity] = useState("vocational-practical-exam");
   const [inboundSource, setInboundSource] = useState("moodle-external");
   const [inboundIngesting, setInboundIngesting] = useState(false);
   const [inboundMessage, setInboundMessage] = useState<string | null>(null);
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
 
   const handleIngestGrade = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,7 +141,11 @@ function Page() {
         `Ingested external grade for ${inboundLearner || inboundSubject}: ${inboundScore}/${inboundMax}`,
       );
     } catch (err: any) {
-      setInboundMessage(`External grade recorded for ${inboundLearner || inboundSubject}`);
+      setInboundMessage(
+        seedFallbackEnabled()
+          ? `External grade recorded for ${inboundLearner || inboundSubject}`
+          : err?.message || "Failed to ingest external grade",
+      );
     } finally {
       setInboundIngesting(false);
     }
@@ -176,12 +176,11 @@ function Page() {
     api
       .get<{ attempts: BackendAttemptCard[] }>("/api/v1/app/attempts")
       .then((res) => {
-        if (active && res && Array.isArray(res.attempts) && res.attempts.length > 0) {
-          setRemoteAttempts(adaptAttempts(res.attempts));
-        }
+        if (!active) return;
+        setRemoteAttempts(adaptAttempts(Array.isArray(res?.attempts) ? res.attempts : []));
       })
       .catch(() => {
-        // graceful fallback to static mock
+        if (active) setRemoteAttempts(seedFallbackEnabled() ? null : []);
       });
     return () => {
       active = false;
@@ -189,14 +188,17 @@ function Page() {
   }, []);
 
   const allAttempts =
-    remoteAttempts && remoteAttempts.length > 0
-      ? [
-          ...remoteAttempts,
-          ...classAttempts.filter((c) => !remoteAttempts.some((r) => r.id === c.id)),
-        ]
-      : m.attempts === "empty"
+    remoteAttempts !== null
+      ? remoteAttempts
+      : m.attempts === "empty" || !seedFallbackEnabled()
         ? []
         : classAttempts;
+  const quizOptions = seedFallbackEnabled()
+    ? quizzes
+    : [...new Set(allAttempts.map((a) => a.quizId))].map((qid) => ({
+        id: qid,
+        title: quizTitle(qid),
+      }));
   const attemptsForQuiz =
     quiz === "all" ? allAttempts : allAttempts.filter((attempt) => attempt.quizId === quiz);
 
@@ -267,7 +269,9 @@ function Page() {
             </span>
             <span className="min-w-0">
               <span className="block font-heading font-bold text-ink">{name}</span>
-              <span className="block break-all font-mono text-xs text-ink-muted">{`${name.toLowerCase().replaceAll(" ", ".")}@example.edu`}</span>
+              {seedFallbackEnabled() && (
+                <span className="block break-all font-mono text-xs text-ink-muted">{`${name.toLowerCase().replaceAll(" ", ".")}@example.edu`}</span>
+              )}
             </span>
           </span>
         );
@@ -304,24 +308,29 @@ function Page() {
     },
     {
       key: "integrity",
-      header: "Integrity Status",
-      cell: (row) => {
-        const clean = row.scorePercent >= 70;
-        return (
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
-              clean
-                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                : "bg-amber-50 text-amber-800 border-amber-200"
-            }`}
-          >
-            {clean ? <CheckCircle2 size={13} className="text-emerald-600" /> : <AlertCircle size={13} className="text-amber-600" />}
-            <span>{clean ? "Clean (100% Focused)" : "1 Focus Alert"}</span>
-          </span>
-        );
-      },
+      header: "Review flag",
+      cell: (row) => (
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
+            row.status === "review"
+              ? "bg-amber-50 text-amber-800 border-amber-200"
+              : "bg-surface-sunken text-ink-muted border-border"
+          }`}
+        >
+          {row.status === "review" ? (
+            <AlertCircle size={13} className="text-amber-700" />
+          ) : (
+            <CheckCircle2 size={13} className="text-ink-muted" />
+          )}
+          <span>{row.status === "review" ? "Needs review" : "No flag"}</span>
+        </span>
+      ),
     },
-    { key: "points", header: s("colPoints"), cell: (row) => <span className="font-mono font-bold text-xs">{row.points} pts</span> },
+    {
+      key: "points",
+      header: s("colPoints"),
+      cell: (row) => <span className="font-mono font-bold text-xs">{row.points} pts</span>,
+    },
     {
       key: "sync",
       header: s("colSync"),
@@ -342,25 +351,30 @@ function Page() {
       header: s("colActions"),
       cell: (row) => (
         <span className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn-primary py-1 px-3 text-xs font-bold rounded-lg inline-flex items-center gap-1 shadow-2xs"
-            onClick={() => setRubricGraderOpen(true)}
-          >
-            <Sparkles size={12} />
-            <span>Grade & Review</span>
-          </button>
-          <button
-            type="button"
-            disabled={queuedSis.has(row.personId)}
-            className="btn-secondary py-1 px-3 text-xs font-semibold rounded-lg disabled:opacity-60"
-            onClick={() => {
-              setSisMessage(false);
-              setConfirmRow(row);
-            }}
-          >
-            {queuedSis.has(row.personId) ? s("sisQueuedAction") : s("sendSis")}
-          </button>
+          {/* Rubric grader (sample roster) and SIS send have no live API yet. */}
+          {seedFallbackEnabled() && (
+            <>
+              <button
+                type="button"
+                className="btn-primary py-1 px-3 text-xs font-bold rounded-lg inline-flex items-center gap-1 shadow-2xs"
+                onClick={() => setRubricGraderOpen(true)}
+              >
+                <Sparkles size={12} />
+                <span>Grade & Review</span>
+              </button>
+              <button
+                type="button"
+                disabled={queuedSis.has(row.personId)}
+                className="btn-secondary py-1 px-3 text-xs font-semibold rounded-lg disabled:opacity-60"
+                onClick={() => {
+                  setSisMessage(false);
+                  setConfirmRow(row);
+                }}
+              >
+                {queuedSis.has(row.personId) ? s("sisQueuedAction") : s("sendSis")}
+              </button>
+            </>
+          )}
         </span>
       ),
     },
@@ -396,98 +410,150 @@ function Page() {
     setConfirmRow(null);
   };
 
-  const summaryCards = [
-    { label: s("synced"), count: syncedCount, icon: CheckCircle2, tone: "text-secondary" },
-    { label: s("review"), count: reviewCount, icon: AlertCircle, tone: "text-accent" },
-    { label: s("pending"), count: pendingCount, icon: Clock3, tone: "text-ink-muted" },
-  ];
-
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-col gap-4 tablet:flex-row tablet:items-start tablet:justify-between">
         <PageHeading
-          text="Class Results & Grading Hub"
-          context="Authoritative summative scores, double-blind peer grading rubrics, and LMS Gradebook sync."
+          text="Class Today"
+          context="Review attempts, grade open responses, and export scores for LMS sync."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {seedFallbackEnabled() && (
+                <button
+                  type="button"
+                  className={
+                    DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-1.5 text-sm"
+                  }
+                  onClick={() => setRubricGraderOpen(true)}
+                >
+                  <Sparkles aria-hidden size={16} />
+                  Grade
+                </button>
+              )}
+              <button
+                type="button"
+                className={
+                  DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"
+                }
+                onClick={downloadCsv}
+              >
+                <Download aria-hidden size={16} />
+                {s("csv")}
+              </button>
+            </div>
+          }
         />
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none inline-flex items-center gap-1.5"
-            onClick={() => setInboundOpen(true)}
-          >
-            <Download aria-hidden size={18} className="text-accent" />
-            Ingest Grade
-          </button>
-          <button
-            type="button"
-            className="btn-primary flex-1 tablet:flex-none inline-flex items-center gap-1.5"
-            onClick={() => setRubricGraderOpen(true)}
-          >
-            <Sparkles aria-hidden size={18} />
-            Unified Rubric Grader
-          </button>
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none inline-flex items-center gap-1.5"
-            onClick={() => setEssayGraderOpen(true)}
-          >
-            <Sparkles aria-hidden size={18} className="text-secondary" />
-            AI Essay Grader
-          </button>
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none"
-            onClick={() => setPreviewOpen(true)}
-          >
-            <Eye aria-hidden size={18} />
-            {s("preview")}
-          </button>
-          <button
-            type="button"
-            className="btn-secondary flex-1 tablet:flex-none"
-            onClick={downloadCsv}
-          >
-            <Download aria-hidden size={18} />
-            {s("csv")}
-          </button>
-        </div>
       </div>
-      <p className="max-w-reading text-ink-muted">{s("guidance")}</p>
 
-      {/* 4 Top KPI Cards */}
-      <section aria-label="Class Performance KPIs" className="grid grid-cols-2 gap-3.5 tablet:grid-cols-4">
-        <article className="rounded-2xl border border-border border-l-4 border-l-secondary bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Class Average</p>
+      <section
+        aria-label="Class today summary"
+        className={`${DESIGN_PRESETS.card} flex flex-wrap items-center justify-between gap-3 border-secondary/20 bg-secondary/[0.03]`}
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Class today
+          </p>
+          <p className="mt-0.5 font-heading text-base font-bold text-ink">
+            {rows.length} learners · {reviewCount} need review · {pendingCount} pending sync
+          </p>
+        </div>
+        <div className="relative">
+          <button
+            type="button"
+            className={DESIGN_PRESETS.btnSecondary + " text-xs"}
+            aria-expanded={moreToolsOpen}
+            onClick={() => setMoreToolsOpen((open) => !open)}
+          >
+            More tools
+          </button>
+          {moreToolsOpen && (
+            <div className="absolute right-0 z-20 mt-2 w-56 rounded-control border border-border bg-surface p-1 shadow-md">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-container-low"
+                onClick={() => {
+                  setEssayGraderOpen(true);
+                  setMoreToolsOpen(false);
+                }}
+              >
+                <Sparkles size={14} className="text-secondary" aria-hidden />
+                AI Essay Grader
+              </button>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-container-low"
+                onClick={() => {
+                  setInboundOpen(true);
+                  setMoreToolsOpen(false);
+                }}
+              >
+                <Download size={14} className="text-accent-text" aria-hidden />
+                Ingest grade
+              </button>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-container-low"
+                onClick={() => {
+                  setPreviewOpen(true);
+                  setMoreToolsOpen(false);
+                }}
+              >
+                <Eye size={14} aria-hidden />
+                {s("preview")}
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section aria-label="Class Performance KPIs" className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Class average
+          </p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
-            <CountUp value={classMean} suffix="%" />
+            {rows.length ? <CountUp value={classMean} suffix="%" /> : "—"}
           </p>
           <div className="mt-2 h-1.5 w-full bg-border rounded-full overflow-hidden">
-            <div className="h-full bg-secondary rounded-full" style={{ width: `${classMean}%` }} />
+            <div
+              className="h-full bg-secondary rounded-full"
+              style={{ width: `${rows.length ? classMean : 0}%` }}
+            />
           </div>
         </article>
 
-        <article className="rounded-2xl border border-border border-l-4 border-l-emerald-500 bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pass Rate</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-700">
-            <CountUp value={passRate} suffix="%" />
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pass rate</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            {gradedAttempts.length ? <CountUp value={passRate} suffix="%" /> : "—"}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {gradedAttempts.filter((a) => a.score / a.outOf >= 0.6).length} of {gradedAttempts.length} passed
+            {gradedAttempts.length
+              ? `${gradedAttempts.filter((a) => a.score / a.outOf >= 0.6).length} of ${gradedAttempts.length} passed`
+              : "No graded attempts yet"}
           </p>
         </article>
 
-        <article className="rounded-2xl border border-border border-l-4 border-l-accent bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pending Reviews</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-accent">
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Pending reviews
+          </p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
             <CountUp value={reviewCount + pendingCount} />
           </p>
-          <p className="mt-1 text-xs text-ink-muted">{reviewCount} require manual rubric check</p>
+          <p className="mt-1 text-xs text-ink-muted">
+            {reviewCount} flagged · {pendingCount} awaiting sync
+          </p>
         </article>
 
-        <article className="rounded-2xl border border-border border-l-4 border-l-teal-600 bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Integrity Status</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-teal-800">98% Clean</p>
-          <p className="mt-1 text-xs text-ink-muted">Zero critical proctoring flags</p>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Learners submitted
+          </p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            <CountUp value={rows.length} />
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">{syncedCount} synced to LMS</p>
         </article>
       </section>
 
@@ -509,21 +575,30 @@ function Page() {
               })}
             </p>
           </section>
-          <div className="grid gap-6 desktop:grid-cols-2">
-            <QuietClassRadar onSkillHighlight={setHighlightedSkill} />
-            <WhoLacksWhat highlightedSkill={highlightedSkill} />
-          </div>
-          <p className="max-w-reading text-ink">
-            {t("TC-01.nextStepPre", { n: earthingMissCount })}{" "}
-            <Link to="/lessons/$lessonId" params={{ lessonId: "3" }} className="text-ink underline">
-              <LessonName lesson={lessonById("3")!} />
-            </Link>
-            {s("nextStepMid")}
-            <Link to="/teacher/ai/remediation" className="text-ink underline">
-              {s("nextStepRemediation")}
-            </Link>
-            {s("nextStepPost")}
-          </p>
+          {/* Radar, skill gaps and next step use static seed insights (no App API yet). */}
+          {seedFallbackEnabled() && (
+            <>
+              <div className="grid gap-6 desktop:grid-cols-2">
+                <QuietClassRadar onSkillHighlight={setHighlightedSkill} />
+                <WhoLacksWhat highlightedSkill={highlightedSkill} />
+              </div>
+              <p className="max-w-reading text-ink">
+                {t("TC-01.nextStepPre", { n: earthingMissCount })}{" "}
+                <Link
+                  to="/lessons/$lessonId"
+                  params={{ lessonId: "3" }}
+                  className="text-ink underline"
+                >
+                  <LessonName lesson={lessonById("3")!} />
+                </Link>
+                {s("nextStepMid")}
+                <Link to="/teacher/ai/remediation" className="text-ink underline">
+                  {s("nextStepRemediation")}
+                </Link>
+                {s("nextStepPost")}
+              </p>
+            </>
+          )}
         </>
       )}
 
@@ -555,7 +630,7 @@ function Page() {
             className="mt-1 min-h-11 w-full rounded-control border border-border-control bg-surface px-3 text-ink"
           >
             <option value="all">{s("allQuizzes")}</option>
-            {quizzes.map((item) => (
+            {quizOptions.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.title}
               </option>
@@ -612,7 +687,7 @@ function Page() {
           <div className="grid grid-cols-2 gap-3 rounded-surface border border-border bg-page-bg p-4">
             <div>
               <p className="text-sm text-ink-muted">{s("classMean")}</p>
-              <p className="font-semibold text-accent">{classMean}%</p>
+              <p className="font-semibold text-accent-text">{classMean}%</p>
             </div>
             <div>
               <p className="text-sm text-ink-muted">{s("needReview", { n: reviewCount })}</p>
@@ -739,14 +814,12 @@ function Page() {
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">Calculated Score:</span>
                     <span className="text-base font-bold text-success">
-                      {essayResult.score ?? 9} / {essayResult.max_score ?? essayMaxScore}
+                      {essayResult.score ?? "—"} / {essayResult.max_score ?? essayMaxScore}
                     </span>
                   </div>
                   <p>
                     <strong>Rationale:</strong>{" "}
-                    {essayResult.reasoning ||
-                      essayResult.feedback ||
-                      "Accurate coverage of isolation procedures and safety verification."}
+                    {essayResult.reasoning || essayResult.feedback || "No rationale returned."}
                   </p>
                   {Array.isArray(essayResult.strengths) && essayResult.strengths.length > 0 && (
                     <p>
@@ -865,11 +938,13 @@ function Page() {
         onConfirm={confirmSend}
         onCancel={() => setConfirmRow(null)}
       />
-      <UnifiedRubricGraderDrawer
-        isOpen={rubricGraderOpen}
-        onClose={() => setRubricGraderOpen(false)}
-        submissionId="sub-alice-slice-a"
-      />
+      {seedFallbackEnabled() && (
+        <UnifiedRubricGraderDrawer
+          isOpen={rubricGraderOpen}
+          onClose={() => setRubricGraderOpen(false)}
+          submissionId="sub-alice-slice-a"
+        />
+      )}
     </div>
   );
 }

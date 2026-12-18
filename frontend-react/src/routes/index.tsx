@@ -4,6 +4,8 @@ import { GraduationCap, ExternalLink } from "lucide-react";
 import { useRole } from "@/components/shell/RoleContext";
 import { roleHome } from "@/data/nav";
 import { t } from "@/i18n";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { BrandLogo, IconTile } from "@/components/brand";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -60,19 +62,9 @@ function Landing() {
       <a href="#main" className="skip-link">
         {t("app.skip")}
       </a>
-      <header className="border-b border-slate-700/80 bg-topbar px-6 py-4 text-white">
+      <header className="brand-sidebar px-6 py-4 text-white">
         <div className="mx-auto flex max-w-content items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-8.5 items-center justify-center rounded-lg bg-teal-600 text-white font-heading font-bold text-sm">
-              EV
-            </div>
-            <p
-              style={{ color: "#ffffff" }}
-              className="font-heading text-[20px] font-bold !text-white"
-            >
-              {t("app.name")}
-            </p>
-          </div>
+          <BrandLogo markSize={40} wordmarkSize={24} onDark />
           <a
             href={returnUrl}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-300 hover:text-white hover:underline"
@@ -83,10 +75,10 @@ function Landing() {
         </div>
       </header>
       <main id="main" className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-lg rounded-surface border border-border bg-surface p-8 text-center shadow-sm">
-          <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-full bg-secondary-container text-secondary">
-            <GraduationCap size={32} aria-hidden />
-          </div>
+        <div className="w-full max-w-lg rounded-panel border border-border bg-surface p-8 text-center shadow-card">
+          <IconTile tone="teal" size={56} className="mx-auto mb-5">
+            <GraduationCap size={30} strokeWidth={1.75} aria-hidden />
+          </IconTile>
           <h1 className="font-heading text-[24px] font-extrabold tracking-[-0.02em] text-ink">
             Signed Out / LTI Launch Required
           </h1>
@@ -101,18 +93,23 @@ function Landing() {
               Launch Details
             </p>
             <div className="mt-2 space-y-1 text-xs text-ink">
-              <p>
-                <span className="font-semibold text-ink-muted">Institution:</span> Riverside High
-                School
-              </p>
-              <p>
-                <span className="font-semibold text-ink-muted">Course:</span> Class 8 · Algebra I
-                (Course 10)
-              </p>
-              <p>
-                <span className="font-semibold text-ink-muted">Activity:</span> Activity 21 —
-                Riverside Algebra check
-              </p>
+              {/* Sample launch context for review builds only. */}
+              {seedFallbackEnabled() && (
+                <>
+                  <p>
+                    <span className="font-semibold text-ink-muted">Institution:</span> Riverside
+                    High School
+                  </p>
+                  <p>
+                    <span className="font-semibold text-ink-muted">Course:</span> Class 8 · Algebra
+                    I (Course 10)
+                  </p>
+                  <p>
+                    <span className="font-semibold text-ink-muted">Activity:</span> Activity 21 —
+                    Riverside Algebra check
+                  </p>
+                </>
+              )}
               <p>
                 <span className="font-semibold text-ink-muted">Authentication:</span> Single Sign-On
                 (LTI 1.3 Core)
@@ -120,10 +117,7 @@ function Landing() {
             </div>
           </div>
 
-          <a
-            href={returnUrl}
-            className="btn-primary inline-flex w-full items-center justify-center gap-2 py-3 text-center text-sm font-semibold shadow-sm"
-          >
+          <a href={returnUrl} className="btn-primary w-full text-center text-sm">
             <span>Go to Senior Review Gateway (/review)</span>
             <ExternalLink size={16} aria-hidden />
           </a>

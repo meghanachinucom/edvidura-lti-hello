@@ -6,10 +6,10 @@ export function ErrorAlert({ message, onRetry }: { message: string; onRetry?: ()
   return (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-surface border-l-4 border-error bg-surface p-3 text-ink tablet:flex-row tablet:items-center"
+      className="flex flex-col gap-3 rounded-surface border border-rose-200 bg-rose-50 p-4 text-ink tablet:flex-row tablet:items-center"
     >
-      <p className="flex min-w-0 flex-1 items-start gap-3">
-        <XCircle aria-hidden size={20} className="mt-0.5 shrink-0 text-error" />
+      <p className="flex min-w-0 flex-1 items-start gap-3.5">
+        <XCircle aria-hidden size={22} strokeWidth={1.75} className="mt-px shrink-0 text-error" />
         <span>
           <span className="sr-only">{t("shared.status.error")}: </span>
           {message}

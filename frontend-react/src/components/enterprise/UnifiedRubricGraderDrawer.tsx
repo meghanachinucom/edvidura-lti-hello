@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import {
   Award,
   Check,
@@ -196,6 +197,8 @@ export function UnifiedRubricGraderDrawer({
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(drawerRef, isOpen, onClose);
 
   const totalScore = rubric.reduce((sum, item) => sum + item.awardedScore, 0);
   const maxScore = rubric.reduce((sum, item) => sum + item.maxScore, 0);
@@ -248,9 +251,9 @@ export function UnifiedRubricGraderDrawer({
     setPublishing(true);
     setStatusMsg(null);
     try {
-      await api.post("/api/v1/grader/publish", {
+      await api.post("/api/v1/grader/publish-grades", {
         submission_id: activeStudent.submissionId,
-        publish_to_gradebook: true,
+        release_notification: true,
       });
       setIsMuted(false);
       setStatusMsg(
@@ -267,17 +270,26 @@ export function UnifiedRubricGraderDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs transition">
-      <div className="w-full max-w-2xl bg-surface h-full shadow-2xl flex flex-col border-l border-border animate-slide-left">
+    <div className="fixed inset-0 z-50 flex justify-end bg-ink/40">
+      <div
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rubric-grader-title"
+        tabIndex={-1}
+        className="flex h-full w-full max-w-2xl flex-col border-l border-border bg-surface shadow-xl outline-none animate-slide-left"
+      >
         {/* Drawer Header & Student Switcher */}
-        <div className="p-4 sm:p-5 border-b border-border bg-surface-elevated space-y-3">
+        <div className="space-y-3 border-b border-border bg-surface-elevated p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-secondary/10 text-secondary">
+              <span className="rounded-lg bg-secondary/10 p-1.5 text-secondary">
                 <Award className="size-4.5" />
               </span>
               <div>
-                <h3 className="text-base font-heading font-bold text-ink">Unified Rubric Grader</h3>
+                <h3 id="rubric-grader-title" className="font-heading text-base font-bold text-ink">
+                  Unified Rubric Grader
+                </h3>
                 <p className="text-xs text-ink-muted">
                   Interactive multi-criterion rubric evaluation with integrity telemetry auditing.
                 </p>
@@ -287,10 +299,10 @@ export function UnifiedRubricGraderDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-control text-ink-muted hover:text-ink hover:bg-surface border border-transparent hover:border-border transition"
-              aria-label="Close Grader"
+              className="rounded-control border border-transparent p-1.5 text-ink-muted transition hover:border-border hover:bg-surface hover:text-ink"
+              aria-label="Close grader"
             >
-              <X className="size-5" />
+              <X className="size-5" aria-hidden />
             </button>
           </div>
 

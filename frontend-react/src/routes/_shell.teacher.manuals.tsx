@@ -37,6 +37,8 @@ import { ebookById, ebooks } from "@/data/ebooks";
 import { manualRecords, type ManualRecord } from "@/data/manualVersions";
 import { mockState } from "@/data/mockState";
 import { formatIST } from "@/lib/time";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/manuals")({
   head: () => ({
@@ -64,11 +66,22 @@ function Page() {
     ? `/teacher/manuals?token=${encodeURIComponent(token)}`
     : "/teacher/manuals";
 
-  const [records, setRecords] = useState<ManualRecord[]>(
-    mockState.teacher.manuals === "empty" ? [] : manualRecords,
+  const [records, setRecords] = useState<ManualRecord[]>(() =>
+    seedFallbackEnabled() && mockState.teacher.manuals !== "empty" ? manualRecords : [],
   );
   const [mode, setMode] = useState<Mode>(null);
   const [msg, setMsg] = useState<Msg>(null);
+  const [writeErr, setWriteErr] = useState<string | null>(null);
+  // No manual create/publish/version API yet: these writes exist only in the offline prototype.
+  const writeAllowed = () => {
+    if (seedFallbackEnabled()) {
+      setWriteErr(null);
+      return true;
+    }
+    setMsg(null);
+    setWriteErr(t("shared.notSaved"));
+    return false;
+  };
   const [historyFor, setHistoryFor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -76,47 +89,50 @@ function Page() {
     api
       .get<{ manuals: BackendManualItem[] }>("/api/v1/app/manuals")
       .then((res) => {
-        if (active && res && Array.isArray(res.manuals) && res.manuals.length > 0) {
-          const remoteRecords: ManualRecord[] = res.manuals.map((m) => ({
-            ebookId: m.id,
-            status: m.status === "draft" ? "draft" : "published",
-            versions: [
-              {
-                n: m.version ?? 1,
-                date: new Date().toISOString(),
-                note: "Initial version",
-              },
-            ],
-          }));
-          setRecords((prev) => [
-            ...remoteRecords,
-            ...prev.filter((p) => !remoteRecords.some((r) => r.ebookId === p.ebookId)),
-          ]);
+        if (!active) return;
+        const remote = Array.isArray(res?.manuals) ? res.manuals : [];
+        const remoteRecords: ManualRecord[] = remote.map((m) => ({
+          ebookId: m.id,
+          status: m.status === "draft" ? "draft" : "published",
+          versions: [
+            {
+              n: m.version ?? 1,
+              date: new Date().toISOString(),
+              note: "Synced from App API",
+            },
+          ],
+        }));
+        if (remoteRecords.length > 0 || !seedFallbackEnabled()) {
+          setRecords(remoteRecords);
         }
       })
-      .catch(() => { });
+      .catch(() => {
+        if (active && !seedFallbackEnabled()) setRecords([]);
+      });
     return () => {
       active = false;
     };
   }, []);
 
   const publish = (id: string) => {
+    if (!writeAllowed()) return;
     const r = records.find((x) => x.ebookId === id)!;
     setRecords((rs) => rs.map((x) => (x.ebookId === id ? { ...x, status: "published" } : x)));
     setMsg({ kind: "published", n: r.versions.length });
   };
 
   const addVersion = (id: string, note: string) => {
+    if (!writeAllowed()) return;
     const r = records.find((x) => x.ebookId === id)!;
     const n = r.versions.length + 1;
     setRecords((rs) =>
       rs.map((x) =>
         x.ebookId === id
           ? {
-            ...x,
-            status: "published",
-            versions: [...x.versions, { n, date: new Date().toISOString(), note }],
-          }
+              ...x,
+              status: "published",
+              versions: [...x.versions, { n, date: new Date().toISOString(), note }],
+            }
           : x,
       ),
     );
@@ -188,14 +204,24 @@ function Page() {
     const book = ebookById(r.ebookId);
     return acc + (book?.chaptersCount || 4);
   }, 0);
-  const activeReaders = 220;
+  const activeReaders = seedFallbackEnabled() ? 220 : 0;
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-col gap-4 tablet:flex-row tablet:items-center tablet:justify-between border-b border-border pb-4">
         <PageHeading
-          text="eBook Publishing Studio"
-          context="Create, edit, convert PDFs, and publish interactive multi-chapter digital textbooks for Class 8."
+          text="Manuals"
+          context="Publish eBooks for learners. Lessons stay under Content; drafting tools under Studio."
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Link to="/teacher/content" className={DESIGN_PRESETS.btnSecondary + " text-xs"}>
+                Content
+              </Link>
+              <Link to="/teacher/studio" className={DESIGN_PRESETS.btnSecondary + " text-xs"}>
+                Studio
+              </Link>
+            </div>
+          }
         />
         <div className="flex flex-wrap gap-2.5">
           <button
@@ -204,10 +230,10 @@ function Page() {
               setMsg(null);
               setMode("create");
             }}
-            className="btn-primary inline-flex items-center gap-1.5 text-xs font-bold py-2.5 px-4 shadow-xs"
+            className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-1.5 text-xs"}
           >
-            <PlusCircle size={15} />
-            <span>+ Create New eBook (Rich-Text)</span>
+            <PlusCircle size={15} aria-hidden />
+            <span>New eBook</span>
           </button>
           <button
             type="button"
@@ -215,45 +241,44 @@ function Page() {
               setMsg(null);
               setMode("import");
             }}
-            className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold py-2.5 px-3.5 border-secondary/40 text-secondary bg-secondary/5 hover:bg-secondary/10"
+            className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-xs"}
           >
-            <Sparkles size={15} />
-            <span>Upload & Convert PDF</span>
+            <Sparkles size={15} aria-hidden />
+            <span>Upload PDF</span>
           </button>
           <Link
             to="/manuals"
-            className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold py-2.5 px-3.5"
+            className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-xs"}
           >
-            <Library size={15} />
-            <span>Student Reader View</span>
+            <Library size={15} aria-hidden />
+            <span>Learner view</span>
           </Link>
         </div>
       </div>
 
-      {/* 3 KPI Summary Cards */}
-      <section aria-label="eBook Studio KPIs" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <article className="rounded-2xl border border-border border-l-4 border-l-secondary bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Published Textbooks</p>
+      <section aria-label="Manual KPIs" className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Published</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{publishedCount}</p>
+          <p className="mt-1 text-xs text-ink-muted">Live manuals</p>
+        </article>
+
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Chapters</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{totalChapters}</p>
+          <p className="mt-1 text-xs text-ink-muted">Across published manuals</p>
+        </article>
+
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Active readers
+          </p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
-            {publishedCount} Textbooks
+            {activeReaders > 0 ? activeReaders : "—"}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">Fully interactive with formative concept checks</p>
-        </article>
-
-        <article className="rounded-2xl border border-border border-l-4 border-l-emerald-500 bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Total Chapters</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-800">
-            {totalChapters} Chapters
+          <p className="mt-1 text-xs text-ink-muted">
+            {activeReaders > 0 ? "From reading telemetry" : "No reader counts yet"}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">With synchronous audio narration & doubt assistant</p>
-        </article>
-
-        <article className="rounded-2xl border border-border border-l-4 border-l-accent bg-surface p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Active Readers</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-accent">
-            {activeReaders} Learners
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">Enrolled in Class 8 sections with reading telemetry</p>
         </article>
       </section>
 
@@ -319,6 +344,7 @@ function Page() {
           onCancel={() => setMode(null)}
           onDone={(title, chaptersCount, published) => {
             setMode(null);
+            if (!writeAllowed()) return;
             const newId = `ebook-${Date.now()}`;
             setRecords((prev) => [
               {
@@ -346,6 +372,7 @@ function Page() {
           onCancel={() => setMode(null)}
           onDone={(fileName) => {
             setMode(null);
+            if (!writeAllowed()) return;
             setMsg({
               kind: "ready",
               n: 1,
@@ -357,6 +384,7 @@ function Page() {
 
       {mode === "deeplink" && <DeepLinkPickerModal onCancel={() => setMode(null)} />}
 
+      {writeErr && <ErrorAlert message={writeErr} />}
       {msg && (
         <StatusBanner variant="success">
           {msg.custom ||
@@ -392,10 +420,11 @@ function Page() {
                       {book?.subjectCode || "Class 8"}
                     </span>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${isPub
-                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                        : "bg-amber-100 text-amber-800 border-amber-300"
-                        }`}
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                        isPub
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                          : "bg-amber-100 text-amber-800 border-amber-300"
+                      }`}
                     >
                       {isPub ? `Published · v${v.n}` : "Draft"}
                     </span>
@@ -406,7 +435,8 @@ function Page() {
                       {book?.title || r.ebookId}
                     </h4>
                     <p className="text-xs text-ink-muted mt-1 leading-relaxed line-clamp-2">
-                      {book?.description || "Structured interactive textbook with formative concept checks and audio narration."}
+                      {book?.description ||
+                        "Structured interactive textbook with formative concept checks and audio narration."}
                     </p>
                   </div>
 
@@ -453,7 +483,7 @@ function Page() {
                   </button>
 
                   <a
-                    href={`/api/v1/app/manuals/${r.ebookId}/export?format=epub`}
+                    href={`/api/v1/app/manuals/${r.ebookId}/export/epub`}
                     download
                     className="btn-secondary text-xs py-1.5 px-3 font-semibold rounded-xl inline-flex items-center gap-1"
                     title="Export EPUB3 Edition"
@@ -591,10 +621,11 @@ function WysiwygEditorForm({
             key={i}
             type="button"
             onClick={() => setCurrentChapter(i)}
-            className={`rounded-t px-3 py-1.5 text-xs font-semibold transition ${currentChapter === i
-              ? "border-b-2 border-secondary bg-secondary/10 text-secondary"
-              : "text-ink-muted hover:text-ink"
-              }`}
+            className={`rounded-t px-3 py-1.5 text-xs font-semibold transition ${
+              currentChapter === i
+                ? "border-b-2 border-secondary bg-secondary/10 text-secondary"
+                : "text-ink-muted hover:text-ink"
+            }`}
           >
             {i + 1}. {ch.title.split(":")[0]}
           </button>
@@ -810,6 +841,11 @@ function AiUploadConversionForm({
       setErr("Please select a file to upload.");
       return;
     }
+    // The conversion pipeline below is simulated; there is no upload API yet.
+    if (!seedFallbackEnabled()) {
+      setErr(t("shared.demoOnlyHelp"));
+      return;
+    }
     setErr(null);
     setFileName(f.name);
     setStep(1);
@@ -945,10 +981,11 @@ function DeepLinkPickerModal({ onCancel }: { onCancel: () => void }) {
       }
     } catch {
       // Fallback preview
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
       setPreview({
-        jwksUrl: "https://edvidura-deployment.vercel.app/.well-known/jwks.json",
+        jwksUrl: `${origin}/.well-known/jwks.json`,
         jwtClaims: {
-          iss: "https://edvidura-deployment.vercel.app",
+          iss: origin,
           aud: "https://moodle.example/platform",
           message_type: "LtiDeepLinkingResponse",
           content_items: [{ title: item?.title, type: "ltiResourceLink" }],
@@ -979,10 +1016,11 @@ function DeepLinkPickerModal({ onCancel }: { onCancel: () => void }) {
           {availableItems.map((item) => (
             <label
               key={item.id}
-              className={`flex items-start gap-3 rounded-control border p-3 cursor-pointer transition ${selectedItem === item.id
-                ? "border-secondary bg-secondary/10"
-                : "border-border hover:bg-page-bg"
-                }`}
+              className={`flex items-start gap-3 rounded-control border p-3 cursor-pointer transition ${
+                selectedItem === item.id
+                  ? "border-secondary bg-secondary/10"
+                  : "border-border hover:bg-page-bg"
+              }`}
             >
               <input
                 type="radio"

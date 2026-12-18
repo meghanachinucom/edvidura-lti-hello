@@ -30,8 +30,25 @@ def _instructor_headers(tenant_id: str | None = None, subject: str = "inst-1"):
         "is_instructor": True,
         "is_school_admin": False,
         "is_admin": False,
+        "class_id": "c1111111-1111-1111-1111-111111111111",
         "roles": ["http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor"],
         "course_title": "Electrician Trade Practical & Theory",
+        "quiz_token": tok,
+    }
+    return {"Authorization": f"Bearer {tok}"}
+
+
+def _school_admin_headers(tenant_id: str | None = None, subject: str = "admin-1"):
+    tid = tenant_id or "11111111-1111-1111-1111-111111111111"
+    tok = f"tok-sa-{subject}"
+    SESSION_REGISTRY[tok] = {
+        "tenant_id": tid,
+        "subject": subject,
+        "learner_name": "School Admin",
+        "is_instructor": False,
+        "is_school_admin": True,
+        "is_admin": True,
+        "roles": ["http://purl.imsglobal.org/vocab/lis/v2/membership#Administrator"],
         "quiz_token": tok,
     }
     return {"Authorization": f"Bearer {tok}"}
@@ -205,6 +222,19 @@ def test_teacher_dashboard_endpoint(client):
     assert l_res.status_code == 403
 
 
+def test_teacher_dashboard_serializes_db_uuids(client, monkeypatch):
+    course_id = uuid4()
+    real_snapshot = school_mod.school_snapshot
+    monkeypatch.setattr(
+        school_mod,
+        "school_snapshot",
+        lambda tid: {**real_snapshot(tid), "course": {"id": course_id, "title": "Electrician Course"}},
+    )
+    res = client.get("/api/v1/app/teacher/dashboard", headers=_instructor_headers())
+    assert res.status_code == 200
+    assert res.json()["data"]["course"]["id"] == str(course_id)
+
+
 def test_classes_list_and_detail(client):
     headers = _instructor_headers()
     # 1. List classes
@@ -227,7 +257,7 @@ def test_classes_list_and_detail(client):
 
 
 def test_class_creation(client):
-    headers = _instructor_headers()
+    headers = _school_admin_headers()
     payload = {
         "class_code": "ELE-B",
         "class_name": "Electrician Batch B",
@@ -237,6 +267,11 @@ def test_class_creation(client):
     res = client.post("/api/v1/app/classes", headers=headers, json=payload)
     assert res.status_code == 201
     assert res.json()["data"]["class"]["class_code"] == "ELE-B"
+
+    # Instructors cannot create classes (school-admin only)
+    i_headers = _instructor_headers()
+    i_res = client.post("/api/v1/app/classes", headers=i_headers, json=payload)
+    assert i_res.status_code == 403
 
     # Forbidden for learner
     l_headers = _learner_headers()

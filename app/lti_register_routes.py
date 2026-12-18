@@ -15,7 +15,8 @@ _TEMPLATES = Jinja2Templates(
 )
 
 
-@router.api_route("/lti/register", methods=["GET", "POST"], response_class=HTMLResponse)
+@router.get("/lti/register", response_class=HTMLResponse)
+@router.post("/lti/register", response_class=HTMLResponse)
 async def lti_dynamic_register(
     request: Request,
     invite: str | None = None,

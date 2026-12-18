@@ -1,6 +1,7 @@
 """Browser OIDC login for ops (Keycloak) — complements X-Admin-Key."""
 from __future__ import annotations
 
+import logging
 import secrets
 from urllib.parse import quote
 
@@ -24,6 +25,7 @@ from app.security_boot import safe_relative_next
 from app.settings import get_settings
 
 router = APIRouter(tags=["Auth"])
+logger = logging.getLogger("edvidura.auth")
 
 
 def _public_base(request: Request) -> str:
@@ -194,16 +196,54 @@ def auth_exchange(payload: ExchangeRequest, request: Request):
     return ok(session_data)
 
 
-@router.get("/api/v1/auth/demo-launch")
-def demo_launch(request: Request, persona: str = "learner", next: str = ""):
-    """Bootstrap genuine Riverside Class 8 (RHS-C08) session for remote senior review."""
-    import os
-    from fastapi.responses import PlainTextResponse
-    from app.modules.tenancy import TENANT_A_ID, attach_to_session
-    from app.quiz_routes import store_quiz_context
-    from app.launch_cache import create_exchange_code
+_PUBLIC_DEMO_PERSONAS = frozenset(
+    {"learner", "student", "alice", "instructor", "teacher", "priya"}
+)
+_PRIVILEGED_DEMO_PERSONAS = frozenset(
+    {"admin", "school_admin", "school-admin", "alex"}
+)
 
-    p = persona.strip().lower()
+
+def _demo_launch_enabled() -> bool:
+    import os
+
+    settings = get_settings()
+    flag = os.getenv("DEMO_LAUNCH_ENABLED", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if settings.is_production_like and not flag:
+        return False
+    # Non-production: allow without flag (local review). Production-like needs flag.
+    return True if not settings.is_production_like else flag
+
+
+def _demo_access_code_ok(provided: str | None) -> bool:
+    """Constant-time compare against DEMO_ACCESS_CODE. Fail closed if unset."""
+    import os
+
+    expected = (os.getenv("DEMO_ACCESS_CODE") or "").strip()
+    if not expected:
+        return False
+    got = (provided or "").strip()
+    if not got:
+        return False
+    # compare_digest requires equal length; pad via hmac-style length check first
+    if len(got) != len(expected):
+        secrets.compare_digest(expected, expected)
+        return False
+    return secrets.compare_digest(got, expected)
+
+
+def _build_demo_quiz_ctx(persona: str) -> tuple[dict, str] | None:
+    """Server-controlled synthetic personas only. Tenant from TENANT_A_ID."""
+    import os
+
+    from app.modules.tenancy import TENANT_A_ID
+
+    p = (persona or "").strip().lower()
     moodle_url = os.getenv("MOODLE_PUBLIC_URL", "").rstrip("/")
     if not moodle_url or "trycloudflare" in moodle_url:
         moodle_url = "/moodle"
@@ -213,6 +253,7 @@ def demo_launch(request: Request, persona: str = "learner", next: str = ""):
     real_course_title = "Class 8 · Algebra I"
     try:
         from app import db
+
         with db.tenant_connection(TENANT_A_ID) as conn:
             c_row = conn.execute(
                 "SELECT id, class_code, class_name, course_id FROM classes WHERE class_code = %s",
@@ -229,64 +270,77 @@ def demo_launch(request: Request, persona: str = "learner", next: str = ""):
                     if crs and crs.get("title"):
                         real_course_title = str(crs["title"])
     except Exception:
-        pass
+        logger.warning("demo launch class lookup failed", exc_info=True)
+
+    base = {
+        "tenant_id": TENANT_A_ID,
+        "tenant_slug": "riverside",
+        "tenant_name": "Riverside High",
+        "class_id": real_class_id,
+        "class_code": "RHS-C08",
+        "course": real_course_title,
+        "edvidura_course_id": real_course_id,
+    }
 
     if p in ("learner", "student", "alice"):
-        quiz_ctx = {
-            "tenant_id": TENANT_A_ID,
-            "tenant_slug": "riverside",
-            "tenant_name": "Riverside High",
-            "subject": "6",
-            "learner_name": "Alice Nguyen",
-            "email": "c01.s01@riverside.test",
-            "roles": ["http://purl.imsglobal.org/vocab/lis/v2/membership#Learner"],
-            "is_instructor": False,
-            "is_school_admin": False,
-            "class_id": real_class_id,
-            "class_code": "RHS-C08",
-            "course": real_course_title,
-            "edvidura_course_id": real_course_id,
-            "lms_return_url": f"{moodle_url}/course/view.php?id=10&persona=learner",
-        }
-        dest = "/home"
-    elif p in ("instructor", "teacher", "priya"):
-        quiz_ctx = {
-            "tenant_id": TENANT_A_ID,
-            "tenant_slug": "riverside",
-            "tenant_name": "Riverside High",
-            "subject": "3",
-            "learner_name": "Priya Sharma",
-            "email": "c8.teacher@riverside.test",
-            "roles": ["http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor"],
-            "is_instructor": True,
-            "is_school_admin": False,
-            "class_id": real_class_id,
-            "class_code": "RHS-C08",
-            "course": real_course_title,
-            "edvidura_course_id": real_course_id,
-            "lms_return_url": f"{moodle_url}/course/view.php?id=10&persona=instructor",
-        }
-        dest = "/teacher/attempts"
-    elif p in ("admin", "school_admin", "school-admin", "alex"):
-        quiz_ctx = {
-            "tenant_id": TENANT_A_ID,
-            "tenant_slug": "riverside",
-            "tenant_name": "Riverside High",
-            "subject": "5",
-            "learner_name": "Alex Morgan",
-            "email": "admin@riverside.test",
-            "roles": ["http://purl.imsglobal.org/vocab/lis/v2/membership#Administrator"],
-            "is_instructor": False,
-            "is_school_admin": True,
-            "class_id": real_class_id,
-            "class_code": "RHS-C08",
-            "course": real_course_title,
-            "edvidura_course_id": real_course_id,
-            "lms_return_url": f"{moodle_url}/course/view.php?id=10&persona=admin",
-        }
-        dest = "/school-admin"
-    else:
-        return PlainTextResponse("Invalid persona. Choose from: learner, instructor, admin", status_code=400)
+        return (
+            {
+                **base,
+                "subject": "6",
+                "learner_name": "Alice Nguyen",
+                "email": "c01.s01@riverside.test",
+                "roles": [
+                    "http://purl.imsglobal.org/vocab/lis/v2/membership#Learner"
+                ],
+                "is_instructor": False,
+                "is_school_admin": False,
+                "lms_return_url": f"{moodle_url}/course/view.php?id=10&persona=learner",
+            },
+            "/home",
+        )
+    if p in ("instructor", "teacher", "priya"):
+        return (
+            {
+                **base,
+                "subject": "3",
+                "learner_name": "Priya Sharma",
+                "email": "c8.teacher@riverside.test",
+                "roles": [
+                    "http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor"
+                ],
+                "is_instructor": True,
+                "is_school_admin": False,
+                "lms_return_url": (
+                    f"{moodle_url}/course/view.php?id=10&persona=instructor"
+                ),
+            },
+            "/teacher/attempts",
+        )
+    if p in _PRIVILEGED_DEMO_PERSONAS:
+        return (
+            {
+                **base,
+                "subject": "5",
+                "learner_name": "Alex Morgan",
+                "email": "admin@riverside.test",
+                "roles": [
+                    "http://purl.imsglobal.org/vocab/lis/v2/membership#Administrator"
+                ],
+                "is_instructor": False,
+                "is_school_admin": True,
+                "lms_return_url": f"{moodle_url}/course/view.php?id=10&persona=admin",
+            },
+            "/school-admin",
+        )
+    return None
+
+
+def _finalize_demo_launch(
+    request: Request, quiz_ctx: dict, dest: str, next_path: str = ""
+) -> RedirectResponse:
+    from app.modules.tenancy import attach_to_session
+    from app.quiz_routes import store_quiz_context
+    from app.launch_cache import create_exchange_code
 
     try:
         attach_to_session(quiz_ctx)
@@ -299,21 +353,116 @@ def demo_launch(request: Request, persona: str = "learner", next: str = ""):
     quiz_ctx["quiz_token"] = quiz_token
     request.session[QUIZ_SESSION_KEY] = quiz_ctx
 
-    if next and str(next).startswith("/"):
-        dest = str(next)
+    if next_path:
+        dest = safe_relative_next(next_path, default=dest)
 
     exchange_code = create_exchange_code(quiz_ctx, ttl_sec=300)
     sep = "&" if "?" in dest else "?"
     return RedirectResponse(
-        url=f"{dest}{sep}token={quiz_token}&code={exchange_code}",
+        url=f"{dest}{sep}code={exchange_code}",
         status_code=302,
     )
 
 
+@router.get("/api/v1/auth/demo-launch")
+def demo_launch(request: Request, persona: str = "learner", next: str = ""):
+    """Synthetic learner/instructor bootstrap only.
+
+    Disabled in production-like envs unless ``DEMO_LAUNCH_ENABLED=1``.
+    Privileged personas (school-admin) are **never** available on GET — use POST
+    with ``DEMO_ACCESS_CODE`` in the JSON body.
+    """
+    from fastapi.responses import PlainTextResponse
+
+    if not _demo_launch_enabled():
+        return PlainTextResponse("Not found", status_code=404)
+
+    p = (persona or "").strip().lower()
+    # Default-deny privileged personas on GET (no query-param access codes).
+    if p in _PRIVILEGED_DEMO_PERSONAS or p not in _PUBLIC_DEMO_PERSONAS:
+        if p in _PRIVILEGED_DEMO_PERSONAS:
+            return PlainTextResponse("Not found", status_code=404)
+        return PlainTextResponse(
+            "Invalid persona. Choose from: learner, instructor",
+            status_code=400,
+        )
+
+    built = _build_demo_quiz_ctx(p)
+    if not built:
+        return PlainTextResponse("Not found", status_code=404)
+    quiz_ctx, dest = built
+    # Ignore any client-supplied privilege fields by rebuilding server-side only.
+    return _finalize_demo_launch(request, quiz_ctx, dest, next)
+
+
+class DemoLaunchBody(BaseModel):
+    persona: str = Field(..., min_length=1, max_length=64)
+    access_code: str | None = Field(default=None, max_length=256)
+    next: str = Field(default="", max_length=512)
+
+
+@router.post("/api/v1/auth/demo-launch")
+def demo_launch_post(request: Request, body: DemoLaunchBody):
+    """Privileged school-admin demo requires POST + DEMO_ACCESS_CODE secret.
+
+    Learner/instructor may also POST without a code (same as GET). Access codes
+    must never appear in query strings, logs, or responses.
+    """
+    from fastapi.responses import PlainTextResponse
+
+    if not _demo_launch_enabled():
+        return PlainTextResponse("Not found", status_code=404)
+
+    p = (body.persona or "").strip().lower()
+    if p in _PRIVILEGED_DEMO_PERSONAS:
+        if not _demo_access_code_ok(body.access_code):
+            # Fail closed — do not reveal whether the secret is configured.
+            return PlainTextResponse("Not found", status_code=404)
+    elif p not in _PUBLIC_DEMO_PERSONAS:
+        return PlainTextResponse(
+            "Invalid persona. Choose from: learner, instructor",
+            status_code=400,
+        )
+
+    built = _build_demo_quiz_ctx(p)
+    if not built:
+        return PlainTextResponse("Not found", status_code=404)
+    quiz_ctx, dest = built
+    return _finalize_demo_launch(request, quiz_ctx, dest, body.next or "")
+
+
 @router.post("/api/v1/auth/logout")
 def auth_logout_api(request: Request):
-    """Clear LTI and ops session cookies."""
+    """Revoke the presented learner token(s) server-side and clear session cookies."""
+    from app.api.app_client.auth import extract_app_token
+    from app.quiz_routes import revoke_quiz_context
+
+    presented = extract_app_token(
+        request,
+        authorization=request.headers.get("authorization"),
+        x_token=request.headers.get("x-edvidura-token"),
+        token_q=None,
+        allow_query_token=False,
+    )
+    cookie_sess = request.session.get(QUIZ_SESSION_KEY)
+    cookie_token = (
+        str(cookie_sess.get("quiz_token") or "") if isinstance(cookie_sess, dict) else ""
+    )
+
     request.session.pop(QUIZ_SESSION_KEY, None)
     request.session.pop("ops_auth", None)
     request.session.pop("edvidura_ops", None)
+
+    try:
+        if presented and presented != cookie_token:
+            revoke_quiz_context(presented)
+        if cookie_token:
+            revoke_quiz_context(cookie_token, trusted=True)
+    except Exception:  # noqa: BLE001
+        logger.warning("logout: token revocation could not be persisted")
+        return fail(
+            "Signed out locally, but the session could not be revoked. Try again.",
+            code="revocation_failed",
+            status_code=503,
+        )
     return ok({"signed_out": True})

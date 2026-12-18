@@ -10,6 +10,8 @@ import { simplifyDrafts } from "@/data/aiDrafts";
 import { lessons, lessonById } from "@/data/lessons";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-10 Simplify. No reading-level selector, score, translation or automatic apply.
 export const Route = createFileRoute("/_shell/teacher/ai/simplify")({
@@ -71,7 +73,17 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend simplify API unavailable, using fallback:", err);
+      console.warn("Backend simplify API unavailable:", err);
+      if (!seedFallbackEnabled()) {
+        setDrafting(false);
+        setMsg("draftError");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setDrafting(false);
+      setMsg("draftError");
+      return;
     }
     setTimeout(() => {
       setDrafting(false);
@@ -88,7 +100,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex items-center justify-between">
         <PageHeading text={s("title")} />
         <Link to="/teacher/ai" className="text-xs font-semibold text-secondary hover:underline">
@@ -189,14 +201,17 @@ function Page() {
         </StatusBanner>
       )}
       <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-border bg-surface p-3 tablet:static tablet:border-0 tablet:bg-transparent tablet:p-0">
-        <button
-          type="button"
-          className="btn-primary flex-1 tablet:flex-none"
-          disabled={!has}
-          onClick={() => setMsg(m.save === "error" ? "saveError" : "applied")}
-        >
-          {s("apply")}
-        </button>
+        {/* "Apply" has no API; demo/review builds only. */}
+        {seedFallbackEnabled() && (
+          <button
+            type="button"
+            className="btn-primary flex-1 tablet:flex-none"
+            disabled={!has}
+            onClick={() => setMsg(m.save === "error" ? "saveError" : "applied")}
+          >
+            {s("apply")}
+          </button>
+        )}
         {has && (
           <button
             type="button"

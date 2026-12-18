@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { mockState } from "@/data/mockState";
+import { demoOnly } from "@/components/shared/DemoOnlyNotice";
 
 // SH-07 Moodle registration. Waiting / done switched by mockState.ltiRegister.
 export const Route = createFileRoute("/_shell/lti/register")({
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/_shell/lti/register")({
       { property: "og:description", content: t("SH-07.waitingBody") },
     ],
   }),
-  component: LtiRegister,
+  component: demoOnly(LtiRegister),
 });
 
 const s = (k: string) => t(`SH-07.${k}`);

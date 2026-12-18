@@ -15,11 +15,11 @@ export function LoopStepper({ current }: { current: 1 | 2 | 3 }) {
             <li
               key={s}
               aria-current={isCurrent ? "step" : undefined}
-              className={`loop-step relative flex min-h-11 flex-1 items-center gap-2 px-3 ${isCurrent ? "font-semibold text-accent" : "text-ink-muted"}`}
+              className={`loop-step relative flex min-h-11 flex-1 items-center gap-2 px-3 ${isCurrent ? "font-semibold text-accent-text" : "text-ink-muted"}`}
             >
               <span
                 aria-hidden
-                className={`loop-node relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border-2 ${isCurrent ? "border-accent bg-accent text-primary-foreground" : "border-border-control bg-surface"}`}
+                className={`loop-node relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border-2 ${isCurrent ? "border-accent bg-accent text-accent-ink" : "border-border-control bg-surface"}`}
               >
                 {i + 1}
               </span>

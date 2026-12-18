@@ -6412,7 +6412,7 @@ async def api_list_bookmarks(
         return JSONResponse({"error": "Database service is currently unavailable"}, status_code=503)
 
 
-@router.post("/api/v1/manuals/{manual_id}/bookmarks/{bookmark_id}/delete")
+@router.delete("/api/v1/manuals/{manual_id}/bookmarks/{bookmark_id}")
 async def api_delete_bookmark(
     request: Request,
     manual_id: UUID,
@@ -6653,7 +6653,7 @@ async def api_update_annotation(
         return JSONResponse({"error": "Database service is currently unavailable"}, status_code=503)
 
 
-@router.post("/api/v1/manuals/{manual_id}/annotations/{annotation_id}/delete")
+@router.delete("/api/v1/manuals/{manual_id}/annotations/{annotation_id}")
 async def api_delete_annotation(
     request: Request,
     manual_id: UUID,

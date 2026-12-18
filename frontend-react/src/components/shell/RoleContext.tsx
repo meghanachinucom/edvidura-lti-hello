@@ -4,6 +4,7 @@ import { demoAccounts } from "@/data/accounts";
 import { setLocale } from "@/i18n";
 import { type Locale } from "@/i18n/locales";
 import { queryClient } from "@/lib/queryClient";
+import { apiUrl, AUTH_EXPIRED_EVENT } from "@/lib/api";
 
 // In-memory token storage (never localStorage for production token security)
 let _inMemoryBearerToken: string | null = null;
@@ -102,7 +103,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
             if (!isFresh) {
               if (cached) _codeExchangeCache.delete(codeFromUrl);
               const fetchPromise = (async (): Promise<Session | null> => {
-                const exchResp = await fetch("/api/v1/auth/exchange", {
+                const exchResp = await fetch(apiUrl("/api/v1/auth/exchange"), {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ code: codeFromUrl }),
@@ -191,7 +192,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
         const authHeader: Record<string, string> = activeToken
           ? { Authorization: `Bearer ${activeToken}` }
           : {};
-        const checkResp = await fetch("/api/v1/app/session", {
+        const checkResp = await fetch(apiUrl("/api/v1/app/session"), {
           headers: { ...authHeader },
         });
 
@@ -261,6 +262,18 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onExpired = () => {
+      _lastResolvedSession = null;
+      _codeExchangeCache.clear();
+      queryClient.clear();
+      setSession(null);
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, []);
+
   const value = useMemo<Ctx>(
     () => ({
       session,
@@ -297,14 +310,18 @@ export function RoleProvider({ children }: { children: ReactNode }) {
           localStorage.removeItem("edvidura_token");
           sessionStorage.removeItem("edvidura_token");
         } catch {}
+        const logoutToken = getBearerToken();
         setBearerToken(null);
         setSession(null);
         _lastResolvedSession = null;
         _codeExchangeCache.clear();
         queryClient.clear();
-        fetch("/api/v1/auth/logout", {
+        fetch(apiUrl("/api/v1/auth/logout"), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(logoutToken ? { Authorization: `Bearer ${logoutToken}` } : {}),
+          },
           credentials: "same-origin",
           keepalive: true,
         }).catch(() => {});

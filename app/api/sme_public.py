@@ -15,13 +15,31 @@ from app.settings import get_settings
 router = APIRouter(prefix="/api/v1/sme", tags=["sme-public"])
 
 
+def _sme_public_enabled() -> bool:
+    """Opt-in only. Default off — a shared key must not query arbitrary tenants."""
+    import os
+
+    return os.getenv("SME_PUBLIC_ENABLED", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 def _require_sme_key(x_api_key: str | None, x_admin_key: str | None) -> None:
+    if not _sme_public_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        )
     settings = get_settings()
-    expected = (settings.sme_public_api_key or settings.admin_api_key or "").strip()
+    # Prefer a dedicated SME key; do not fall back to ADMIN_API_KEY on demo/live.
+    expected = (settings.sme_public_api_key or "").strip()
     if not expected:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="SME_PUBLIC_API_KEY (or ADMIN_API_KEY) is not configured",
+            detail="SME_PUBLIC_API_KEY is not configured",
         )
     provided = (x_api_key or x_admin_key or "").strip()
     if not provided or not secrets.compare_digest(provided, expected):

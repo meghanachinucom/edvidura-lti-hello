@@ -8,8 +8,11 @@ import { ebookById, type Ebook } from "@/data/ebooks";
 import { ebookChapters, type Chapter } from "@/data/ebookContent";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptEbook, adaptChapters, type BackendManualDetail } from "@/lib/adapters";
 import { ChapterDoubtTutorDrawer } from "@/components/enterprise/ChapterDoubtTutorDrawer";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-16 Standalone reader (read-only).
 export const Route = createFileRoute("/_shell/read/manuals/$manualId")({
@@ -48,13 +51,21 @@ function Page() {
           return;
         }
       } catch {
-        // Fallback for prototype/mock tests
+        // fail closed unless prototype seeds are enabled
       }
       if (active) {
-        const fallback = ebookById(manualId);
-        if (fallback) {
-          setBook(fallback);
-          setChapters(ebookChapters[fallback.id] ?? ebookChapters[manualId] ?? []);
+        if (seedFallbackEnabled()) {
+          const fallback = ebookById(manualId);
+          if (fallback) {
+            setBook(fallback);
+            setChapters(ebookChapters[fallback.id] ?? ebookChapters[manualId] ?? []);
+          } else {
+            setBook(null);
+            setChapters([]);
+          }
+        } else {
+          setBook(null);
+          setChapters([]);
         }
         setLoading(false);
       }
@@ -67,7 +78,7 @@ function Page() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-content px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <LoadingSkeleton count={6} />
       </div>
     );
@@ -79,13 +90,15 @@ function Page() {
 
   return (
     <div className="relative">
-      <div className="fixed bottom-6 right-6 z-40">
-        <ChapterDoubtTutorDrawer
-          chapterId={chapters[0]?.id || manualId}
-          chapterTitle={chapters[0]?.title || book.title}
-          userId="6"
-        />
-      </div>
+      {enterpriseChromeEnabled() && (
+        <div className="fixed bottom-6 right-6 z-40">
+          <ChapterDoubtTutorDrawer
+            chapterId={chapters[0]?.id || manualId}
+            chapterTitle={chapters[0]?.title || book.title}
+            userId=""
+          />
+        </div>
+      )}
       <StandaloneReader key={book.id} book={book} chapters={chapters} />
     </div>
   );

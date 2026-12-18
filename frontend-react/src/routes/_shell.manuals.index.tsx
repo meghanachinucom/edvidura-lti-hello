@@ -3,10 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   BookOpen,
   Volume2,
-  Sparkles,
-  Clock,
   Layers,
-  CheckCircle2,
   ArrowRight,
   Headphones,
   Search,
@@ -20,7 +17,9 @@ import { VoiceListenButton } from "@/components/shared/VoiceControls";
 import { type CoverTone, type EbookCategory, type Ebook, ebooks } from "@/data/ebooks";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptEbook, type BackendManualItem } from "@/lib/adapters";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-14 Living Interactive Textbooks Library
 export const Route = createFileRoute("/_shell/manuals/")({
@@ -72,11 +71,11 @@ const COVER_STYLES: Record<
     iconColor: "text-emerald-800",
   },
   ink: {
-    bg: "bg-gradient-to-br from-indigo-100 via-violet-50 to-indigo-100 border-b border-indigo-200/80",
-    badge: "bg-indigo-200/80 text-indigo-900 border border-indigo-300/60",
-    text: "text-slate-900",
-    subtext: "text-slate-600",
-    iconColor: "text-indigo-800",
+    bg: "bg-gradient-to-br from-slate-100 via-stone-50 to-slate-100 border-b border-border",
+    badge: "bg-surface-raised text-ink border border-border",
+    text: "text-ink",
+    subtext: "text-ink-muted",
+    iconColor: "text-ink",
   },
 };
 
@@ -88,14 +87,12 @@ const CATEGORY_LABELS: Record<EbookCategory, string> = {
   life: "Life Values & Ethics",
 };
 
-const CHIPS: ("all" | EbookCategory)[] = ["all", "maths", "physical", "vocational", "cs", "life"];
-
 function Page() {
   const navigate = useNavigate();
   const [manuals, setManuals] = useState<Ebook[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [chip, setChip] = useState<(typeof CHIPS)[number]>("all");
+  const [chip, setChip] = useState<"all" | EbookCategory>("all");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -113,15 +110,12 @@ function Page() {
         }
         const res = await api.get<{ manuals: BackendManualItem[] }>("/api/v1/app/manuals");
         if (active) {
-          if (res && Array.isArray(res.manuals) && res.manuals.length > 0) {
-            setManuals(res.manuals.map(adaptEbook));
-          } else {
-            setManuals(ebooks);
-          }
+          const remote = Array.isArray(res?.manuals) ? res.manuals.map(adaptEbook) : [];
+          setManuals(remote.length > 0 ? remote : seedFallbackEnabled() ? ebooks : []);
         }
       } catch (err: unknown) {
         if (active) {
-          if (mockState.library.list !== "empty") {
+          if (seedFallbackEnabled()) {
             setManuals(ebooks);
           } else {
             setError(err instanceof Error ? err.message : "Failed to load manuals catalogue");
@@ -138,6 +132,11 @@ function Page() {
     };
   }, []);
 
+  const presentCategories = Array.from(
+    new Set(manuals.map((b) => b.category).filter(Boolean)),
+  ) as EbookCategory[];
+  const chips: Array<"all" | EbookCategory> = ["all", ...presentCategories];
+
   const list = manuals.filter(
     (b) =>
       (chip === "all" || b.category === chip) &&
@@ -146,46 +145,45 @@ function Page() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <PageHeading
-        text="Living Interactive Textbooks"
-        context="Explore interactive curriculum textbooks with synchronized multi-lingual audiobooks, dynamic concept check stages, and assistive reading tools."
+        text="eBooks"
+        context="Open a manual to read with audiobook and concept checks when available."
       />
 
-      {/* Filter and Search Bar */}
       <div className="flex flex-col gap-4 tablet:flex-row tablet:items-center tablet:justify-between">
         <div role="group" aria-label="Filter textbooks by subject" className="flex flex-wrap gap-2">
-          {CHIPS.map((c) => (
+          {chips.map((c) => (
             <button
               key={c}
               type="button"
               aria-pressed={chip === c}
               onClick={() => setChip(c)}
-              className={`min-h-10 rounded-pill px-4 text-xs font-semibold transition-all ${
+              className={`min-h-10 rounded-control px-3 text-xs font-semibold transition-all border ${
                 chip === c
-                  ? "bg-secondary text-white shadow-xs"
-                  : "bg-surface border border-slate-200 text-slate-700 hover:bg-slate-100"
+                  ? "bg-secondary text-white border-secondary"
+                  : "bg-surface border-border text-ink-muted hover:text-ink"
               }`}
             >
-              {c === "all" ? "All Subjects" : CATEGORY_LABELS[c]}
+              {c === "all" ? "All" : CATEGORY_LABELS[c]}
             </button>
           ))}
         </div>
 
         <div className="relative w-full tablet:max-w-xs">
           <label htmlFor="ebook-search" className="sr-only">
-            Search Textbooks
+            Search textbooks
           </label>
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-ink-muted">
-            <Search size={16} />
+            <Search size={16} aria-hidden />
           </div>
           <input
             id="ebook-search"
             type="search"
-            placeholder="Search by title or topic..."
+            placeholder="Search by title or topic…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="min-h-10 w-full rounded-pill border border-slate-300 bg-surface pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-500 focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20"
+            className={DESIGN_PRESETS.input + " pl-9"}
           />
         </div>
       </div>
@@ -199,33 +197,30 @@ function Page() {
       ) : manuals.length === 0 ? (
         <EmptyState title={s("empty")} help={s("emptyHelp")} />
       ) : list.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-surface p-8 text-center text-sm text-slate-600">
-          No textbooks matched your filter query.
-        </div>
+        <EmptyState title="No matches" help="Try another subject filter or search term." />
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((b) => {
-            const pct = b.currentPage ? Math.round((b.currentPage / b.pages) * 100) : 0;
-            const chapters = b.chaptersCount || 4;
+            const pct = b.currentPage && b.pages ? Math.round((b.currentPage / b.pages) * 100) : 0;
+            const chapters = b.chaptersCount;
             const style = COVER_STYLES[b.cover] || COVER_STYLES.accent;
             return (
               <div
                 key={b.id}
-                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-xs transition hover:border-secondary/50 hover:shadow-md"
+                className={`${DESIGN_PRESETS.card} group flex flex-col justify-between overflow-hidden p-0 hover:border-secondary/40 transition-colors`}
               >
-                {/* Book Cover Banner - Clean, High-Contrast Pastel Academic Palette */}
-                <div className={`relative p-5 ${style.bg}`}>
+                <div className={`relative p-4 ${style.bg}`}>
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-mono font-bold ${style.badge}`}
-                    >
-                      {b.subjectCode || "EDV-LIB"}
+                    <span className={`rounded-control px-2 py-0.5 font-mono font-bold ${style.badge}`}>
+                      {CATEGORY_LABELS[b.category] || b.subjectCode || "Manual"}
                     </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${style.badge}`}
-                    >
-                      <Headphones size={12} className={style.iconColor} /> Audiobook
-                    </span>
+                    {b.hasAudiobook ? (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-control px-2 py-0.5 text-xs font-bold ${style.badge}`}
+                      >
+                        <Headphones size={12} className={style.iconColor} aria-hidden /> Audio
+                      </span>
+                    ) : null}
                   </div>
 
                   <h3
@@ -234,20 +229,26 @@ function Page() {
                     {b.title}
                   </h3>
 
-                  <p className={`mt-1 text-xs line-clamp-1 font-semibold ${style.subtext}`}>
-                    {b.author || "EdVidura Academic Faculty"}
-                  </p>
+                  {b.author ? (
+                    <p className={`mt-1 text-xs line-clamp-1 font-semibold ${style.subtext}`}>
+                      {b.author}
+                    </p>
+                  ) : null}
 
                   <div
-                    className={`mt-4 flex items-center justify-between text-xs font-semibold ${style.subtext}`}
+                    className={`mt-3 flex items-center gap-3 text-xs font-semibold ${style.subtext}`}
                   >
-                    <span className="flex items-center gap-1">
-                      <Layers size={13} className={style.iconColor} /> {chapters} Chapters
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock size={13} className={style.iconColor} /> ~{Math.round(b.pages * 0.75)}{" "}
-                      mins
-                    </span>
+                    {chapters != null ? (
+                      <span className="flex items-center gap-1">
+                        <Layers size={13} className={style.iconColor} aria-hidden /> {chapters}{" "}
+                        chapters
+                      </span>
+                    ) : null}
+                    {b.pages ? (
+                      <span className="flex items-center gap-1">
+                        <BookOpen size={13} className={style.iconColor} aria-hidden /> {b.pages} pages
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 

@@ -17,7 +17,7 @@ export function LanguageSelector({ className = "" }: { className?: string }) {
         id="edvidura-lang-select"
         value={locale}
         onChange={(e) => setLocale(e.target.value as Locale)}
-        className="rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink shadow-sm hover:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+        className="min-w-0 flex-1 rounded-control border border-border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink shadow-card hover:border-teal-500"
         title="Select Interface and Voice Language"
       >
         {SUPPORTED_LOCALES.map((l) => (

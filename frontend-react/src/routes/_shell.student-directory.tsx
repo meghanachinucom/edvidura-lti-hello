@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { PlusCircle, Users, BookOpen, RefreshCw, Send } from "lucide-react";
+import { PlusCircle, Users, BookOpen, RefreshCw, Send, X } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
@@ -8,12 +8,15 @@ import { DataTable, type Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AccessUnavailable } from "@/components/shared/AccessUnavailable";
 import { StatusBanner } from "@/components/shared/StatusBanner";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
 import type { BackendClassRoster } from "@/lib/adapters";
 import { learners } from "@/data/people";
 import { classAttempts, myAttempts } from "@/data/attempts";
 import { mockState } from "@/data/mockState";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-18 Learner directory, Study Groups, and Group Assignments Hub.
 export const Route = createFileRoute("/_shell/student-directory")({
@@ -53,18 +56,138 @@ interface DirectoryStudent {
 }
 
 const mockDirectoryStudents: DirectoryStudent[] = [
-  { id: "stu-1", name: "Alice Nguyen", studentCode: "STU-006", progressPct: 92, lessonsDone: "3/3", quizAvg: 95, masteryTier: "Advanced", status: "Excelling", lastActive: "10 mins ago" },
-  { id: "stu-2", name: "Bob Smith", studentCode: "STU-007", progressPct: 78, lessonsDone: "2/3", quizAvg: 80, masteryTier: "Proficient", status: "Active", lastActive: "1 hour ago" },
-  { id: "stu-3", name: "Carlos Vega", studentCode: "STU-008", progressPct: 85, lessonsDone: "3/3", quizAvg: 88, masteryTier: "Proficient", status: "Active", lastActive: "35 mins ago" },
-  { id: "stu-4", name: "Deepa Nair", studentCode: "STU-009", progressPct: 62, lessonsDone: "1/3", quizAvg: 65, masteryTier: "Developing", status: "Needs Focus", lastActive: "2 hours ago" },
-  { id: "stu-5", name: "Elena Rostova", studentCode: "STU-010", progressPct: 95, lessonsDone: "3/3", quizAvg: 98, masteryTier: "Advanced", status: "Excelling", lastActive: "5 mins ago" },
-  { id: "stu-6", name: "Farhan Ali", studentCode: "STU-011", progressPct: 70, lessonsDone: "2/3", quizAvg: 74, masteryTier: "Proficient", status: "Active", lastActive: "3 hours ago" },
-  { id: "stu-7", name: "Grace Hopper", studentCode: "STU-012", progressPct: 98, lessonsDone: "3/3", quizAvg: 100, masteryTier: "Advanced", status: "Excelling", lastActive: "Just now" },
-  { id: "stu-8", name: "Harish Patel", studentCode: "STU-013", progressPct: 65, lessonsDone: "2/3", quizAvg: 68, masteryTier: "Developing", status: "Needs Focus", lastActive: "Yesterday" },
-  { id: "stu-9", name: "Isha Sharma", studentCode: "STU-014", progressPct: 88, lessonsDone: "3/3", quizAvg: 90, masteryTier: "Proficient", status: "Active", lastActive: "4 hours ago" },
-  { id: "stu-10", name: "John Davis", studentCode: "STU-015", progressPct: 58, lessonsDone: "1/3", quizAvg: 60, masteryTier: "Developing", status: "Needs Focus", lastActive: "2 days ago" },
-  { id: "stu-11", name: "Kavya Reddy", studentCode: "STU-016", progressPct: 94, lessonsDone: "3/3", quizAvg: 96, masteryTier: "Advanced", status: "Excelling", lastActive: "15 mins ago" },
-  { id: "stu-12", name: "Liam O'Connor", studentCode: "STU-017", progressPct: 82, lessonsDone: "2/3", quizAvg: 85, masteryTier: "Proficient", status: "Active", lastActive: "6 hours ago" },
+  {
+    id: "stu-1",
+    name: "Alice Nguyen",
+    studentCode: "STU-006",
+    progressPct: 92,
+    lessonsDone: "3/3",
+    quizAvg: 95,
+    masteryTier: "Advanced",
+    status: "Excelling",
+    lastActive: "10 mins ago",
+  },
+  {
+    id: "stu-2",
+    name: "Bob Smith",
+    studentCode: "STU-007",
+    progressPct: 78,
+    lessonsDone: "2/3",
+    quizAvg: 80,
+    masteryTier: "Proficient",
+    status: "Active",
+    lastActive: "1 hour ago",
+  },
+  {
+    id: "stu-3",
+    name: "Carlos Vega",
+    studentCode: "STU-008",
+    progressPct: 85,
+    lessonsDone: "3/3",
+    quizAvg: 88,
+    masteryTier: "Proficient",
+    status: "Active",
+    lastActive: "35 mins ago",
+  },
+  {
+    id: "stu-4",
+    name: "Deepa Nair",
+    studentCode: "STU-009",
+    progressPct: 62,
+    lessonsDone: "1/3",
+    quizAvg: 65,
+    masteryTier: "Developing",
+    status: "Needs Focus",
+    lastActive: "2 hours ago",
+  },
+  {
+    id: "stu-5",
+    name: "Elena Rostova",
+    studentCode: "STU-010",
+    progressPct: 95,
+    lessonsDone: "3/3",
+    quizAvg: 98,
+    masteryTier: "Advanced",
+    status: "Excelling",
+    lastActive: "5 mins ago",
+  },
+  {
+    id: "stu-6",
+    name: "Farhan Ali",
+    studentCode: "STU-011",
+    progressPct: 70,
+    lessonsDone: "2/3",
+    quizAvg: 74,
+    masteryTier: "Proficient",
+    status: "Active",
+    lastActive: "3 hours ago",
+  },
+  {
+    id: "stu-7",
+    name: "Grace Hopper",
+    studentCode: "STU-012",
+    progressPct: 98,
+    lessonsDone: "3/3",
+    quizAvg: 100,
+    masteryTier: "Advanced",
+    status: "Excelling",
+    lastActive: "Just now",
+  },
+  {
+    id: "stu-8",
+    name: "Harish Patel",
+    studentCode: "STU-013",
+    progressPct: 65,
+    lessonsDone: "2/3",
+    quizAvg: 68,
+    masteryTier: "Developing",
+    status: "Needs Focus",
+    lastActive: "Yesterday",
+  },
+  {
+    id: "stu-9",
+    name: "Isha Sharma",
+    studentCode: "STU-014",
+    progressPct: 88,
+    lessonsDone: "3/3",
+    quizAvg: 90,
+    masteryTier: "Proficient",
+    status: "Active",
+    lastActive: "4 hours ago",
+  },
+  {
+    id: "stu-10",
+    name: "John Davis",
+    studentCode: "STU-015",
+    progressPct: 58,
+    lessonsDone: "1/3",
+    quizAvg: 60,
+    masteryTier: "Developing",
+    status: "Needs Focus",
+    lastActive: "2 days ago",
+  },
+  {
+    id: "stu-11",
+    name: "Kavya Reddy",
+    studentCode: "STU-016",
+    progressPct: 94,
+    lessonsDone: "3/3",
+    quizAvg: 96,
+    masteryTier: "Advanced",
+    status: "Excelling",
+    lastActive: "15 mins ago",
+  },
+  {
+    id: "stu-12",
+    name: "Liam O'Connor",
+    studentCode: "STU-017",
+    progressPct: 82,
+    lessonsDone: "2/3",
+    quizAvg: 85,
+    masteryTier: "Proficient",
+    status: "Active",
+    lastActive: "6 hours ago",
+  },
 ];
 
 const allRows: any[] = mockDirectoryStudents;
@@ -74,8 +197,12 @@ function Page() {
   const [activeTab, setActiveTab] = useState<"directory" | "groups" | "assignments">("directory");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState<"all" | "Active" | "Needs Focus" | "Excelling">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "Active" | "Needs Focus" | "Excelling">(
+    "all",
+  );
   const [selectedStudent, setSelectedStudent] = useState<DirectoryStudent | null>(null);
+  const studentDrawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(studentDrawerRef, Boolean(selectedStudent), () => setSelectedStudent(null));
   const [remoteRows, setRemoteRows] = useState<any[] | null>(null);
 
   // Groups state
@@ -106,31 +233,65 @@ function Page() {
           setLiveAssignments(list);
         }
       })
-      .catch(() => { });
+      .catch(() => {});
   };
 
   const loadDirectory = () => {
-    api
-      .get<BackendClassRoster[]>("/api/v1/app/classes")
-      .then((res) => {
-        if (Array.isArray(res) && res.length > 0) {
-          const students: Row[] = [];
-          for (const c of res) {
-            for (const item of c.students || []) {
-              students.push({
-                id: item.student_code || item.name,
-                name: item.name,
-                attempts: 1,
-                average: 85,
-              });
-            }
-          }
-          if (students.length > 0) {
-            setRemoteRows(students);
+    Promise.all([
+      api.get<{ students?: any[] }>("/api/v1/app/students").catch(() => null),
+      api.get<any>("/api/v1/app/classes").catch(() => null),
+    ])
+      .then(([studentsRes, classesRes]) => {
+        const fromStudents: DirectoryStudent[] = Array.isArray(studentsRes?.students)
+          ? studentsRes!.students.map((s: any, idx: number) => {
+              const rawStatus = String(s.status || "Active");
+              const status: DirectoryStudent["status"] =
+                rawStatus === "Needs Focus" || rawStatus === "Excelling" ? rawStatus : "Active";
+              return {
+                id: s.id || s.student_code || `stu-${idx}`,
+                name: s.name || s.display_name || "Learner",
+                studentCode: s.student_code || s.code || s.id || `STU-${idx}`,
+                progressPct: Number(s.progress_pct ?? s.progress ?? 0),
+                lessonsDone: s.lessons_done || s.lessonsDone || "—",
+                quizAvg: Number(s.quiz_avg ?? s.average ?? 0),
+                masteryTier: s.mastery_tier || s.tier || "Developing",
+                status,
+                lastActive: s.last_active || s.lastActive || "—",
+              };
+            })
+          : [];
+
+        if (fromStudents.length > 0) {
+          setRemoteRows(fromStudents);
+          return;
+        }
+
+        const classes = Array.isArray(classesRes)
+          ? classesRes
+          : Array.isArray(classesRes?.classes)
+            ? classesRes.classes
+            : [];
+        const fromClasses: DirectoryStudent[] = [];
+        for (const c of classes as BackendClassRoster[]) {
+          for (const item of c.students || []) {
+            fromClasses.push({
+              id: item.student_code || item.name,
+              name: item.name,
+              studentCode: item.student_code || item.name,
+              progressPct: 0,
+              lessonsDone: "—",
+              quizAvg: 0,
+              masteryTier: "Developing",
+              status: "Active",
+              lastActive: "—",
+            });
           }
         }
+        setRemoteRows(fromClasses);
       })
-      .catch(() => { });
+      .catch(() => {
+        setRemoteRows(seedFallbackEnabled() ? null : []);
+      });
   };
 
   const loadGroups = () => {
@@ -143,7 +304,7 @@ function Page() {
           if (Array.isArray(res.assignments)) setGroupAssignments(res.assignments);
         }
       })
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => setGroupsLoading(false));
   };
 
@@ -217,17 +378,12 @@ function Page() {
     return <AccessUnavailable back={{ to: "/school-admin", label: t("TC-18.title") }} />;
   }
 
-  const base =
-    remoteRows && remoteRows.length > 0
-      ? [
-        ...remoteRows,
-        ...allRows.filter(
-          (a) => !remoteRows.some((r) => r.name.toLowerCase() === a.name.toLowerCase()),
-        ),
-      ]
-      : mockState.teacher.directory === "empty"
+  const directoryStudents: DirectoryStudent[] =
+    remoteRows !== null
+      ? (remoteRows as DirectoryStudent[])
+      : mockState.teacher.directory === "empty" || !seedFallbackEnabled()
         ? []
-        : allRows;
+        : mockDirectoryStudents;
 
   const syncNrps = async () => {
     setNrpsSyncing(true);
@@ -241,15 +397,25 @@ function Page() {
         setNrpsStatus(`NRPS Synced: ${res.member_count} Members Matched`);
         loadDirectory();
       }
-    } catch {
-      setNrpsStatus("NRPS Synced: 6 Members Matched (Class 8)");
+    } catch (err: any) {
+      setNrpsStatus(
+        seedFallbackEnabled()
+          ? "NRPS Synced: 6 Members Matched (Class 8)"
+          : err?.message || "NRPS sync failed",
+      );
     } finally {
       setNrpsSyncing(false);
     }
   };
 
   const needle = q.trim().toLowerCase();
-  const rows = base.filter((r) => !needle || r.name.toLowerCase().includes(needle));
+  const rows = directoryStudents.filter(
+    (r) =>
+      (!needle ||
+        r.name.toLowerCase().includes(needle) ||
+        r.studentCode.toLowerCase().includes(needle)) &&
+      (statusFilter === "all" || r.status === statusFilter),
+  );
 
   const tabItems: PillTab[] = [
     { id: "directory", label: "Student Directory", onSelect: () => setActiveTab("directory") },
@@ -262,7 +428,7 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <PageHeading text={s("title")} />
@@ -314,10 +480,11 @@ function Page() {
                     setStatusFilter(st);
                     setPage(1);
                   }}
-                  className={`px-3 py-1.5 rounded-full font-bold transition-all ${statusFilter === st
-                    ? "bg-secondary text-white shadow-xs"
-                    : "bg-surface border border-border text-ink-muted hover:border-secondary hover:text-ink"
-                    }`}
+                  className={`px-3 py-1.5 rounded-full font-bold transition-all ${
+                    statusFilter === st
+                      ? "bg-secondary text-white shadow-xs"
+                      : "bg-surface border border-border text-ink-muted hover:border-secondary hover:text-ink"
+                  }`}
                 >
                   {st === "all" ? "All Students" : st}
                 </button>
@@ -327,97 +494,106 @@ function Page() {
 
           {/* High-Signal Roster Table */}
           {(() => {
-            const filtered = mockDirectoryStudents.filter((st) => {
-              const matchesQ =
-                !q.trim() ||
-                st.name.toLowerCase().includes(q.trim().toLowerCase()) ||
-                st.studentCode.toLowerCase().includes(q.trim().toLowerCase());
-              const matchesStatus = statusFilter === "all" || st.status === statusFilter;
-              return matchesQ && matchesStatus;
-            });
+            const filtered = rows;
             const pageSize = 8;
             const totalPages = Math.ceil(filtered.length / pageSize) || 1;
             const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
+            const directoryColumns: Column<DirectoryStudent>[] = [
+              {
+                key: "student",
+                header: "Student",
+                cell: (st) => (
+                  <span>
+                    <span className="block font-heading font-bold text-sm text-ink">{st.name}</span>
+                    <span className="block font-mono text-[11px] text-ink-muted">
+                      {st.studentCode}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "progress",
+                header: "Progress",
+                cell: (st) => (
+                  <span className="block min-w-28">
+                    <span className="block text-xs font-semibold mb-1">{st.progressPct}%</span>
+                    <span className="block h-1.5 w-full rounded-full bg-border overflow-hidden">
+                      <span
+                        className="block h-full bg-secondary rounded-full"
+                        style={{ width: `${st.progressPct}%` }}
+                      />
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "lessons",
+                header: "Lessons",
+                cell: (st) => <span className="font-mono text-xs">{st.lessonsDone}</span>,
+              },
+              {
+                key: "quiz",
+                header: "Quiz avg",
+                cell: (st) => <span className="font-heading font-bold text-sm">{st.quizAvg}%</span>,
+              },
+              {
+                key: "tier",
+                header: "Mastery",
+                cell: (st) => (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink">
+                    <span aria-hidden>
+                      {st.masteryTier === "Advanced"
+                        ? "●●●"
+                        : st.masteryTier === "Proficient"
+                          ? "●●○"
+                          : "●○○"}
+                    </span>
+                    {st.masteryTier}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                cell: (st) => (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <span aria-hidden>
+                      {st.status === "Needs Focus" ? "!" : st.status === "Excelling" ? "★" : "•"}
+                    </span>
+                    {st.status}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                cell: (st) => (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudent(st)}
+                    className={DESIGN_PRESETS.btnPrimary + " text-xs py-1 px-3"}
+                  >
+                    View details
+                  </button>
+                ),
+              },
+            ];
+
             return (
               <div className="space-y-4">
-                <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-sunken text-ink font-bold border-b border-border">
-                      <tr>
-                        <th className="p-3.5">Student Name & ID</th>
-                        <th className="p-3.5">Curriculum Progress</th>
-                        <th className="p-3.5">Lessons Done</th>
-                        <th className="p-3.5">Quiz Average</th>
-                        <th className="p-3.5">Mastery Tier</th>
-                        <th className="p-3.5">Status</th>
-                        <th className="p-3.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border text-ink">
-                      {paged.map((st) => (
-                        <tr key={st.id} className="hover:bg-page-bg/60 transition-colors">
-                          <td className="p-3.5">
-                            <div className="font-heading font-bold text-sm text-ink">{st.name}</div>
-                            <div className="font-mono text-[11px] text-ink-muted">{st.studentCode}</div>
-                          </td>
-                          <td className="p-3.5 min-w-36">
-                            <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                              <span>{st.progressPct}%</span>
-                            </div>
-                            <div className="w-full h-1.5 rounded-full bg-border overflow-hidden">
-                              <div
-                                className="h-full bg-secondary rounded-full"
-                                style={{ width: `${st.progressPct}%` }}
-                              />
-                            </div>
-                          </td>
-                          <td className="p-3.5 font-bold font-mono text-xs">{st.lessonsDone}</td>
-                          <td className="p-3.5">
-                            <span className="font-heading font-extrabold text-sm text-ink">{st.quizAvg}%</span>
-                          </td>
-                          <td className="p-3.5">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.masteryTier === "Advanced"
-                                ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                                : st.masteryTier === "Proficient"
-                                  ? "bg-teal-100 text-teal-800 border-teal-300"
-                                  : "bg-amber-100 text-amber-800 border-amber-300"
-                                }`}
-                            >
-                              {st.masteryTier}
-                            </span>
-                          </td>
-                          <td className="p-3.5">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.status === "Excelling"
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : st.status === "Active"
-                                  ? "bg-secondary/10 text-secondary border-secondary/20"
-                                  : "bg-rose-50 text-rose-800 border-rose-200"
-                                }`}
-                            >
-                              <span
-                                className={`size-1.5 rounded-full ${st.status === "Needs Focus" ? "bg-rose-500" : "bg-emerald-500"
-                                  }`}
-                              />
-                              <span>{st.status}</span>
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedStudent(st)}
-                              className="btn-primary py-1 px-3 text-xs font-bold rounded-lg shadow-2xs"
-                            >
-                              View Details
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  caption="Student directory"
+                  columns={directoryColumns}
+                  rows={paged}
+                  rowKey={(st) => st.id}
+                  empty={
+                    <EmptyState
+                      title="No students match"
+                      help="Try another search or status filter."
+                    />
+                  }
+                />
 
                 {/* Pagination Controls */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-semibold text-ink-muted px-1">
@@ -457,28 +633,42 @@ function Page() {
       {/* Student Performance Drawer */}
       {selectedStudent && (
         <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+          <button
+            type="button"
+            className="fixed inset-0 bg-ink/40"
             onClick={() => setSelectedStudent(null)}
-            aria-hidden="true"
+            aria-label="Close student profile overlay"
           />
-          <div className="relative z-10 w-full max-w-md bg-surface border-l border-border h-full shadow-2xl flex flex-col p-6 space-y-5 overflow-y-auto">
+          <div
+            ref={studentDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="directory-student-drawer-title"
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-md bg-surface border-l border-border h-full shadow-xl flex flex-col p-6 space-y-5 overflow-y-auto outline-none"
+          >
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>
                 <span className="text-xs uppercase font-bold tracking-wider text-secondary">
                   Student Performance Profile
                 </span>
-                <h3 className="text-lg font-heading font-extrabold text-ink">
+                <h3
+                  id="directory-student-drawer-title"
+                  className="text-lg font-heading font-extrabold text-ink"
+                >
                   {selectedStudent.name}
                 </h3>
-                <span className="font-mono text-xs text-ink-muted">{selectedStudent.studentCode} · Class 8 (RHS-C08)</span>
+                <span className="font-mono text-xs text-ink-muted">
+                  {selectedStudent.studentCode} · Class 8 (RHS-C08)
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedStudent(null)}
-                className="text-ink-muted hover:text-ink text-xl font-bold p-1 rounded-lg"
+                className="rounded-control p-1 text-ink-muted hover:text-ink"
+                aria-label="Close profile"
               >
-                &times;
+                <X size={18} aria-hidden />
               </button>
             </div>
 
@@ -486,11 +676,15 @@ function Page() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-xl bg-surface-sunken border border-border">
                   <span className="text-ink-muted block text-[11px]">Quiz Average</span>
-                  <span className="font-heading font-extrabold text-xl text-ink">{selectedStudent.quizAvg}%</span>
+                  <span className="font-heading font-extrabold text-xl text-ink">
+                    {selectedStudent.quizAvg}%
+                  </span>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-sunken border border-border">
                   <span className="text-ink-muted block text-[11px]">Mastery Standing</span>
-                  <span className="font-heading font-bold text-sm text-secondary">{selectedStudent.masteryTier}</span>
+                  <span className="font-heading font-bold text-sm text-secondary">
+                    {selectedStudent.masteryTier}
+                  </span>
                 </div>
               </div>
 
@@ -500,28 +694,36 @@ function Page() {
                   <span>{selectedStudent.progressPct}%</span>
                 </div>
                 <div className="h-2 w-full bg-border rounded-full overflow-hidden">
-                  <div className="h-full bg-secondary rounded-full" style={{ width: `${selectedStudent.progressPct}%` }} />
+                  <div
+                    className="h-full bg-secondary rounded-full"
+                    style={{ width: `${selectedStudent.progressPct}%` }}
+                  />
                 </div>
-                <p className="text-ink-muted text-[11px]">Completed {selectedStudent.lessonsDone} chapters with active telemetry.</p>
+                <p className="text-ink-muted text-[11px]">
+                  Completed {selectedStudent.lessonsDone} chapters with active telemetry.
+                </p>
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-border">
-                <h4 className="font-bold text-ink">Recent Formative Checks</h4>
-                <div className="space-y-1.5">
-                  <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
-                    <span>Linear Balance Checkpoint</span>
-                    <span className="font-bold text-emerald-700">100% (Passed)</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
-                    <span>Double-Blind Peer Review</span>
-                    <span className="font-bold text-secondary">28/30 pts</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
-                    <span>Variables Diagnostic</span>
-                    <span className="font-bold text-ink">Level 3 (Proficient)</span>
+              {/* Sample formative checks; not loaded per student yet. */}
+              {seedFallbackEnabled() && (
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <h4 className="font-bold text-ink">Recent Formative Checks</h4>
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
+                      <span>Linear Balance Checkpoint</span>
+                      <span className="font-bold text-emerald-700">100% (Passed)</span>
+                    </div>
+                    <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
+                      <span>Double-Blind Peer Review</span>
+                      <span className="font-bold text-secondary">28/30 pts</span>
+                    </div>
+                    <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
+                      <span>Variables Diagnostic</span>
+                      <span className="font-bold text-ink">Level 3 (Proficient)</span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               <div className="pt-4 border-t border-border">
                 <button

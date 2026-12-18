@@ -30,26 +30,28 @@ export function DataTable<T>({
   }
   return (
     <div>
-      <table className="hidden w-full border-collapse bg-surface text-left tablet:table">
-        <caption className="mb-2 text-left font-medium text-ink">{caption}</caption>
+      <table className="hidden w-full border-separate border-spacing-0 overflow-hidden rounded-surface border border-border bg-surface text-left shadow-card tablet:table">
+        <caption className="border-b border-border bg-surface px-4 py-3 text-left font-heading font-bold text-ink">
+          {caption}
+        </caption>
         <thead>
           <tr>
             {columns.map((c) => (
               <th
                 key={c.key}
                 scope="col"
-                className="border-b-2 border-border-control px-3 py-2 text-sm font-semibold text-ink-muted"
+                className="border-b border-border px-4 py-3 text-ink-muted"
               >
                 {c.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="[&>tr:last-child>td]:border-b-0">
           {rows.map((r) => (
-            <tr key={rowKey(r)} className="border-b border-border">
+            <tr key={rowKey(r)} className="hover:bg-page-bg">
               {columns.map((c) => (
-                <td key={c.key} className="px-3 py-3 align-top text-ink">
+                <td key={c.key} className="border-b border-border px-4 py-3 align-top text-ink">
                   {c.cell(r)}
                 </td>
               ))}
@@ -61,7 +63,10 @@ export function DataTable<T>({
         <p className="mb-2 font-medium text-ink">{caption}</p>
         <ul className="space-y-3">
           {rows.map((r) => (
-            <li key={rowKey(r)} className="rounded-surface border border-border bg-surface p-3">
+            <li
+              key={rowKey(r)}
+              className="rounded-surface border border-border bg-surface p-4 shadow-card"
+            >
               <dl className="space-y-1">
                 {columns.map((c) => (
                   <div key={c.key} className="flex flex-wrap gap-x-1">

@@ -1,12 +1,10 @@
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   Activity,
-  BarChart3,
-  BookOpen,
   Building2,
+  ChevronDown,
   ClipboardCheck,
-  ClipboardList,
   FileText,
   GraduationCap,
   Library,
@@ -14,12 +12,7 @@ import {
   ListChecks,
   Menu,
   MessageCircle,
-  Radio,
-  School,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
-  Users,
+  Route,
   Video,
   X,
   LogOut,
@@ -27,58 +20,136 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { t, useLocale } from "@/i18n";
-import { roleNavItems } from "@/data/nav";
+import { isNavItemActive, roleMoreNav, rolePrimaryNav, type NavItem } from "@/data/nav";
 import { useRole } from "@/components/shell/RoleContext";
 import { LanguageSelector } from "@/components/shared/VoiceControls";
+import {
+  BrandLogo,
+  BrandMark,
+  IconBlocks,
+  IconBook,
+  IconCap,
+  IconChart,
+  IconChevron,
+  IconCog,
+  IconCube,
+  IconHome,
+  IconLink,
+  IconQuiz,
+  IconShield,
+  IconSpark,
+  IconUsers,
+} from "@/components/brand";
 
-const routeIcons: Record<string, LucideIcon> = {
-  "/lessons": BookOpen,
-  "/active-quizzes": ClipboardList,
+type NavIcon = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+
+/** Approved brand icons for the core routes; lucide (same 1.75 stroke) for the long tail. */
+const routeIcons: Record<string, NavIcon | LucideIcon> = {
+  "/home": IconHome,
+  "/lessons": IconBook,
+  "/active-quizzes": IconQuiz,
   "/learn/gap": ListChecks,
   "/learn/coach": MessageCircle,
   "/learn/flashcards": ClipboardCheck,
   "/learn/micro": Video,
   "/manuals": Library,
-  "/learn/analytics": BarChart3,
+  "/learn/analytics": IconChart,
   "/learn/activity": Activity,
+  "/xr-store": IconCube,
   "/teacher/attempts": ClipboardCheck,
+  "/practice-journey": Route,
   "/teacher/content": FileText,
-  "/teacher/analytics": BarChart3,
+  "/teacher/analytics": IconChart,
   "/teacher/activity": Activity,
   "/teacher/manuals": Library,
-  "/lti-integration": Radio,
-  "/teacher/ai": Sparkles,
+  "/teacher/studio": Video,
+  "/lti-integration": IconLink,
+  "/teacher/ai": IconSpark,
   "/teacher/coach/insights": Lightbulb,
   "/teacher/coach/shortcuts": MessageCircle,
   "/teacher/skills": GraduationCap,
-  "/teacher/sme": ShieldCheck,
+  "/teacher/sme": IconShield,
   "/teacher/dct": Video,
-  "/student-directory": Users,
+  "/student-directory": IconUsers,
   "/institutions": Building2,
-  "/school-admin": School,
-  "/school-admin/teachers": GraduationCap,
-  "/school-admin/classes": Users,
-  "/school-admin/students": Users,
-  "/school-admin/analytics": BarChart3,
+  "/school-admin": IconHome,
+  "/school-admin/teachers": IconUsers,
+  "/school-admin/classes": IconCap,
+  "/school-admin/students": IconUsers,
+  "/school-admin/analytics": IconChart,
   "/school-admin/activity": Activity,
-  "/institution-detail": Settings2,
+  "/institution-detail": IconCog,
+  "/blocks": IconBlocks,
 };
+
+function NavLink({
+  item,
+  selected,
+  onNavigate,
+}: {
+  item: NavItem;
+  selected: boolean;
+  onNavigate: () => void;
+}) {
+  const Icon = routeIcons[item.to] ?? FileText;
+  return (
+    <Link
+      to={item.to}
+      data-nav
+      data-selected={selected ? "true" : "false"}
+      activeOptions={{ exact: true }}
+      aria-current={selected ? "page" : undefined}
+      title={t(item.labelKey)}
+      onClick={onNavigate}
+      className="sb-link group tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-3"
+    >
+      <Icon
+        aria-hidden
+        size={20}
+        strokeWidth={1.75}
+        className={`shrink-0 ${selected ? "opacity-100" : "opacity-85"}`}
+      />
+      <span className="tablet:hidden desktop:inline">{t(item.labelKey)}</span>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-control bg-ink px-3 py-2 text-xs text-white shadow-md tablet:group-hover:block tablet:group-focus-visible:block desktop:hidden"
+      >
+        {t(item.labelKey)}
+      </span>
+    </Link>
+  );
+}
+
+function initialsOf(value: string | undefined): string {
+  const parts = (value ?? "")
+    .trim()
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "EV";
+  const first = parts[0] ?? "";
+  const last = parts[parts.length - 1] ?? "";
+  if (parts.length === 1) return first.slice(0, 2).toUpperCase();
+  return ((first[0] ?? "") + (last[0] ?? "")).toUpperCase();
+}
 
 export function TopNav() {
   useLocale();
   const { session, signOut, role } = useRole();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const navItems = roleNavItems[role];
-  const active = [...navItems]
-    .filter(({ to }) => pathname === to || pathname.startsWith(`${to}/`))
-    .sort((a, b) => b.to.length - a.to.length)[0];
+  const primary = rolePrimaryNav[role];
+  const more = roleMoreNav[role];
+  const moreActive = more.some((item) => isNavItemActive(pathname, item.to));
+  const [moreOpen, setMoreOpen] = useState(moreActive);
+
+  const closeMobile = () => setMobileOpen(false);
+  const roleLabel = t(`roles.${role}`);
 
   return (
     <>
       <button
         type="button"
-        className="fixed left-3 top-3 z-40 inline-flex size-11 items-center justify-center rounded-control border border-border bg-surface text-ink shadow-sm tablet:hidden"
+        className="fixed left-3 top-3 z-40 inline-flex size-11 items-center justify-center rounded-control border border-border bg-surface text-ink shadow-card tablet:hidden"
         aria-label={mobileOpen ? t("sidebar.closeMenu") : t("sidebar.openMenu")}
         aria-expanded={mobileOpen}
         aria-controls="role-navigation"
@@ -89,98 +160,134 @@ export function TopNav() {
       {mobileOpen && (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-ink/40 tablet:hidden"
+          className="fixed inset-0 z-40 bg-teal-950/60 tablet:hidden"
           aria-label={t("sidebar.closeMenu")}
-          onClick={() => setMobileOpen(false)}
+          onClick={closeMobile}
         />
       )}
       <aside
-        className={`${mobileOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-border bg-surface text-ink shadow-sm transition-transform duration-200 tablet:translate-x-0 tablet:w-[72px] desktop:w-60`}
+        className={`${mobileOpen ? "translate-x-0" : "-translate-x-full"} brand-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col transition-transform duration-200 tablet:translate-x-0 tablet:w-[72px] desktop:w-60`}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-gradient-to-r from-teal-50/60 via-surface to-surface px-4 tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-4">
+        <div className="flex shrink-0 items-center justify-between px-[22px] pb-3 pt-5 tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-[22px]">
           <Link
             to="/"
-            onClick={() => setMobileOpen(false)}
-            className="group flex items-center gap-2.5 tablet:hidden desktop:flex"
+            data-nav
+            onClick={closeMobile}
+            className="flex items-center tablet:hidden desktop:flex"
             title="EdVidura"
+            aria-label="EdVidura"
           >
-            <div className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 via-secondary to-teal-800 text-white font-heading font-extrabold text-[15px] shadow-sm ring-2 ring-secondary/25 transition-all duration-200 group-hover:scale-105 group-hover:ring-secondary/40">
-              EV
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="font-heading text-[18px] font-extrabold tracking-tight text-slate-900 group-hover:text-secondary transition-colors leading-none">
-                EdVidura
-              </span>
-              <span className="text-xs font-bold tracking-wider uppercase text-secondary/90 mt-0.5">
-                Learning Platform
-              </span>
-            </div>
+            <BrandLogo markSize={40} wordmarkSize={24} onDark />
           </Link>
           <Link
             to="/"
-            onClick={() => setMobileOpen(false)}
+            data-nav
+            onClick={closeMobile}
             className="hidden tablet:flex desktop:hidden items-center justify-center"
             title="EdVidura"
+            aria-label="EdVidura"
           >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 via-secondary to-teal-800 text-white font-heading font-extrabold text-base shadow-sm ring-2 ring-secondary/25">
-              EV
-            </div>
+            <BrandMark size={40} />
           </Link>
           <button
             type="button"
-            className="inline-flex size-11 items-center justify-center rounded-control text-ink tablet:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-control text-white hover:bg-white/10 tablet:hidden"
             aria-label={t("sidebar.closeMenu")}
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMobile}
           >
             <X aria-hidden size={20} />
           </button>
         </div>
+
+        {session?.className ? (
+          <div className="mx-3.5 mb-3 sb-card flex items-center gap-2.5 p-2.5 tablet:hidden desktop:flex">
+            <span
+              aria-hidden
+              className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-gradient-to-br from-orange-300 to-orange-500 font-heading text-[13px] font-extrabold text-teal-950"
+            >
+              {initialsOf(session.className)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-heading text-[13.5px] font-bold leading-tight text-white">
+                {session.className}
+              </span>
+              <span className="block truncate text-xs text-sidebar-ink/80">{roleLabel}</span>
+            </span>
+            <IconChevron size={18} className="shrink-0 opacity-60" />
+          </div>
+        ) : null}
+
         <nav
           id="role-navigation"
           aria-label={t("nav.primary")}
-          className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2.5 tablet:px-1.5 desktop:px-2.5"
+          className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 tablet:px-3 desktop:px-3.5"
         >
+          <p className="sb-label pt-1 tablet:hidden desktop:block">{t("nav.primarySection")}</p>
           <ul className="space-y-0.5">
-            {navItems.map((item) => {
-              const Icon = routeIcons[item.to] ?? FileText;
-              const selected = active?.to === item.to;
-              return (
-                <li key={item.to}>
-                  <Link
-                    to={item.to}
-                    aria-current={selected ? "page" : undefined}
-                    title={t(item.labelKey)}
-                    onClick={() => setMobileOpen(false)}
-                    className={`group relative flex min-h-[40px] items-center gap-2.5 rounded-lg border-l-[3.5px] px-3 py-1.5 text-[14.5px] leading-snug transition-all duration-150 tablet:justify-center tablet:gap-0 tablet:px-0 desktop:justify-start desktop:gap-2.5 desktop:px-3 ${selected ? "border-l-secondary bg-teal-500/12 font-bold text-teal-900 shadow-xs" : "border-l-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium"}`}
-                  >
-                    <Icon
-                      aria-hidden
-                      size={19}
-                      className={`shrink-0 transition-colors ${selected ? "text-teal-700 stroke-[2.25]" : "text-slate-500 stroke-2 group-hover:text-slate-700"}`}
-                    />
-                    <span className="tablet:hidden desktop:inline">{t(item.labelKey)}</span>
-                    <span
-                      role="tooltip"
-                      className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-control bg-topbar px-3 py-2 text-xs text-white shadow-md tablet:group-hover:block tablet:group-focus-visible:block desktop:hidden"
-                    >
-                      {t(item.labelKey)}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
+            {primary.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  item={item}
+                  selected={isNavItemActive(pathname, item.to)}
+                  onNavigate={closeMobile}
+                />
+              </li>
+            ))}
           </ul>
+
+          {more.length > 0 && (
+            <div className="mt-2">
+              <button
+                type="button"
+                className="sb-label flex w-full min-h-11 items-center justify-between gap-2 rounded-control text-left hover:bg-white/5 tablet:justify-center tablet:px-0 desktop:justify-between desktop:px-3"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((v) => !v)}
+              >
+                <span className="tablet:hidden desktop:inline">{t("nav.moreSection")}</span>
+                <ChevronDown
+                  aria-hidden
+                  size={16}
+                  className={`shrink-0 transition-transform ${moreOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              {moreOpen && (
+                <ul className="space-y-0.5">
+                  {more.map((item) => (
+                    <li key={item.to}>
+                      <NavLink
+                        item={item}
+                        selected={isNavItemActive(pathname, item.to)}
+                        onNavigate={closeMobile}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </nav>
-        <div className="shrink-0 border-t border-border bg-surface p-2.5 tablet:px-1.5 desktop:p-3">
-          <div className="mb-2 px-1 tablet:hidden desktop:block">
-            <LanguageSelector className="w-full justify-between" />
+
+        <div className="shrink-0 border-t border-white/10 p-3 tablet:px-2 desktop:p-3">
+          <div className="mb-2 tablet:hidden desktop:block">
+            <LanguageSelector className="w-full justify-between text-sidebar-ink [&_svg]:text-sidebar-ink" />
           </div>
-          <div className="mb-2.5 px-2 text-[14px] font-bold text-slate-800 tablet:hidden desktop:block">
-            <div className="truncate">{session?.name}</div>
-            <div className="text-xs font-semibold text-slate-500">{t(`roles.${role}`)}</div>
+          <div className="sb-card mb-2 flex items-center gap-2.5 p-2.5 tablet:hidden desktop:flex">
+            <span
+              aria-hidden
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-300 to-teal-600 font-heading text-[13px] font-extrabold text-teal-950"
+            >
+              {initialsOf(session?.name)}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-heading text-[13.5px] font-bold text-white">
+                {session?.name}
+              </span>
+              <span className="block truncate text-xs text-sidebar-ink/80">{roleLabel}</span>
+            </span>
           </div>
           <a
-            className="group relative flex min-h-9 items-center rounded-lg px-2 text-[13.5px] text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-2"
+            data-nav
+            className="sb-link group text-[13px] tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-3"
             title={
               session?.lmsReturnUrl?.includes("localhost:8085")
                 ? t("nav.backToMoodle")
@@ -197,16 +304,13 @@ export function TopNav() {
               window.location.href = dest;
             }}
           >
-            <ArrowLeft aria-hidden size={17} className="hidden tablet:block desktop:hidden" />
+            <ArrowLeft
+              aria-hidden
+              size={18}
+              strokeWidth={1.75}
+              className="hidden tablet:block desktop:hidden"
+            />
             <span className="tablet:hidden desktop:inline">
-              {session?.lmsReturnUrl?.includes("localhost:8085")
-                ? t("nav.backToMoodle")
-                : "Review Portal / Personas"}
-            </span>
-            <span
-              role="tooltip"
-              className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-control bg-topbar px-3 py-2 text-xs text-white shadow-md tablet:group-hover:block tablet:group-focus-visible:block desktop:hidden"
-            >
               {session?.lmsReturnUrl?.includes("localhost:8085")
                 ? t("nav.backToMoodle")
                 : "Review Portal / Personas"}
@@ -214,20 +318,17 @@ export function TopNav() {
           </a>
           <button
             type="button"
-            className="group relative flex min-h-9 w-full items-center rounded-lg px-2 text-left text-[13.5px] text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-2"
+            className="sb-link group w-full text-left text-[13px] tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-3"
             title={t("nav.signOut")}
-            onClick={() => {
-              signOut();
-            }}
+            onClick={() => signOut()}
           >
-            <LogOut aria-hidden size={17} className="hidden tablet:block desktop:hidden" />
+            <LogOut
+              aria-hidden
+              size={18}
+              strokeWidth={1.75}
+              className="hidden tablet:block desktop:hidden"
+            />
             <span className="tablet:hidden desktop:inline">{t("nav.signOut")}</span>
-            <span
-              role="tooltip"
-              className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-control bg-topbar px-3 py-2 text-xs text-white shadow-md tablet:group-hover:block tablet:group-focus-visible:block desktop:hidden"
-            >
-              {t("nav.signOut")}
-            </span>
           </button>
         </div>
       </aside>

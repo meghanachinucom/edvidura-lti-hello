@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/i18n";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { coachExchanges } from "@/data/coach";
 
 export type LiveState = "listening" | "thinking" | "speaking" | "paused";
@@ -62,6 +63,9 @@ function capTwoSentences(text: string): string {
 }
 
 function localCoachReply(question: string): string {
+  if (!seedFallbackEnabled()) {
+    return "The tutor is unavailable right now. Please try again in a moment.";
+  }
   const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, "");
   const n = norm(question);
   const match =

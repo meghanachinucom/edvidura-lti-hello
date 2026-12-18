@@ -51,8 +51,8 @@ export function ProgressRing({
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" className="gradient-accent" />
-          <stop offset="100%" className="gradient-secondary" />
+          <stop offset="0%" stopColor="var(--teal-500)" />
+          <stop offset="100%" stopColor="var(--teal-600)" />
         </linearGradient>
       </defs>
       <circle cx="60" cy="60" r={r} fill="none" stroke="var(--border)" strokeWidth={strokeWidth} />
@@ -73,7 +73,7 @@ export function ProgressRing({
         x="60"
         y={line2 ? 54 : 61}
         textAnchor="middle"
-        style={{ fontFamily: "'Maven Pro', sans-serif" }}
+        style={{ fontFamily: "var(--font-heading)" }}
         className="fill-ink font-heading text-[15px] font-extrabold tracking-tight"
       >
         {line1}
@@ -83,7 +83,7 @@ export function ProgressRing({
           x="60"
           y="72"
           textAnchor="middle"
-          style={{ fontFamily: "'Maven Pro', sans-serif" }}
+          style={{ fontFamily: "var(--font-heading)" }}
           className="fill-ink-muted text-[12px] font-semibold"
         >
           {line2}

@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { t } from "@/i18n";
+import { isNavItemActive } from "@/data/nav";
 
 export interface TabItem {
   to: string;
@@ -14,32 +15,38 @@ export function BottomTabBar({ items, fixed = true }: { items: TabItem[]; fixed?
   return (
     <nav
       aria-label={t("shared.tabs.label")}
-      className={`border-t border-border bg-surface ${fixed ? "fixed inset-x-0 bottom-0 z-30 tablet:hidden" : ""}`}
+      className={`border-t border-border bg-surface/95 backdrop-blur-xs ${fixed ? "fixed inset-x-0 bottom-0 z-30 tablet:hidden" : ""}`}
     >
       <ul
         className="grid"
         style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
       >
         {items.map(({ to, label, icon: Icon }) => {
-          const active = pathname === to;
+          const active = isNavItemActive(pathname, to);
           return (
             <li key={to}>
               <Link
                 to={to}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-15 flex-col items-center justify-center gap-1 px-1.5 text-center transition-all ${active ? "font-bold text-teal-900 bg-teal-500/12 rounded-xl py-1 shadow-xs" : "font-medium text-slate-600 hover:text-slate-900"}`}
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center transition-colors ${
+                  active
+                    ? "font-semibold text-teal-700"
+                    : "font-medium text-ink-muted hover:text-ink"
+                }`}
               >
+                {active && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-accent"
+                  />
+                )}
                 <Icon
                   aria-hidden
                   size={20}
-                  className={active ? "text-teal-700 stroke-[2.25]" : "stroke-2"}
+                  strokeWidth={1.75}
+                  className={active ? "text-secondary" : undefined}
                 />
-                <span
-                  className={`w-full truncate text-[12px] sm:text-[13px] ${active ? "font-bold text-teal-900" : "font-medium"}`}
-                >
-                  {label}
-                </span>
-                {active && <span className="h-1 w-6 rounded-full bg-secondary" />}
+                <span className="w-full truncate text-[11px] leading-tight">{label}</span>
               </Link>
             </li>
           );

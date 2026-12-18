@@ -337,10 +337,14 @@ def curriculum_for_grade(grade: int) -> dict:
                  "This course covers variables, expressions, and solving for x.", ""),
                 ("ch2-equations", "Linear equations", 2, "article",
                  "## Linear equations\n\nBalance both sides. Isolate the variable.", ""),
-                ("ch3-video", "Solving for x (video)", 3, "video",
+                ("ch-cyclones", "Cyclones", 3, "article",
+                 "## Cyclones\n\n"
+                 "A storm forms over a warm sea, turns around a calm eye, "
+                 "and reaches the coast.", ""),
+                ("ch3-video", "Solving for x (video)", 4, "video",
                  "Short overview video.",
                  "https://www.youtube.com/embed/dQw4w9WgXcQ"),
-                ("ch4-quiz", "Riverside Algebra check", 4, "quiz", "Show what you know.", ""),
+                ("ch4-quiz", "Riverside Algebra check", 5, "quiz", "Show what you know.", ""),
             ],
             [
                 ("q1", "In algebra, a variable is best described as…",

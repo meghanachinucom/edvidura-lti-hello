@@ -1,0 +1,23 @@
+$kind: http-request
+description: "**Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/practice-journey/decide"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "evidence_id": "",
+      "decision": "",
+      "message": "",
+      "skip_vr": false,
+      "in_person_notes": "",
+      "finding_overrides": []
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

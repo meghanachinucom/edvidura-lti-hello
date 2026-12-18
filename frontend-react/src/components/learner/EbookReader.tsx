@@ -28,9 +28,12 @@ import { mockState } from "@/data/mockState";
 import { explanationFor } from "@/data/readerExplanations";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { useRole } from "@/components/shell/RoleContext";
 import type { BackendProgressItem, BackendBookmarkItem } from "@/lib/adapters";
 import { InteractiveChapterStage } from "@/components/learner/InteractiveChapterStage";
+import { PeblDiscussRail } from "@/components/learner/PeblDiscussRail";
 import { ChapterDoubtTutorDrawer } from "@/components/enterprise/ChapterDoubtTutorDrawer";
 
 const s = (k: string, v?: Record<string, string | number>) => t(`LR-15.${k}`, v);
@@ -80,25 +83,28 @@ export function EbookReader({
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [bookmarks, setBookmarks] = useState<number[]>(() => {
-    // 1. Try local storage first
+  const [bookmarks, setBookmarks] = useState<BackendBookmarkItem[]>(() => {
+    if (initialBookmarks && initialBookmarks.length > 0) {
+      return initialBookmarks;
+    }
+    if (!seedFallbackEnabled()) return [];
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.every((x) => typeof x === "number")) {
-          return parsed;
+          return parsed.map((pageNum: number, i: number) => {
+            const idx = chapters.findIndex((c) => c.startPage === pageNum);
+            return {
+              id: `local-${i}`,
+              chapter_index: idx >= 0 ? idx : 0,
+              title: chapters[idx >= 0 ? idx : 0]?.title || `Page ${pageNum}`,
+            };
+          });
         }
       }
     } catch {
       // Storage unavailable / private browsing
-    }
-    // 2. Fall back to initial bookmarks if passed
-    if (initialBookmarks && initialBookmarks.length > 0) {
-      return initialBookmarks.map((b) => {
-        const c = chapters[b.chapter_index];
-        return c ? c.startPage : b.chapter_index * 10 + 1;
-      });
     }
     return [];
   });
@@ -140,13 +146,19 @@ export function EbookReader({
           language: bcp47,
         },
       );
-      const text = res.transformed || res.transformed_text || sel.text;
+      const text =
+        res.transformed ||
+        res.transformed_text ||
+        (seedFallbackEnabled()
+          ? sel.text
+          : "This selection could not be processed right now. Try again later.");
       setTransformedText({ command, text });
     } catch {
       setTransformedText({
         command,
-        text:
-          command === "simplify"
+        text: !seedFallbackEnabled()
+          ? "This selection could not be processed right now. Try again later."
+          : command === "simplify"
             ? `Simplified: ${sel.text.split(".")[0]}.`
             : `Translation (${bcp47}): ${sel.text}`,
       });
@@ -208,7 +220,7 @@ export function EbookReader({
   const page = chapter
     ? Math.max(chapter.startPage, ci === initial ? startPage : chapter.startPage)
     : 1;
-  const bookmarked = bookmarks.includes(page);
+  const bookmarked = bookmarks.some((b) => b.chapter_index === ci);
 
   const chapterStartTimeRef = useRef<number>(Date.now());
   useEffect(() => {
@@ -350,22 +362,70 @@ export function EbookReader({
     setNoteText("");
   };
   const toggleBookmark = async () => {
-    const isBm = bookmarks.includes(page);
-    if (isBm) {
-      const nextBookmarks = bookmarks.filter((p) => p !== page);
+    const existing = bookmarks.find((b) => b.chapter_index === ci);
+    if (existing) {
+      const nextBookmarks = bookmarks.filter((b) => b.chapter_index !== ci);
       setBookmarks(nextBookmarks);
       setToast(s("bookmarkRemoved"));
       try {
-        localStorage.setItem(storageKey, JSON.stringify(nextBookmarks));
+        if (!String(existing.id).startsWith("local-")) {
+          await api.delete(`/api/v1/app/manuals/${book.id}/bookmarks/${existing.id}`);
+        }
       } catch {
-        // Storage quota / privacy mode fallback
+        if (!seedFallbackEnabled()) {
+          setBookmarks(bookmarks);
+          setToast("Could not remove bookmark.");
+          return;
+        }
       }
-    } else {
-      const nextBookmarks = [...bookmarks, page];
-      setBookmarks(nextBookmarks);
-      setToast(s("bookmarkAdded"));
+      if (seedFallbackEnabled()) {
+        try {
+          localStorage.setItem(
+            storageKey,
+            JSON.stringify(
+              nextBookmarks.map((b) => chapters[b.chapter_index]?.startPage ?? b.chapter_index),
+            ),
+          );
+        } catch {
+          // Storage quota / privacy mode fallback
+        }
+      }
+      return;
+    }
+
+    const title = chapter?.title || `Chapter ${ci + 1}`;
+    const optimistic: BackendBookmarkItem = {
+      id: `tmp-${ci}`,
+      chapter_index: ci,
+      title,
+    };
+    setBookmarks([...bookmarks, optimistic]);
+    setToast(s("bookmarkAdded"));
+    try {
+      const res = await api.post<{ bookmark?: BackendBookmarkItem }>(
+        `/api/v1/app/manuals/${book.id}/bookmarks`,
+        { version: 1, chapter_index: ci, title },
+      );
+      if (res?.bookmark?.id) {
+        setBookmarks((prev) =>
+          prev.map((b) => (b.id === optimistic.id ? { ...res.bookmark!, title } : b)),
+        );
+      }
+    } catch {
+      if (!seedFallbackEnabled()) {
+        setBookmarks(bookmarks);
+        setToast("Could not save bookmark.");
+        return;
+      }
       try {
-        localStorage.setItem(storageKey, JSON.stringify(nextBookmarks));
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify(
+            [...bookmarks, optimistic].map(
+              (b) => chapters[b.chapter_index]?.startPage ?? b.chapter_index,
+            ),
+          ),
+        );
       } catch {
         // Storage quota / privacy mode fallback
       }
@@ -412,7 +472,7 @@ export function EbookReader({
                   go(i);
                   setTocOpen(false);
                 }}
-                className={`min-h-11 w-full rounded-surface px-2 text-left ${i === ci ? "font-semibold text-accent" : "hover:bg-secondary-container/40"}`}
+                className={`min-h-11 w-full rounded-surface px-2 text-left ${i === ci ? "font-semibold text-accent-text" : "hover:bg-secondary-container/40"}`}
               >
                 {c.title}
               </button>
@@ -426,26 +486,34 @@ export function EbookReader({
           <p className="mt-2 text-ink-muted">{s("noBookmarks")}</p>
         ) : (
           <ul className="mt-2 space-y-1">
-            {bookmarks.map((p) => (
-              <li key={p}>
+            {bookmarks.map((b) => (
+              <li key={b.id}>
                 <button
                   type="button"
                   onClick={() => {
-                    const targetIdx = chapters.findIndex((c) => c.startPage === p);
-                    if (targetIdx !== -1) {
-                      go(targetIdx);
-                      setTocOpen(false);
-                    }
+                    const targetIdx = Math.min(
+                      Math.max(0, b.chapter_index),
+                      Math.max(0, chapters.length - 1),
+                    );
+                    go(targetIdx);
+                    setTocOpen(false);
                   }}
                   className="min-h-11 w-full text-left text-sm text-secondary hover:underline"
                 >
-                  {s("page", { n: p, total: book.pages })}
+                  {b.title || chapters[b.chapter_index]?.title || `Chapter ${b.chapter_index + 1}`}
                 </button>
               </li>
             ))}
           </ul>
         )}
       </section>
+      {chapter && (
+        <PeblDiscussRail
+          manualId={book.id}
+          chapterSlug={String(chapter.id || `chapter-${ci}`)}
+          chapterTitle={chapter.title}
+        />
+      )}
     </div>
   );
 
@@ -473,11 +541,13 @@ export function EbookReader({
             <p className="text-sm text-ink-muted">{s("edition")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <ChapterDoubtTutorDrawer
-              chapterId={chapter?.id || book.id}
-              chapterTitle={chapter?.title || book.title}
-              userId="6"
-            />
+            {enterpriseChromeEnabled() && (
+              <ChapterDoubtTutorDrawer
+                chapterId={chapter?.id || book.id}
+                chapterTitle={chapter?.title || book.title}
+                userId=""
+              />
+            )}
             <button
               type="button"
               onClick={() => setTocOpen(true)}
@@ -615,21 +685,14 @@ export function EbookReader({
         <div className="flex items-center gap-1.5 text-xs">
           <span className="font-semibold text-slate-500 mr-1">Download:</span>
           <a
-            href={`/api/v1/app/manuals/${book.id}/export?format=html`}
+            href={`/api/v1/app/manuals/${book.id}/export/epub`}
             download
             className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
           >
-            HTML
+            HTML / EPUB
           </a>
           <a
-            href={`/api/v1/app/manuals/${book.id}/export?format=epub`}
-            download
-            className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-          >
-            EPUB
-          </a>
-          <a
-            href={`/api/v1/app/manuals/${book.id}/export?format=scorm`}
+            href={`/api/v1/app/manuals/${book.id}/export/scorm`}
             download
             className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
           >

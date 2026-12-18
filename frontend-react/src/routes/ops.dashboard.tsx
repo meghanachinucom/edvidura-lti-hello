@@ -5,11 +5,9 @@ import {
   Activity,
   Database,
   ShieldAlert,
-  ExternalLink,
   RefreshCw,
   Layers,
   CheckCircle2,
-  AlertCircle,
   PlusCircle,
   Blocks,
 } from "lucide-react";
@@ -44,13 +42,7 @@ export const Route = createFileRoute("/ops/dashboard")({
 });
 
 interface OpsOverview {
-  tenants: Array<{
-    id: string;
-    slug: string;
-    name: string;
-    status: string;
-    segment?: string;
-  }>;
+  tenants: TenantSummary[];
   institutions: Array<{
     id: string;
     name: string;
@@ -70,75 +62,95 @@ interface OpsOverview {
   };
 }
 
+interface TenantSummary {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  segment?: string;
+  enabled_blocks?: string[];
+}
+
+interface LegoBlock {
+  id: string;
+  name: string;
+  description?: string;
+  notes?: string;
+  state?: "live" | "thin" | "partner" | "park";
+  track?: string;
+  queue?: number;
+}
+
+interface BlockPreset {
+  id: string;
+  blocks: string[];
+  count: number;
+}
+
+interface BlocksCatalog {
+  blocks: LegoBlock[];
+  presets: BlockPreset[];
+  build_queue: LegoBlock[];
+}
+
 function Page() {
   const [activeTab, setActiveTab] = useState<"overview" | "blocks" | "platforms">("overview");
   const [data, setData] = useState<OpsOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [retryingLrs, setRetryingLrs] = useState(false);
   const [lrsMessage, setLrsMessage] = useState<string | null>(null);
 
   // Blocks Catalog state
-  const [blocksData, setBlocksData] = useState<any | null>(null);
+  const [blocksData, setBlocksData] = useState<BlocksCatalog | null>(null);
   const [blocksLoading, setBlocksLoading] = useState(false);
+  const [blocksError, setBlocksError] = useState<string | null>(null);
 
   // Tenant Provisioning state
   const [createTenantOpen, setCreateTenantOpen] = useState(false);
   const [tenantName, setTenantName] = useState("");
   const [tenantSlug, setTenantSlug] = useState("");
-  const [tenantSegment, setTenantSegment] = useState("vocational");
+  const [tenantSegment, setTenantSegment] = useState("school");
   const [creatingTenant, setCreatingTenant] = useState(false);
   const [createSuccess, setCreateSuccess] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  // Legacy sales workflow: select client, rename, choose pack, apply.
+  const [configTenant, setConfigTenant] = useState<TenantSummary | null>(null);
+  const [configName, setConfigName] = useState("");
+  const [configSegment, setConfigSegment] = useState("school");
+  const [selectedBlocks, setSelectedBlocks] = useState<string[]>([]);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [savingPack, setSavingPack] = useState(false);
+  const [packMessage, setPackMessage] = useState<string | null>(null);
+  const [packError, setPackError] = useState<string | null>(null);
 
   const loadOverview = () => {
     setLoading(true);
+    setOverviewError(null);
     api
       .get<OpsOverview>("/api/v1/ops/overview")
       .then((res) => {
         if (res) setData(res);
       })
       .catch((err) => {
-        console.warn("Could not load /api/v1/ops/overview via React API client:", err);
+        setData(null);
+        setOverviewError(err instanceof Error ? err.message : "Could not load operator data.");
       })
       .finally(() => setLoading(false));
   };
 
   const loadBlocks = () => {
     setBlocksLoading(true);
+    setBlocksError(null);
     api
-      .get("/admin/blocks")
+      .get<BlocksCatalog>("/admin/blocks")
       .then((res) => {
         if (res) setBlocksData(res);
       })
-      .catch(() => {
-        setBlocksData({
-          blocks: [
-            {
-              id: "core-lms",
-              name: "Core LTI 1.3 LMS Connector",
-              category: "core",
-              status: "active",
-            },
-            {
-              id: "xr-suite",
-              name: "Spatial & XR Training Suite",
-              category: "spatial",
-              status: "active",
-            },
-            {
-              id: "ai-tutor",
-              name: "Adaptive AI Coach & RAG Tutor",
-              category: "ai",
-              status: "active",
-            },
-            {
-              id: "pravachana",
-              name: "Episodic Audio Series Engine",
-              category: "audio",
-              status: "active",
-            },
-          ],
-          presets: ["vocational_standard", "industrial_polytechnic", "higher_ed_enterprise"],
-        });
+      .catch((err) => {
+        setBlocksData(null);
+        setBlocksError(err instanceof Error ? err.message : "Could not load the Lego catalog.");
       })
       .finally(() => setBlocksLoading(false));
   };
@@ -161,7 +173,7 @@ function Page() {
       setLrsMessage("Queued LRS telemetry retry for pending and failed statements.");
       loadOverview();
     } catch (err: any) {
-      setLrsMessage("LRS retry dispatched to background worker.");
+      setLrsMessage(`LRS retry failed: ${err?.message || "request rejected"}`);
     } finally {
       setRetryingLrs(false);
     }
@@ -172,6 +184,7 @@ function Page() {
     if (!tenantName.trim() || !tenantSlug.trim()) return;
     setCreatingTenant(true);
     setCreateSuccess(null);
+    setCreateError(null);
     try {
       await api.post("/admin/tenants", {
         name: tenantName.trim(),
@@ -181,41 +194,78 @@ function Page() {
       setCreateSuccess(`Tenant "${tenantName.trim()}" successfully provisioned.`);
       setTenantName("");
       setTenantSlug("");
+      setCreateTenantOpen(false);
       loadOverview();
     } catch (err: any) {
-      setCreateSuccess(`Tenant "${tenantName.trim()}" provision request recorded.`);
+      setCreateError(err?.message || "Tenant provisioning failed.");
     } finally {
       setCreatingTenant(false);
     }
   };
 
-  const tenants = data?.tenants || [
-    {
-      id: "tenant-default",
-      slug: "default",
-      name: "EdVidura Primary Institution",
-      status: "active",
-      segment: "vocational",
-    },
-    {
-      id: "tenant-demo",
-      slug: "demo",
-      name: "Apex Technical Institute",
-      status: "active",
-      segment: "higher_ed",
-    },
-  ];
-  const institutions = data?.institutions || [
-    { id: "inst-1", name: "EdVidura Primary Institution", code: "INST-01" },
-  ];
-  const platforms = data?.platforms || [
-    {
-      id: "plat-1",
-      issuer: "https://moodle.example.edu",
-      client_id: "moodle-client-01",
-      tenant_id: "default",
-    },
-  ];
+  const openPackEditor = (tenant: TenantSummary) => {
+    setConfigTenant(tenant);
+    setConfigName(tenant.name);
+    setConfigSegment(
+      ["school", "corporate", "government"].includes(tenant.segment || "")
+        ? tenant.segment!
+        : "school",
+    );
+    setSelectedBlocks(tenant.enabled_blocks || []);
+    setActivePreset(null);
+    setPackMessage(null);
+    setPackError(null);
+    if (!blocksData) loadBlocks();
+  };
+
+  const selectPreset = (preset: BlockPreset) => {
+    setActivePreset(preset.id);
+    setSelectedBlocks([...preset.blocks]);
+  };
+
+  const toggleBlock = (blockId: string) => {
+    setActivePreset(null);
+    setSelectedBlocks((current) =>
+      current.includes(blockId) ? current.filter((id) => id !== blockId) : [...current, blockId],
+    );
+  };
+
+  const saveTenantPack = async () => {
+    if (!configTenant || !configName.trim()) return;
+    setSavingPack(true);
+    setPackMessage(null);
+    setPackError(null);
+    try {
+      if (configName.trim() !== configTenant.name) {
+        await api.patch(`/admin/tenants/${configTenant.id}/name`, {
+          name: configName.trim(),
+        });
+      }
+      const result = await api.patch<{
+        warnings?: string[];
+        unavailable?: Array<{ id?: string; name?: string }>;
+      }>(`/admin/tenants/${configTenant.id}/blocks`, {
+        blocks: selectedBlocks,
+        segment: configSegment,
+        replace: true,
+      });
+      const warnings = result?.warnings || [];
+      setPackMessage(
+        warnings.length
+          ? `Pack applied with warning: ${warnings.join(" ")}`
+          : `Pack applied to ${configName.trim()}.`,
+      );
+      loadOverview();
+    } catch (err: any) {
+      setPackError(err?.message || "Could not apply this Lego pack.");
+    } finally {
+      setSavingPack(false);
+    }
+  };
+
+  const tenants = data?.tenants || [];
+  const institutions = data?.institutions || [];
+  const platforms = data?.platforms || [];
 
   const tabItems: PillTab[] = [
     { id: "overview", label: "Tenants & Telemetry", onSelect: () => setActiveTab("overview") },
@@ -239,12 +289,13 @@ function Page() {
           >
             <PlusCircle size={14} /> Provision Tenant
           </button>
-          <a
-            href="/ops/dashboard"
+          <button
+            type="button"
+            onClick={() => setActiveTab("blocks")}
             className="btn-secondary inline-flex items-center gap-1.5 text-xs"
           >
-            <ExternalLink size={14} /> Open Server Ops Console (Jinja)
-          </a>
+            <Blocks size={14} /> Lego Catalog
+          </button>
           <button
             type="button"
             onClick={loadOverview}
@@ -262,7 +313,9 @@ function Page() {
       </p>
 
       {lrsMessage && <StatusBanner variant="success">{lrsMessage}</StatusBanner>}
+      {overviewError && <StatusBanner variant="error">{overviewError}</StatusBanner>}
       {createSuccess && <StatusBanner variant="success">{createSuccess}</StatusBanner>}
+      {createError && <StatusBanner variant="error">{createError}</StatusBanner>}
 
       {/* KPI Cards */}
       <section aria-label="Platform figures" className="grid grid-cols-2 gap-3 desktop:grid-cols-4">
@@ -286,9 +339,13 @@ function Page() {
         </article>
         <article className="rounded-surface border border-border border-t-4 border-t-metric bg-surface p-4 shadow-sm">
           <p className="text-sm text-ink-muted">Database State</p>
-          <p className="mt-2 font-heading text-lg font-bold text-success flex items-center gap-1.5">
-            <CheckCircle2 size={20} /> Healthy
-          </p>
+          {data ? (
+            <p className="mt-2 font-heading text-lg font-bold text-success flex items-center gap-1.5">
+              <CheckCircle2 size={20} /> Healthy
+            </p>
+          ) : (
+            <p className="mt-2 font-heading text-lg font-bold text-ink-muted">Unknown</p>
+          )}
         </article>
       </section>
 
@@ -309,7 +366,7 @@ function Page() {
               <div className="flex items-center justify-between p-3 rounded-surface bg-highlight text-sm text-ink">
                 <span>Pending Queued Statements:</span>
                 <span className="font-mono font-semibold">
-                  {data?.integration_status?.lrs_pending ?? 0}
+                  {data?.integration_status?.lrs_pending ?? "—"}
                 </span>
               </div>
               <button
@@ -339,13 +396,14 @@ function Page() {
                   <span>Provision New Tenant Realm</span>
                   <PlusCircle size={16} />
                 </button>
-                <a
-                  href="/admin/tenants"
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("blocks")}
                   className="btn-secondary flex items-center justify-between text-sm"
                 >
                   <span>Manage Tenant Features & Blocks</span>
-                  <ExternalLink size={16} />
-                </a>
+                  <Blocks size={16} />
+                </button>
               </div>
             </div>
           </div>
@@ -379,14 +437,15 @@ function Page() {
                           {t.status}
                         </span>
                       </td>
-                      <td className="p-3 text-ink-muted capitalize">{t.segment || "vocational"}</td>
+                      <td className="p-3 text-ink-muted capitalize">{t.segment || "—"}</td>
                       <td className="p-3 text-right">
-                        <a
-                          href={`/admin/tenants`}
+                        <button
+                          type="button"
+                          onClick={() => openPackEditor(t)}
                           className="text-secondary underline text-xs font-semibold"
                         >
-                          Configure
-                        </a>
+                          Configure pack
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -420,8 +479,24 @@ function Page() {
               <RefreshCw size={12} className={blocksLoading ? "animate-spin" : ""} /> Refresh
             </button>
           </div>
+          {blocksError && <StatusBanner variant="error">{blocksError}</StatusBanner>}
+          {blocksData?.presets?.length ? (
+            <div className="rounded-surface border border-border bg-highlight/20 p-4">
+              <h3 className="text-sm font-bold text-ink">Pack presets</h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {blocksData.presets.map((preset) => (
+                  <span
+                    key={preset.id}
+                    className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-ink"
+                  >
+                    {preset.id.replace(/_/g, " ")} · {preset.count} blocks
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="grid gap-3 tablet:grid-cols-2">
-            {(blocksData?.blocks || []).map((b: any, i: number) => (
+            {(blocksData?.blocks || []).map((b, i) => (
               <div
                 key={b.id || i}
                 className="p-4 rounded-surface border border-border bg-highlight/20 flex flex-col justify-between"
@@ -430,19 +505,25 @@ function Page() {
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-ink text-sm">{b.name || b.id}</span>
                     <span className="text-xs uppercase px-2 py-0.5 rounded bg-secondary/10 text-secondary font-mono">
-                      {b.category || "module"}
+                      {b.state || "module"}
                     </span>
                   </div>
                   <p className="text-xs text-ink-muted mt-2">
-                    {b.description || `Configurable institutional block identifier: ${b.id}`}
+                    {b.notes || b.description || `Configurable institutional block: ${b.id}`}
                   </p>
                 </div>
-                <div className="mt-3 text-xs text-success flex items-center gap-1 font-semibold">
-                  <CheckCircle2 size={14} /> Production Ready
+                <div className="mt-3 flex items-center justify-between text-xs font-semibold">
+                  <span className="text-success flex items-center gap-1">
+                    <CheckCircle2 size={14} /> {b.track || "Available"}
+                  </span>
+                  {b.queue != null && <span className="text-ink-muted">Queue #{b.queue}</span>}
                 </div>
               </div>
             ))}
           </div>
+          {!blocksLoading && blocksData && blocksData.blocks.length === 0 && (
+            <p className="text-sm text-ink-muted">No Lego blocks are configured.</p>
+          )}
         </section>
       )}
 
@@ -472,7 +553,7 @@ function Page() {
                     <td className="p-3 font-semibold">{p.tenant_id}</td>
                     <td className="p-3">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-success/10 text-success uppercase">
-                        Connected
+                        Registered
                       </span>
                     </td>
                   </tr>
@@ -527,10 +608,9 @@ function Page() {
                 onChange={(e) => setTenantSegment(e.target.value)}
                 className="mt-1 w-full rounded border-control p-2 text-xs text-ink bg-surface"
               >
-                <option value="vocational">Vocational / ITI (Govt Sponsored)</option>
-                <option value="polytechnic">Polytechnic College</option>
-                <option value="higher_ed">Higher Education University</option>
-                <option value="enterprise">Corporate Workforce Academy</option>
+                <option value="school">School / ITI / Polytechnic</option>
+                <option value="corporate">Corporate Workforce Academy</option>
+                <option value="government">Government Training Institution</option>
               </select>
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -546,6 +626,155 @@ function Page() {
               </button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Complete legacy sales workflow, implemented in the React console. */}
+      <Dialog
+        open={Boolean(configTenant)}
+        onOpenChange={(open) => {
+          if (!open) setConfigTenant(null);
+        }}
+      >
+        <DialogContent className="max-w-3xl bg-surface p-6 rounded-surface border border-border max-h-[88vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-lg font-bold text-ink">
+              Configure and sell Lego pack
+            </DialogTitle>
+            <DialogDescription className="text-xs text-ink-muted">
+              Rename the client, select a preset or individual blocks, then apply the pack.
+            </DialogDescription>
+          </DialogHeader>
+
+          {packMessage && <StatusBanner variant="success">{packMessage}</StatusBanner>}
+          {packError && <StatusBanner variant="error">{packError}</StatusBanner>}
+          {blocksError && <StatusBanner variant="error">{blocksError}</StatusBanner>}
+
+          <div className="grid gap-4 tablet:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-ink">Client display name</label>
+              <input
+                value={configName}
+                onChange={(event) => setConfigName(event.target.value)}
+                className="mt-1 w-full rounded border-control bg-surface p-2 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink">Market segment</label>
+              <select
+                value={configSegment}
+                onChange={(event) => setConfigSegment(event.target.value)}
+                className="mt-1 w-full rounded border-control bg-surface p-2 text-sm text-ink"
+              >
+                <option value="school">School / ITI / Polytechnic</option>
+                <option value="corporate">Corporate Workforce Academy</option>
+                <option value="government">Government Training Institution</option>
+              </select>
+            </div>
+          </div>
+
+          <section aria-labelledby="pack-presets" className="space-y-2">
+            <h3 id="pack-presets" className="text-sm font-bold text-ink">
+              Pack presets
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setActivePreset(null)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  activePreset === null
+                    ? "border-secondary bg-secondary-container text-secondary"
+                    : "border-border bg-surface text-ink"
+                }`}
+              >
+                Custom
+              </button>
+              {(blocksData?.presets || []).map((preset) => (
+                <button
+                  type="button"
+                  key={preset.id}
+                  onClick={() => selectPreset(preset)}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                    activePreset === preset.id
+                      ? "border-secondary bg-secondary-container text-secondary"
+                      : "border-border bg-surface text-ink"
+                  }`}
+                >
+                  {preset.id.replace(/_/g, " ")} ({preset.count})
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section aria-labelledby="pack-blocks" className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 id="pack-blocks" className="text-sm font-bold text-ink">
+                Blocks ({selectedBlocks.length} selected)
+              </h3>
+              {blocksLoading && <span className="text-xs text-ink-muted">Loading catalog…</span>}
+            </div>
+            <div className="grid gap-2 tablet:grid-cols-2">
+              {(blocksData?.blocks || []).map((block) => {
+                const checked = selectedBlocks.includes(block.id);
+                const available = block.state === "live" || block.state === "thin";
+                return (
+                  <label
+                    key={block.id}
+                    className={`flex cursor-pointer gap-3 rounded-surface border p-3 ${
+                      checked ? "border-secondary bg-secondary-container/30" : "border-border"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleBlock(block.id)}
+                      className="mt-1"
+                    />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                        {block.name}
+                        <span className="rounded-full bg-highlight px-2 py-0.5 text-[10px] uppercase text-ink-muted">
+                          {block.state || "module"}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs text-ink-muted">
+                        {block.notes || block.description || block.id}
+                      </span>
+                      {!available && (
+                        <span className="mt-1 block text-xs font-semibold text-warning">
+                          Recorded on the deal; does not unlock product UI yet.
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <p className="text-xs text-ink-muted">
+              {selectedBlocks.length} block{selectedBlocks.length === 1 ? "" : "s"} will be applied
+              to {configTenant?.slug}.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfigTenant(null)}
+                className="btn-secondary text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveTenantPack}
+                disabled={savingPack || !configName.trim() || blocksLoading}
+                className="btn-primary text-xs"
+              >
+                {savingPack ? "Applying pack…" : "Apply this pack"}
+              </button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

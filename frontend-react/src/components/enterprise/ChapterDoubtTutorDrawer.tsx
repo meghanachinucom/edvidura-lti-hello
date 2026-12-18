@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 
 interface ChapterDoubtTutorDrawerProps {
   chapterId?: string;
@@ -23,6 +24,8 @@ export function ChapterDoubtTutorDrawer({
   const [asking, setAsking] = useState(false);
   const [history, setHistory] = useState<QAItem[]>([]);
   const [activeContext, setActiveContext] = useState<string>("");
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(drawerRef, isOpen, () => setIsOpen(false));
 
   useEffect(() => {
     if (isOpen && chapterId) {
@@ -88,28 +91,40 @@ export function ChapterDoubtTutorDrawer({
       {/* Slide-over Drawer */}
       {isOpen && (
         <>
-          <div
-            className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-xs transition"
+          <button
+            type="button"
+            className="fixed inset-0 z-[90] bg-ink/40"
             onClick={() => setIsOpen(false)}
-            aria-hidden="true"
+            aria-label="Close chapter tutor"
           />
-          <div className="fixed inset-y-0 right-0 z-[100] w-full max-w-md bg-white text-slate-900 shadow-2xl flex flex-col border-l border-slate-200">
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chapter-tutor-title"
+            tabIndex={-1}
+            className="fixed inset-y-0 right-0 z-[100] flex w-full max-w-md flex-col border-l border-border bg-surface text-ink shadow-xl outline-none"
+          >
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b border-slate-200">
+            <div className="flex items-center justify-between border-b border-border p-4">
               <div>
                 <span className="text-xs uppercase font-bold tracking-wider text-secondary">
                   Chapter Grounded Assistant
                 </span>
-                <h3 className="text-sm font-bold text-slate-900 line-clamp-1">
+                <h3
+                  id="chapter-tutor-title"
+                  className="line-clamp-1 text-sm font-bold text-ink"
+                >
                   {chapterTitle}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 text-lg leading-none"
+                className="rounded-control p-1 text-ink-muted hover:bg-page-bg hover:text-ink"
+                aria-label="Close"
               >
-                &times;
+                ×
               </button>
             </div>
 

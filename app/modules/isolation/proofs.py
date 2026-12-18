@@ -420,3 +420,178 @@ def prove_capability_tables_isolation(
         "invite_capability_ok": invite_got is not None,
         "detail": "RLS pass" if ok else "CROSS-TENANT LEAK",
     }
+
+
+def prove_enterprise_table_isolation(
+    *,
+    table: str,
+    insert_sql: str,
+    params_a: tuple[Any, ...],
+    params_b: tuple[Any, ...],
+    marker_col: str,
+    marker_a: str,
+    marker_b: str,
+    forge_tenant_params: tuple[Any, ...],
+    tenant_a_id: str = TENANT_A_ID,
+    tenant_b_id: str = TENANT_B_ID,
+) -> dict[str, Any]:
+    """Generic RLS proof for a tenant_id table (SELECT/UPDATE/DELETE/INSERT)."""
+    from psycopg import Error as PsycopgError
+
+    with db.tenant_connection(tenant_a_id) as conn:
+        conn.execute(insert_sql, params_a)
+    with db.tenant_connection(tenant_b_id) as conn:
+        conn.execute(insert_sql, params_b)
+
+    with db.tenant_connection(tenant_a_id) as conn:
+        own = conn.execute(
+            f"SELECT 1 FROM {table} WHERE {marker_col} = %s",
+            (marker_a,),
+        ).fetchall()
+        foreign = conn.execute(
+            f"SELECT 1 FROM {table} WHERE {marker_col} = %s",
+            (marker_b,),
+        ).fetchall()
+        updated = conn.execute(
+            f"UPDATE {table} SET {marker_col} = {marker_col} WHERE {marker_col} = %s",
+            (marker_b,),
+        ).rowcount
+        deleted = conn.execute(
+            f"DELETE FROM {table} WHERE {marker_col} = %s",
+            (marker_b,),
+        ).rowcount
+
+    forge_rejected = False
+    try:
+        with db.tenant_connection(tenant_a_id) as conn:
+            conn.execute(insert_sql, forge_tenant_params)
+    except PsycopgError as exc:
+        msg = str(exc).lower()
+        if "row-level security" in msg or "policy" in msg:
+            forge_rejected = True
+        else:
+            raise
+
+    # Tenant B row must still exist
+    with db.tenant_connection(tenant_b_id) as conn:
+        still_b = conn.execute(
+            f"SELECT 1 FROM {table} WHERE {marker_col} = %s",
+            (marker_b,),
+        ).fetchall()
+
+    ok = (
+        len(own) >= 1
+        and len(foreign) == 0
+        and updated == 0
+        and deleted == 0
+        and forge_rejected
+        and len(still_b) >= 1
+    )
+    return {
+        "ok": ok,
+        "table": table,
+        "own_visible": len(own),
+        "foreign_visible": len(foreign),
+        "cross_update_rows": updated,
+        "cross_delete_rows": deleted,
+        "forge_insert_rejected": forge_rejected,
+        "peer_still_present": len(still_b),
+        "detail": "RLS pass" if ok else "CROSS-TENANT LEAK",
+    }
+
+
+def prove_institutions_students_isolation(
+    *,
+    tenant_a_id: str = TENANT_A_ID,
+    tenant_b_id: str = TENANT_B_ID,
+) -> dict[str, Any]:
+    """Institutions + students denormalized tenant_id under FORCE RLS."""
+    from psycopg import Error as PsycopgError
+
+    marker = uuid4().hex[:10]
+    code_a = f"inst-a-{marker}"
+    code_b = f"inst-b-{marker}"
+
+    inst_a = db.create_institution(
+        tenant_id=tenant_a_id,
+        institution_code=code_a,
+        institution_name=f"Iso A {marker}",
+        issuer=f"https://iso-a-{marker}.example",
+        client_id=f"client-a-{marker}",
+    )
+    inst_b = db.create_institution(
+        tenant_id=tenant_b_id,
+        institution_code=code_b,
+        institution_name=f"Iso B {marker}",
+        issuer=f"https://iso-b-{marker}.example",
+        client_id=f"client-b-{marker}",
+    )
+    stu_a = db.create_student(
+        tenant_id=tenant_a_id,
+        institution_id=inst_a["id"],
+        student_code=f"stu-a-{marker}",
+        name="Student A",
+        email=f"a-{marker}@example.com",
+    )
+    stu_b = db.create_student(
+        tenant_id=tenant_b_id,
+        institution_id=inst_b["id"],
+        student_code=f"stu-b-{marker}",
+        name="Student B",
+        email=f"b-{marker}@example.com",
+    )
+
+    as_a_inst = db.list_institutions(tenant_id=tenant_a_id)
+    as_a_stu = db.list_students(tenant_id=tenant_a_id)
+    leaked_inst = [r for r in as_a_inst if str(r["id"]) == str(inst_b["id"])]
+    leaked_stu = [r for r in as_a_stu if str(r["id"]) == str(stu_b["id"])]
+    own_inst = [r for r in as_a_inst if str(r["id"]) == str(inst_a["id"])]
+    own_stu = [r for r in as_a_stu if str(r["id"]) == str(stu_a["id"])]
+
+    # Wrong-tenant institution id must not be readable
+    cross_get = db.get_institution(inst_b["id"], tenant_id=tenant_a_id)
+
+    forge_rejected = False
+    try:
+        with db.tenant_connection(tenant_a_id) as conn:
+            conn.execute(
+                """
+                INSERT INTO students (
+                    tenant_id, institution_id, student_code, name, email
+                ) VALUES (%s::uuid, %s::uuid, %s, 'x', 'x@example.com')
+                """,
+                (tenant_b_id, str(inst_a["id"]), f"forge-{marker}"),
+            )
+    except PsycopgError as exc:
+        msg = str(exc).lower()
+        if "row-level security" in msg or "policy" in msg:
+            forge_rejected = True
+        else:
+            raise
+
+    with db.connect() as conn:
+        with conn.transaction():
+            bare = conn.execute("SELECT count(*) AS n FROM institutions").fetchone()
+            bare_n = int(bare["n"])
+
+    ok = (
+        len(leaked_inst) == 0
+        and len(leaked_stu) == 0
+        and len(own_inst) == 1
+        and len(own_stu) == 1
+        and cross_get is None
+        and forge_rejected
+        and bare_n == 0
+    )
+    return {
+        "ok": ok,
+        "run": marker,
+        "leaked_inst_b_to_a": len(leaked_inst),
+        "leaked_stu_b_to_a": len(leaked_stu),
+        "own_inst": len(own_inst),
+        "own_stu": len(own_stu),
+        "cross_get_blocked": cross_get is None,
+        "forge_insert_rejected": forge_rejected,
+        "missing_context_count": bare_n,
+        "detail": "RLS pass" if ok else "CROSS-TENANT LEAK",
+    }

@@ -45,6 +45,17 @@ http://127.0.0.1:8000
 Swagger:
 http://127.0.0.1:8000/docs
 
+ReDoc / OpenAPI JSON:
+http://127.0.0.1:8000/redoc · http://127.0.0.1:8000/openapi.json
+
+Sync App API contract + Postman collection:
+
+```bash
+python scripts/sync_api_docs.py --live
+```
+
+See [`docs/API_DOCS_WORKFLOW.md`](docs/API_DOCS_WORKFLOW.md).
+
 ### 5. Start Moodle
 
 ```bash

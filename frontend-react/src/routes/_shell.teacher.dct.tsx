@@ -23,7 +23,10 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
 import { api } from "@/lib/api";
+import { confirmed } from "@/lib/confirmed";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { skills as registry, type Skill } from "@/data/skills";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/teacher/dct")({
   head: () => ({
@@ -92,52 +95,64 @@ export function MicroLearningStudioPage() {
   const [publishing, setPublishing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  // Published Reels List
-  const [publishedReels, setPublishedReels] = useState<PublishedReel[]>([
-    {
-      id: "reel-dct-1",
-      title: "Mastering the Distributive Property",
-      topic: "Algebra I · Linear Equations",
-      category: "algebra",
-      target_skill: "Variables & Expressions",
-      duration: "45s",
-      takeaway:
-        "Multiply the outside term by every term inside parentheses before combining terms.",
-      question: "What is 3(x + 4)?",
-      options: ["3x + 4", "3x + 12", "7x", "x + 12"],
-      answer: "B",
-      status: "published",
-      created_at: "2026-11-20T10:00:00Z",
-    },
-    {
-      id: "reel-dct-2",
-      title: "Zero Product Property Simplified",
-      topic: "Algebra I · Quadratic Principles",
-      category: "algebra",
-      target_skill: "Linear Equations",
-      duration: "50s",
-      takeaway:
-        "If A × B = 0, then either A = 0 or B = 0 (or both). Factor equations first to find solutions quickly.",
-      question: "If (x - 2)(x + 5) = 0, what are the solutions for x?",
-      options: ["x = 2 or x = -5", "x = -2 or x = 5", "x = 0 only", "x = 10"],
-      answer: "A",
-      status: "published",
-      created_at: "2026-11-21T09:00:00Z",
-    },
-  ]);
+  // Published Reels List — seed demo only when VITE_SEED_FALLBACKS=true
+  const [publishedReels, setPublishedReels] = useState<PublishedReel[]>(() =>
+    seedFallbackEnabled()
+      ? [
+          {
+            id: "reel-dct-1",
+            title: "Mastering the Distributive Property",
+            topic: "Algebra I · Linear Equations",
+            category: "algebra",
+            target_skill: "Variables & Expressions",
+            duration: "45s",
+            takeaway:
+              "Multiply the outside term by every term inside parentheses before combining terms.",
+            question: "What is 3(x + 4)?",
+            options: ["3x + 4", "3x + 12", "7x", "x + 12"],
+            answer: "B",
+            status: "published",
+            created_at: "2026-11-20T10:00:00Z",
+          },
+          {
+            id: "reel-dct-2",
+            title: "Zero Product Property Simplified",
+            topic: "Algebra I · Quadratic Principles",
+            category: "algebra",
+            target_skill: "Linear Equations",
+            duration: "50s",
+            takeaway:
+              "If A × B = 0, then either A = 0 or B = 0 (or both). Factor equations first to find solutions quickly.",
+            question: "If (x - 2)(x + 5) = 0, what are the solutions for x?",
+            options: ["x = 2 or x = -5", "x = -2 or x = 5", "x = 0 only", "x = 10"],
+            answer: "A",
+            status: "published",
+            created_at: "2026-11-21T09:00:00Z",
+          },
+        ]
+      : [],
+  );
 
   const fetchPlans = () => {
     api
       .get<{ plans: PublishedReel[] }>("/api/v1/app/dct/plans")
       .then((res) => {
-        if (res && Array.isArray(res.plans) && res.plans.length > 0) {
-          setPublishedReels((prev) => [
-            ...res.plans,
-            ...prev.filter((p) => !res.plans.some((r) => r.id === p.id)),
-          ]);
+        if (res && Array.isArray(res.plans)) {
+          if (res.plans.length > 0) {
+            setPublishedReels((prev) => {
+              const seeded = seedFallbackEnabled()
+                ? prev.filter((p) => !res.plans.some((r) => r.id === p.id))
+                : [];
+              return [...res.plans, ...seeded];
+            });
+          } else if (!seedFallbackEnabled()) {
+            setPublishedReels([]);
+          }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!seedFallbackEnabled()) setPublishedReels([]);
+      });
   };
 
   useEffect(() => {
@@ -176,48 +191,49 @@ export function MicroLearningStudioPage() {
         created_at: new Date().toISOString(),
       };
       setPublishedReels((prev) => [newPlan, ...prev]);
-      setStatusMsg(`Successfully published "${title.trim()}" to Class 8 student reels feed!`);
+      setStatusMsg(`Published "${title.trim()}" to the student reels feed.`);
       setTitle("");
       setTakeaway("");
-    } catch {
-      setStatusMsg(`Published "${title.trim()}" to Class 8 reels feed.`);
+    } catch (err: any) {
+      setStatusMsg(`Not published: ${err?.message || t("shared.requestFailed")}`);
     } finally {
       setPublishing(false);
     }
   };
 
   const handleDeleteReel = async (id: string) => {
-    try {
-      await api.delete(`/api/v1/app/dct/plans/${id}`);
-    } catch {}
+    if (!(await confirmed(() => api.delete(`/api/v1/app/dct/plans/${id}`)))) {
+      setStatusMsg(t("shared.notSaved"));
+      return;
+    }
     setPublishedReels((prev) => prev.filter((r) => r.id !== id));
     setStatusMsg("Removed micro-learning reel from student feed.");
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHeading
-          text="Micro-Learning Planner Studio"
-          context="Design targeted concept reels, quick checks, and push remedial content directly into Class 8 student feeds."
-        />
-        <div className="flex items-center gap-2">
-          <Link
-            to="/learn/micro"
-            className="btn-secondary inline-flex items-center gap-2 text-xs font-bold"
-          >
-            <Smartphone size={15} className="text-secondary" />
-            <span>Open Student Reels View</span>
-          </Link>
-          <Link
-            to="/learn/gap"
-            className="btn-secondary inline-flex items-center gap-2 text-xs font-bold"
-          >
-            <Layers size={15} className="text-secondary" />
-            <span>Open Adaptive Roadmap</span>
-          </Link>
-        </div>
-      </div>
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <PageHeading
+        text="Micro-learning studio"
+        context="Plan short concept reels and quick checks for your classes."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/learn/micro"
+              className={`${DESIGN_PRESETS.btnSecondary} inline-flex items-center gap-2 text-xs`}
+            >
+              <Smartphone size={15} aria-hidden />
+              <span>Student reels</span>
+            </Link>
+            <Link
+              to="/learn/gap"
+              className={`${DESIGN_PRESETS.btnSecondary} inline-flex items-center gap-2 text-xs`}
+            >
+              <Layers size={15} aria-hidden />
+              <span>Adaptive roadmap</span>
+            </Link>
+          </div>
+        }
+      />
 
       {statusMsg && (
         <div className="flex items-center justify-between rounded-control border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-800">

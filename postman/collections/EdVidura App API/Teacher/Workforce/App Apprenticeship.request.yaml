@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Wave C Live — Apprenticeship Manager board (empty by default).
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/workforce/apprenticeship"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: examples
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

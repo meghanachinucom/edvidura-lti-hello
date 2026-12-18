@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Difference Training Engine — minimal personalized recovery path.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/ple/difference-plan"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: subject
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

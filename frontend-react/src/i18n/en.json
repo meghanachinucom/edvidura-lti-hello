@@ -162,6 +162,7 @@
     "tActivity": "Activity recordings",
     "tManuals": "eBook management",
     "tAi": "AI tools",
+    "studio": "Lesson videos",
     "tAiAuthor": "Draft Composer",
     "tAiGenerate": "Check these questions",
     "tAiRemediation": "Remediation micro-lesson",
@@ -185,7 +186,8 @@
     "protoAccess": "This page isn't available",
     "opsLogin": "EdVidura owner login",
     "opsDashboard": "EdVidura owner overview",
-    "protoComponents": "Component gallery"
+    "protoComponents": "Component gallery",
+    "practiceJourney": "Practice Journey"
   },
   "nav": {
     "learn": "Learn",
@@ -195,7 +197,10 @@
     "menu": "Menu",
     "closeMenu": "Close menu",
     "backToMoodle": "Back to Moodle",
-    "primary": "Main",
+    "primary": "Primary navigation",
+    "primarySection": "Daily",
+    "moreSection": "More",
+    "openFullCoach": "Open full Ask Vidura",
     "signOut": "Sign out"
   },
   "sidebar": {
@@ -231,6 +236,7 @@
     "content": "Content",
     "ltiConnection": "LTI Connection",
     "aiTools": "AI Tools",
+    "studio": "Lesson videos",
     "coachInsights": "Coach Insights",
     "coachShortcuts": "Coach Shortcuts",
     "skills": "Skills",
@@ -242,7 +248,8 @@
     "teachers": "Teachers",
     "classes": "Classes",
     "students": "Students",
-    "institutionDetails": "Institution Details"
+    "institutionDetails": "Institution Details",
+    "blocks": "Lego Blocks"
   },
   "roles": {
     "learner": "Learner",
@@ -250,6 +257,10 @@
     "trainingOfficer": "Training Officer"
   },
   "shared": {
+    "demoOnlyTitle": "Not available yet",
+    "demoOnlyHelp": "This screen is not connected to the live service yet. Ask your EdVidura administrator to complete this step.",
+    "notSaved": "Not saved: the live service did not confirm this change.",
+    "requestFailed": "The request failed. Nothing was changed.",
     "time": {
       "ist": "IST",
       "today": "Today",
@@ -315,9 +326,6 @@
       "open": "Show details",
       "title": "Details"
     },
-    "tabs": {
-      "label": "Quick links"
-    },
     "moodleStatus": {
       "sent": "Sent to Moodle",
       "waiting": "Waiting to send",
@@ -330,14 +338,24 @@
       "video": "Video",
       "quiz": "Quiz"
     },
-    "scoreOf": "{n} of 5",
+    "scoreOf": "{n} of {outOf}",
+    "tabs": {
+      "label": "Primary tabs"
+    },
     "learnerTabs": {
-      "dashboard": "Dashboard",
+      "dashboard": "Home",
       "lessons": "Lessons",
-      "xrLabs": "3D Spatial Labs",
+      "xrLabs": "Labs",
       "quizzes": "Quizzes",
-      "plan": "My plan",
+      "plan": "Plan",
       "coach": "Coach"
+    },
+    "teacherTabs": {
+      "results": "Results",
+      "content": "Content",
+      "analytics": "Analytics",
+      "ai": "AI",
+      "directory": "Students"
     },
     "quizMode": {
       "practice": "Practice lane — questions unique to you",
@@ -503,6 +521,10 @@
     "empty": "Paste a receipt to verify it.",
     "valid": "Valid seal.",
     "invalid": "Invalid.",
+    "unavailable": "Verification is unavailable right now. Try again later.",
+    "notProvided": "Not provided by the issuer",
+    "issuer": "Issuer",
+    "demoSample": "Demo sample receipt (review builds only).",
     "learner": "Learner",
     "quiz": "Quiz",
     "issued": "Issued",
@@ -684,6 +706,7 @@
       "label": "Gradebook state",
       "practice": "Practice attempt — not sent to Moodle gradebook.",
       "sent": "Score sent to the Moodle gradebook.",
+      "pending": "Saved in EdVidura. Waiting for the Moodle gradebook to confirm the score.",
       "error": "Saved in EdVidura. Moodle sync note: Moodle didn't respond. Your score is safe here.",
       "unavailable": "Saved in EdVidura. Moodle gradebook sync was not available on this launch."
     },
@@ -1424,8 +1447,9 @@
   },
   "SA-tabs": {
     "home": "Home",
-    "instructors": "Instructors",
+    "instructors": "Teachers",
     "classes": "Classes",
+    "students": "Students",
     "analytics": "Analytics"
   },
   "SA-01": {
@@ -1665,5 +1689,171 @@
     "classes": "Classes",
     "students": "Students",
     "analytics": "Analytics"
+  },
+  "PJ": {
+    "title": "Practice Journey",
+    "lead": "Capture practice evidence, review AI findings, and decide the next step. Readiness only — not a certificate.",
+    "setupHint": "Complete prerequisites, then submit practice evidence.",
+    "needPrereq": "Complete theory, safety, and drills before live practice.",
+    "rejectedMedia": "Unusable media was stopped before the review queue.",
+    "queuedOk": "Submitted for instructor review with an AI suggestion.",
+    "decided": "Decision recorded: {decision}",
+    "prereqOk": "Prerequisites complete — ready for live practice.",
+    "flow": {
+      "label": "Practice Journey workflow"
+    },
+    "checklist": {
+      "theory": "Theory complete",
+      "safety": "Safety complete + instructor confirm",
+      "drills": "Drills complete",
+      "consent": "Recording consent on file"
+    },
+    "tabs": {
+      "label": "Practice Journey sections",
+      "practice": "Practice",
+      "review": "Review",
+      "improve": "Improve",
+      "progress": "Progress",
+      "insights": "Insights",
+      "simulate": "Simulate"
+    },
+    "student": {
+      "setup": "Before practice",
+      "setupLead": "Theory, safety, drills, and consent must clear before live work.",
+      "prereq": "Mark prerequisites complete",
+      "submitTitle": "Submit evidence",
+      "submitLead": "Attach a photo or video reference for the selected task.",
+      "subject": "Learner ID",
+      "task": "Practice task",
+      "goal": "My goal",
+      "pace": "Pace",
+      "paceSlow": "Slow",
+      "paceNormal": "Normal",
+      "paceFast": "Fast",
+      "streak": "Practice streak (days)",
+      "guide": "Capture guide",
+      "photoMeta": "Welding attempt metadata (W-02)",
+      "videoMeta": "Procedure steps for this recording (A-02)",
+      "safetyStep": "safety-critical",
+      "media": "Media reference",
+      "mediaTip": "Try uneven, blur, miss, unsure, or handheld to exercise the stub AI gates.",
+      "submit": "Submit for review",
+      "ruleAi": "AI suggests findings — instructors decide",
+      "ruleCert": "This journey reports readiness only, never a certificate"
+    },
+    "instructor": {
+      "title": "Review queue",
+      "lead": "Oldest first. Accept, edit, or reject each finding, add in-person notes, then decide.",
+      "empty": "Nothing waiting for review",
+      "emptyHint": "New submissions from Practice appear here.",
+      "surfaceOnly": "Surface check only",
+      "aiUnsure": "AI unsure",
+      "stale": "Waiting over 1 day",
+      "history": "{count} earlier submissions for this learner",
+      "message": "Message to learner",
+      "messageRequired": "Include both encouragement and a clear next step.",
+      "reinforce": "Reinforce",
+      "advance": "Advance",
+      "repeat": "Repeat",
+      "coach": "Coach in person",
+      "skipVr": "Prefer skip VR in help plans",
+      "accept": "Accept",
+      "edit": "Edit",
+      "reject": "Reject",
+      "editPrompt": "Edit what was seen",
+      "edited": "Edited",
+      "inPerson": "In-person notes",
+      "inPersonHint": "Stance, torch handling, or technique you saw live"
+    },
+    "journey": {
+      "title": "Learner progress",
+      "lead": "Journey map, timeline, readiness, and student requests.",
+      "map": "Skill / task map",
+      "confirmLevel": "Confirm level unlock",
+      "levelDone": "Level unlocked",
+      "levelUnlocked": "Level {level} unlocked with instructor confirmation",
+      "empty": "No progress yet",
+      "emptyHint": "Submit evidence and complete a review to build the journey.",
+      "disclaimer": "Certification readiness only. Certificates are awarded by the certifying body after their own assessment."
+    },
+    "readiness": {
+      "title": "Readiness summary",
+      "stats": "{evidence} evidence · {advances} advances · {reinforces} reinforce decisions",
+      "notCert": "Is this a certificate?"
+    },
+    "help": {
+      "title": "Improvement plan",
+      "lead": "Videos, optional VR, then bench retry — each step tied to a finding.",
+      "empty": "No improvement plan yet",
+      "emptyHint": "Choose Reinforce on a queued submission to build a plan.",
+      "done": "done",
+      "skipped": "skipped",
+      "skipVr": "Skip VR",
+      "markDone": "Mark done"
+    },
+    "requests": {
+      "title": "Learner requests",
+      "studentTitle": "Ask your instructor",
+      "placeholder": "Reply to feedback, ask a question, or request human review of an AI finding",
+      "reply": "Reply to feedback",
+      "question": "Ask a question",
+      "humanReview": "Request human review",
+      "needMessage": "Write a short message first.",
+      "sent": "Request sent to the instructor queue."
+    },
+    "autoRule": {
+      "title": "Low-risk auto encouragement",
+      "label": "Allow automatic encouragement on a clean re-attempt of a previously advanced task",
+      "hint": "Never auto-passes, never auto level changes, never safety. Every release is logged.",
+      "empty": "No automatic messages released yet.",
+      "released": "Low-risk encouragement released under your rule (still visible here)."
+    },
+    "pilot": {
+      "title": "Class insights",
+      "lead": "Stall signals, AI–instructor agreement, auto rules, and remediation content map.",
+      "alerts": "Stall alerts",
+      "alertsHint": "Alerts appear for idle learners or repeated findings.",
+      "agreement": "AI agreement",
+      "agreementHint": "How instructor decisions line up with AI suggestions.",
+      "agreementDecided": "Decided items",
+      "agreementClean": "Advance on clean AI",
+      "agreementFlagged": "Reinforce on flagged AI",
+      "agreementSafety": "Safety held (not advanced)",
+      "agreementOverrides": "Finding edits / rejects",
+      "map": "Finding → skill → help content",
+      "colFinding": "Finding",
+      "colSkill": "Skill",
+      "colVideo": "Micro-video",
+      "colVr": "VR"
+    },
+    "simulate": {
+      "title": "Class simulation",
+      "lead": "Pretend learners walk the same loop. Their records stay marked pretend and never enter the live queue.",
+      "seed": "Seed",
+      "scenario": "Scenario",
+      "welding": "Welding",
+      "automotive": "Automotive",
+      "run": "Run cohort report",
+      "submitPretend": "Queue pretend evidence",
+      "queued": "Pretend evidence queued for the expert queue only.",
+      "empty": "No simulation run yet",
+      "emptyHint": "Run a cohort to see where each student type stalls.",
+      "stall": "Stall",
+      "none": "none",
+      "decisions": "Decisions",
+      "loops": "Loops",
+      "expertQueue": "Expert pretend queue",
+      "pretendTag": "pretend",
+      "note": "Simulation shows loop behaviour under written odds — not evidence of real students."
+    }
+  },
+  "interactiveLesson": {
+    "title": "Interactive lesson",
+    "source": "Original chapter · Papermorph engine",
+    "hint": "Press play. The storm is drawn for this chapter, and the checks wait until you answer.",
+    "frame": "{title}, a Papermorph science chapter",
+    "finish": "Finish chapter",
+    "done": "Chapter complete. Your progress is saved.",
+    "saving": "Saving…"
   }
 }

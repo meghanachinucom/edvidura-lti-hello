@@ -6,16 +6,20 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { DataTable, type Column } from "@/components/shared/DataTable";
 import { myAttempts, type Attempt } from "@/data/attempts";
 import { checkpointQuiz, quizTitle } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
 import { formatIST } from "@/lib/time";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { AlgorithmicPracticeCard } from "@/components/enterprise/AlgorithmicPracticeCard";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
 import { PeerReviewStudio } from "@/components/enterprise/PeerReviewStudio";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-03 Quizzes.
 export const Route = createFileRoute("/_shell/active-quizzes")({
@@ -54,7 +58,11 @@ const columns: Column<Attempt>[] = [
     header: s("colType"),
     cell: (a) => (a.kind === "graded" ? s("typeGraded") : s("typePractice")),
   },
-  { key: "score", header: s("colScore"), cell: (a) => t("shared.scoreOf", { n: a.score }) },
+  {
+    key: "score",
+    header: s("colScore"),
+    cell: (a) => t("shared.scoreOf", { n: a.score, outOf: a.outOf }),
+  },
   {
     key: "moodle",
     header: s("colMoodle"),
@@ -89,6 +97,7 @@ interface AttemptsResponse {
 
 function Page() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [rows, setRows] = useState<Attempt[]>([]);
   const [canSubmit, setCanSubmit] = useState(true);
 
@@ -96,42 +105,36 @@ function Page() {
     let active = true;
     async function loadData() {
       setLoading(true);
+      setLoadError(null);
+      const allowSeeds = seedFallbackEnabled();
       try {
         const [quizStatus, attemptsResp] = await Promise.all([
           api.get<QuizStatusResponse>("/api/v1/app/quiz").catch((err) => {
-            console.warn("Quiz status API fallback:", err);
+            console.warn("Quiz status API unavailable:", err);
             return null;
           }),
-          api.get<AttemptsResponse>("/api/v1/app/attempts").catch((err) => {
-            console.warn("Attempts API fallback:", err);
-            return null;
-          }),
+          api.get<AttemptsResponse>("/api/v1/app/attempts"),
         ]);
 
-        if (active) {
-          if (quizStatus) {
-            setCanSubmit(quizStatus.can_submit !== false);
-          }
-          if (attemptsResp?.attempts) {
-            setRows(
-              adaptAttempts(attemptsResp.attempts).sort((a, b) =>
-                b.submittedAt.localeCompare(a.submittedAt),
-              ),
-            );
-          } else {
-            setRows(
-              mockState.quiz.history === "empty"
-                ? []
-                : [...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
-            );
-          }
-          setLoading(false);
+        if (!active) return;
+        if (quizStatus) {
+          setCanSubmit(quizStatus.can_submit !== false);
         }
+        setRows(
+          adaptAttempts(attemptsResp?.attempts ?? []).sort((a, b) =>
+            b.submittedAt.localeCompare(a.submittedAt),
+          ),
+        );
+        setLoading(false);
       } catch (err) {
-        if (active) {
-          setRows(myAttempts);
-          setLoading(false);
+        if (!active) return;
+        if (allowSeeds && mockState.quiz.history !== "empty") {
+          setRows([...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)));
+        } else {
+          setRows([]);
+          setLoadError(err instanceof Error ? err.message : "Could not load quiz attempts.");
         }
+        setLoading(false);
       }
     }
     loadData();
@@ -146,11 +149,12 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <PageHeading
         titleKey="pages.activeQuizzes"
-        context="Assigned formative checkpoints, practice assessments, and certified mastery quizzes."
+        context="Your assigned quizzes and attempt history."
       />
+      {loadError && <ErrorAlert message={loadError} />}
       {loading ? (
         <LoadingSkeleton variant="table" count={4} />
       ) : (
@@ -200,12 +204,11 @@ function Page() {
             />
           </section>
 
-          {/* Enterprise Suite Components */}
-          <div className="space-y-6 pt-4">
+          <EnterpriseChrome label="More practice tools">
             <AlgorithmicPracticeCard studentId="6" templateKey="linear-balance" />
             <PeerReviewStudio assignmentId="assign-slice-a" reviewerId="6" />
             <ExamIntegrityMonitor sessionId="sess-alice-slice-a" />
-          </div>
+          </EnterpriseChrome>
         </>
       )}
     </div>

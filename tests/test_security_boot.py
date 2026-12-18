@@ -44,6 +44,35 @@ def test_assert_safe_rejects_weak_production_secrets():
     assert "APP_BASE_URL" in msg
 
 
+def test_assert_safe_rejects_ephemeral_opt_in_in_production(monkeypatch):
+    """Production boot must refuse ENTERPRISE_EPHEMERAL_BF_ENABLED (no hatch)."""
+    from app.security_boot import assert_safe_for_environment
+    from app.settings import get_settings
+
+    monkeypatch.setenv("ENTERPRISE_EPHEMERAL_BF_ENABLED", "1")
+    s = get_settings()
+    # Strong enough secrets so the ephemeral flag is the distinguishing failure.
+    okish = replace(
+        s,
+        environment="production",
+        session_secret="a-very-long-random-session-secret-value",
+        admin_api_key="a-very-long-random-admin-key-value",
+        app_base_url="https://edvidura.example",
+        private_key_pem_env=(
+            "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC\n"
+            "-----END PRIVATE KEY-----"
+        ),
+        keycloak_enabled=False,
+    )
+    # has_private_key may still fail on truncated PEM — prefer a real key file if present.
+    key_path = Path("keys/private.key")
+    if key_path.exists():
+        okish = replace(okish, private_key_pem_env="", private_key_path=key_path)
+    with pytest.raises(RuntimeError) as exc:
+        assert_safe_for_environment(okish)
+    assert "ENTERPRISE_EPHEMERAL_BF_ENABLED" in str(exc.value)
+
+
 def test_require_dev_tools_404_in_production(monkeypatch):
     from app import security_boot
     from app.security_boot import require_dev_tools
@@ -66,6 +95,65 @@ def test_require_dev_tools_404_in_staging(monkeypatch):
     from fastapi import HTTPException
 
     s = replace(get_settings(), environment="staging")
+    monkeypatch.setattr(security_boot, "get_settings", lambda: s)
+    req = MagicMock()
+    req.headers = {}
+    with pytest.raises(HTTPException) as exc:
+        require_dev_tools(req)
+    assert exc.value.status_code == 404
+
+
+def test_demo_environment_is_production_like(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "demo")
+    from app.settings import get_settings
+
+    s = get_settings()
+    assert s.environment == "demo"
+    assert s.is_demo is True
+    assert s.is_production_like is True
+
+
+def test_demo_public_landing_gated(monkeypatch):
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from app import main as main_mod
+    from app.settings import get_settings
+
+    client = TestClient(main_mod.app)
+    monkeypatch.setattr(
+        main_mod,
+        "_boot",
+        replace(get_settings(), environment="demo"),
+    )
+    monkeypatch.delenv("DEMO_PUBLIC_LANDING", raising=False)
+    assert client.get("/demo", follow_redirects=False).status_code == 404
+    monkeypatch.setenv("DEMO_PUBLIC_LANDING", "1")
+    # Landing enabled — 302 to SPA or Vite origin
+    assert client.get("/demo", follow_redirects=False).status_code in {302, 404}
+
+
+def test_sme_public_disabled_by_default():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    r = client.post(
+        "/api/v1/sme/query?tenant_id=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        json={"query": "algebra", "limit": 1},
+        headers={"X-API-Key": "anything"},
+    )
+    assert r.status_code == 404
+
+
+def test_require_dev_tools_404_in_demo(monkeypatch):
+    from app import security_boot
+    from app.security_boot import require_dev_tools
+    from app.settings import get_settings
+    from fastapi import HTTPException
+
+    s = replace(get_settings(), environment="demo")
     monkeypatch.setattr(security_boot, "get_settings", lambda: s)
     req = MagicMock()
     req.headers = {}

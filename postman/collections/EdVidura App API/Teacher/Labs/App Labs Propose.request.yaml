@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Draft a lab pack from school-owned textbook text (teacher).
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/labs/propose"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "",
+      "body_md": "",
+      "chapter_slug": "",
+      "age_band": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

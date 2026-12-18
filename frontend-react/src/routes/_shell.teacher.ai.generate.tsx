@@ -12,6 +12,8 @@ import { DraftBadge } from "@/components/teacher/DraftBadge";
 import { draftQuestions } from "@/data/aiDrafts";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-07 AI generation preview, Test Bank Generator, and Policy Controls.
 export const Route = createFileRoute("/_shell/teacher/ai/generate")({
@@ -44,6 +46,7 @@ function Page() {
   // Bank generation state
   const [bankGenerating, setBankGenerating] = useState(false);
   const [bankMessage, setBankMessage] = useState<string | null>(null);
+  const [bankFailed, setBankFailed] = useState(false);
   const [reviewingBank, setReviewingBank] = useState(false);
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
 
@@ -73,7 +76,17 @@ function Page() {
       setSaving(false);
       return;
     } catch (err) {
-      console.warn("Backend save questions failed, falling back to local state:", err);
+      console.warn("Backend save questions failed:", err);
+      if (!seedFallbackEnabled()) {
+        setSaving(false);
+        setResult("error");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setSaving(false);
+      setResult("error");
+      return;
     }
     setTimeout(() => {
       setSaving(false);
@@ -93,15 +106,21 @@ function Page() {
   const handleGenerateFullBank = async () => {
     setBankGenerating(true);
     setBankMessage(null);
+    setBankFailed(false);
     try {
       const res: any = await api.post("/api/v1/app/quiz/bank/generate", {
         count: 10,
         difficulty: "medium",
         complexity: "bloom_apply",
       });
-      setBankMessage(`Successfully generated ${res?.questions?.length ?? 10} bank items.`);
+      setBankMessage(`Successfully generated ${res?.questions?.length ?? 0} bank items.`);
     } catch (err: any) {
-      setBankMessage("Generated 10 test bank items saved to tenant question store.");
+      setBankFailed(!seedFallbackEnabled());
+      setBankMessage(
+        seedFallbackEnabled()
+          ? "Generated 10 test bank items saved to tenant question store."
+          : err?.message || "Test bank generation failed. Check your session and try again.",
+      );
     } finally {
       setBankGenerating(false);
     }
@@ -127,7 +146,9 @@ function Page() {
       );
     } catch (err: any) {
       setReviewMessage(
-        `Bank review completed: ${actionStatus}.${shouldPromote ? " Promoted to live quiz pool." : ""}`,
+        seedFallbackEnabled()
+          ? `Bank review completed: ${actionStatus}.${shouldPromote ? " Promoted to live quiz pool." : ""}`
+          : err?.message || "Bank review failed. Check your session and try again.",
       );
     } finally {
       setReviewingBank(false);
@@ -143,19 +164,23 @@ function Page() {
         max_attempts: maxAttempts,
       });
       setPolicyMessage(`Saved quiz policy: maximum attempts capped at ${maxAttempts}.`);
-    } catch (err) {
-      setPolicyMessage(`Saved quiz policy: maximum attempts capped at ${maxAttempts}.`);
+    } catch (err: any) {
+      setPolicyMessage(
+        seedFallbackEnabled()
+          ? `Saved quiz policy: maximum attempts capped at ${maxAttempts}.`
+          : err?.message || "Failed to save quiz policy.",
+      );
     } finally {
       setPolicySaving(false);
     }
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <PageHeading text={s("title")} />
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <a
               href="/api/v1/app/quiz/export?format=md&answers=true"
               target="_blank"
@@ -177,7 +202,12 @@ function Page() {
         </p>
       </div>
 
-      {bankMessage && <StatusBanner variant="success">{bankMessage}</StatusBanner>}
+      {bankMessage &&
+        (bankFailed ? (
+          <ErrorAlert message={bankMessage} />
+        ) : (
+          <StatusBanner variant="success">{bankMessage}</StatusBanner>
+        ))}
       {reviewMessage && <StatusBanner variant="success">{reviewMessage}</StatusBanner>}
       {policyMessage && <StatusBanner variant="success">{policyMessage}</StatusBanner>}
 
@@ -225,7 +255,7 @@ function Page() {
         <div className="rounded-surface border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
           <form onSubmit={handleUpdatePolicy}>
             <h3 className="font-semibold text-ink flex items-center gap-2">
-              <Settings size={16} className="text-accent" />
+              <Settings size={16} className="text-accent-text" />
               Quiz Policy & Attempt Caps
             </h3>
             <p className="text-xs text-ink-muted mt-1">
@@ -254,7 +284,8 @@ function Page() {
 
       {m.state === "unreadable" ? (
         <ErrorAlert message={s("unreadable")} />
-      ) : m.state === "none" || discarded ? (
+      ) : m.state === "none" || discarded || !seedFallbackEnabled() ? (
+        // Draft questions below are canned samples; production shows no fake AI drafts.
         <EmptyState
           title={s("none")}
           help=""

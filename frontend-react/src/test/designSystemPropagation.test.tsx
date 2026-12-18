@@ -29,8 +29,8 @@ describe("Master Frontend Design System and Global Change Architecture", () => {
     });
 
     it("centralizes geometry, radii and accessibility dimensions", () => {
-      expect(DESIGN_TOKENS.radii.surface).toBe("12px");
-      expect(DESIGN_TOKENS.radii.control).toBe("8px");
+      expect(DESIGN_TOKENS.radii.surface).toBe("18px");
+      expect(DESIGN_TOKENS.radii.control).toBe("10px");
       expect(DESIGN_TOKENS.layout.touchMinHeight).toBe("44px");
       expect(DESIGN_TOKENS.layout.maxContentWidth).toBe("960px");
       expect(DESIGN_TOKENS.layout.maxReadingWidth).toBe("68ch");

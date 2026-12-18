@@ -9,9 +9,8 @@ import {
   BookOpen,
   FileText,
   Save,
-  Sparkles,
-  HelpCircle,
-  Lightbulb,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
@@ -23,9 +22,14 @@ import { LessonVideoMasterclass } from "@/components/shared/LessonVideoMastercla
 import { getLessonImage } from "@/components/shared/LessonList";
 import { VideoCheckpointCard } from "@/components/enterprise/VideoCheckpointCard";
 import { lessonById, lessons, type Lesson } from "@/data/lessons";
+import { interactiveChapterFor } from "@/data/interactiveLesson";
+import { InteractiveLesson } from "@/components/learner/InteractiveLesson";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptLesson } from "@/lib/adapters";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/lessons/$lessonId")({
   head: () => ({
@@ -43,6 +47,8 @@ export const Route = createFileRoute("/_shell/lessons/$lessonId")({
 
 const s = (k: string) => t(`LR-02.${k}`);
 
+type LessonStep = "watch" | "read" | "notes";
+
 interface BackendLessonDetail {
   id: string;
   title: string;
@@ -59,6 +65,27 @@ interface LessonDetailResponse {
   lesson: BackendLessonDetail;
   prev?: { id: string; title?: string };
   next?: { id: string; title?: string };
+}
+
+function notesStorageKey(lessonId: string) {
+  return `edvidura.lessonNotes.${lessonId}`;
+}
+
+function loadLocalNotes(lessonId: string): string {
+  try {
+    return localStorage.getItem(notesStorageKey(lessonId)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveLocalNotes(lessonId: string, value: string): boolean {
+  try {
+    localStorage.setItem(notesStorageKey(lessonId), value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function Page() {
@@ -86,19 +113,24 @@ function Page() {
           return;
         }
       } catch (err) {
-        console.warn("Live lesson fetch fallback:", err);
+        console.warn("Live lesson fetch failed:", err);
       }
 
-      if (active) {
+      if (!active) return;
+      if (seedFallbackEnabled()) {
         const fallback = lessonById(lessonId);
         if (fallback) {
           setLesson(fallback);
           const i = lessons.findIndex((l) => l.id === fallback.id);
           setPrevId(lessons[i - 1]?.id ?? null);
           setNextId(lessons[i + 1]?.id ?? null);
+        } else {
+          setLesson(null);
         }
-        setLoading(false);
+      } else {
+        setLesson(null);
       }
+      setLoading(false);
     }
     loadLesson();
     return () => {
@@ -108,7 +140,7 @@ function Page() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-content px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <LoadingSkeleton count={4} />
       </div>
     );
@@ -143,12 +175,15 @@ function Player({
   const [done, setDone] = useState(lesson.markedDone);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  const [notes, setNotes] = useState(
-    "Key Takeaways:\n• An equation remains in balance if operations are mirrored on both sides.\n• Inverse operations: Addition ↔ Subtraction, Multiplication ↔ Division.\n• Check solution by back-substitution.",
-  );
-  const [savedNotes, setSavedNotes] = useState(false);
+  const [step, setStep] = useState<LessonStep>("watch");
+  const [notes, setNotes] = useState(() => loadLocalNotes(lesson.id));
+  const [notesStatus, setNotesStatus] = useState<"idle" | "saved" | "error">("idle");
+  const [showExtras, setShowExtras] = useState(false);
 
+  // No un-complete API exists, so Undo is only offered in demo/review builds.
+  const canUndo = seedFallbackEnabled();
   const toggle = async () => {
+    if (done && !canUndo) return;
     setSaving(true);
     setError(false);
     try {
@@ -158,81 +193,154 @@ function Player({
       setDone((d) => !d);
     } catch (err) {
       console.warn("Complete lesson API error:", err);
-      if (mockState.lessons.save === "error") setError(true);
-      else setDone((d) => !d);
+      if (seedFallbackEnabled() && mockState.lessons.save !== "error") {
+        setDone((d) => !d);
+      } else {
+        setError(true);
+      }
     } finally {
       setSaving(false);
     }
   };
 
   const handleSaveNotes = () => {
-    setSavedNotes(true);
-    setTimeout(() => setSavedNotes(false), 2000);
+    const ok = saveLocalNotes(lesson.id, notes);
+    setNotesStatus(ok ? "saved" : "error");
+    if (ok) {
+      window.setTimeout(() => setNotesStatus("idle"), 2500);
+    }
   };
 
+  const chapter = interactiveChapterFor(lesson.title);
+  const finishChapter = async () => {
+    if (done) return;
+    await toggle();
+  };
+
+  const steps: Array<{ id: LessonStep; label: string; Icon: typeof PlayCircle }> = [
+    { id: "watch", label: "Watch", Icon: PlayCircle },
+    { id: "read", label: "Read", Icon: BookOpen },
+    { id: "notes", label: "Notes", Icon: FileText },
+  ];
+
+  const kindLabel = t(`shared.lessonKind.${lesson.kind}`);
+
   return (
-    <div className="mx-auto w-full max-w-content px-4 pt-6 pb-24">
-      {/* Back Link */}
-      <Link to="/lessons" className="inline-flex min-h-11 items-center gap-2 text-ink underline font-medium">
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <Link
+        to="/lessons"
+        className="inline-flex min-h-11 items-center gap-2 text-ink underline font-medium"
+      >
         <ArrowLeft aria-hidden size={18} />
         {s("back")}
       </Link>
 
-      {/* Header */}
-      <div className="mt-2 mb-6">
-        <PageHeading
-          text={lesson.title}
-          context={`Class 8 Curriculum · ${t(`shared.lessonKind.${lesson.kind}`)} · Verified Formative Checkpoints`}
-        />
+      <PageHeading
+        text={lesson.title}
+        context={lesson.order ? `Lesson ${lesson.order} · ${kindLabel}` : kindLabel}
+      />
+
+      {chapter && (
+        <div className="mb-2">
+          <InteractiveLesson chapter={chapter} onComplete={finishChapter} />
+        </div>
+      )}
+
+      <div
+        role="tablist"
+        aria-label="Lesson sections"
+        className="flex flex-wrap gap-2 border-b border-border pb-px"
+      >
+        {steps.map(({ id, label, Icon }) => {
+          const selected = step === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              id={`lesson-tab-${id}`}
+              className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+                selected
+                  ? "border-secondary text-secondary"
+                  : "border-transparent text-ink-muted hover:text-ink"
+              }`}
+              onClick={() => setStep(id)}
+            >
+              <Icon size={16} aria-hidden />
+              {label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* 2-Column Balanced Chapter Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column (Video Session + Interactive Checkpoints + Text Content) */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Chapter Specific Video Masterclass */}
-          <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-            <div className="bg-gradient-to-r from-secondary/10 via-surface to-surface p-4 border-b border-border flex items-center justify-between">
+      <div role="tabpanel" aria-labelledby={`lesson-tab-${step}`} className="space-y-4">
+        {step === "watch" && (
+          <div className={`${DESIGN_PRESETS.card} space-y-4`}>
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <PlayCircle className="text-secondary size-5" />
-                <h3 className="text-sm font-bold font-heading text-ink">
-                  Interactive Video Session
-                </h3>
+                <PlayCircle className="text-secondary size-5" aria-hidden />
+                <h2 className="font-heading text-base font-bold text-ink">Video</h2>
               </div>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-secondary/10 text-secondary border border-secondary/20">
-                1080p HD Masterclass
-              </span>
+              <button
+                type="button"
+                className={DESIGN_PRESETS.btnSecondary + " text-xs"}
+                onClick={() => setStep("read")}
+              >
+                Continue to reading
+              </button>
             </div>
-            <div className="p-4">
-              <LessonVideoMasterclass
-                lecture={{
-                  id: `lec-${lesson.id}`,
-                  title: lesson.title,
-                  description: `Visual intuition and step-by-step masterclass reasoning for Chapter ${lesson.order || 1}.`,
-                  durationSec: 840,
-                  coverUrl: getLessonImage(lesson),
-                  speaker: "Prof. Ramanujan · Mathematics Faculty",
-                  chapters: [
-                    { timeSec: 0, label: "Core Principles & Definitions" },
-                    { timeSec: 180, label: "Step-by-Step Worked Problems" },
-                    { timeSec: 420, label: "Interactive Checkpoint Demo" },
-                    { timeSec: 680, label: "Summary & Reflection" },
-                  ],
-                }}
-              />
-            </div>
+            <LessonVideoMasterclass
+              lecture={{
+                id: `lec-${lesson.id}`,
+                title: lesson.title,
+                description:
+                  (lesson as { summary?: string }).summary || `Lesson ${lesson.order || ""}`.trim(),
+                durationSec: 0,
+                coverUrl: getLessonImage(lesson),
+                speaker: "",
+                chapters: [],
+              }}
+            />
+            {enterpriseChromeEnabled() && (
+              <div className="border-t border-border pt-3">
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between text-left text-sm"
+                  aria-expanded={showExtras}
+                  onClick={() => setShowExtras((open) => !open)}
+                >
+                  <span className="font-semibold text-ink">Video checkpoints</span>
+                  {showExtras ? (
+                    <ChevronUp size={16} className="text-ink-muted" aria-hidden />
+                  ) : (
+                    <ChevronDown size={16} className="text-ink-muted" aria-hidden />
+                  )}
+                </button>
+                {showExtras && (
+                  <div className="mt-3">
+                    <VideoCheckpointCard videoId={`les-${lesson.id}`} />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+        )}
 
-          {/* Video Checkpoint Markers Matched to Chapter Topic */}
-          <VideoCheckpointCard videoId={`les-${lesson.id}`} />
-
-          {/* Reading / Instruction Content */}
-          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs space-y-4">
-            <div className="flex items-center gap-2 border-b border-border pb-3">
-              <BookOpen className="text-secondary size-5" />
-              <h3 className="text-base font-bold font-heading text-ink">
-                Chapter Core Concepts & Reading
-              </h3>
+        {step === "read" && (
+          <div className={`${DESIGN_PRESETS.card} space-y-4`}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <BookOpen className="text-secondary size-5" aria-hidden />
+                <h2 className="font-heading text-base font-bold text-ink">Reading</h2>
+              </div>
+              <button
+                type="button"
+                className={DESIGN_PRESETS.btnSecondary + " text-xs"}
+                onClick={() => setStep("notes")}
+              >
+                Continue to notes
+              </button>
             </div>
 
             {bodyHtml ? (
@@ -241,9 +349,7 @@ function Player({
                 dangerouslySetInnerHTML={{ __html: bodyHtml }}
               />
             ) : bodyMd ? (
-              <div className="space-y-4 whitespace-pre-wrap text-base leading-relaxed text-ink">
-                {bodyMd}
-              </div>
+              <div className="whitespace-pre-wrap text-base leading-relaxed text-ink">{bodyMd}</div>
             ) : (
               <div className="space-y-4 text-base leading-relaxed text-ink">
                 {[0, 1, 2].map((n) => (
@@ -252,125 +358,116 @@ function Player({
               </div>
             )}
           </div>
-        </div>
+        )}
 
-        {/* Right Column (Synchronous Chapter Notes & Concept Pad) */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Synchronous Takeaways & Formulas Box */}
-          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs space-y-4">
-            <div className="flex items-center gap-2 border-b border-border pb-3">
-              <Lightbulb className="text-amber-500 size-5" />
-              <h3 className="text-base font-bold font-heading text-ink">
-                Key Formulas & Rules
-              </h3>
-            </div>
-            <div className="space-y-3 text-xs leading-relaxed">
-              <div className="p-3 rounded-xl bg-secondary/5 border border-secondary/20">
-                <span className="font-bold text-secondary block mb-1">Additive Inverse Rule</span>
-                <p className="text-ink-muted">To eliminate a term +c on the LHS, subtract c from both sides: ax + c - c = d - c</p>
-              </div>
-              <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
-                <span className="font-bold text-amber-700 block mb-1">Multiplicative Inverse Rule</span>
-                <p className="text-ink-muted">To eliminate coefficient a, multiply by (1/a) or divide both sides by a: ax ÷ a = b ÷ a</p>
-              </div>
-              <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
-                <span className="font-bold text-emerald-800 block mb-1">Verification Step</span>
-                <p className="text-ink-muted">Substitute the calculated value back into LHS: Confirm LHS == RHS identically.</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Synchronous Chapter Notes Pad */}
-          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+        {step === "notes" && (
+          <div className={`${DESIGN_PRESETS.card} space-y-4`}>
+            <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
               <div className="flex items-center gap-2">
-                <FileText className="text-secondary size-5" />
-                <h3 className="text-base font-bold font-heading text-ink">
-                  Synchronous Chapter Notes
-                </h3>
+                <FileText className="text-secondary size-5" aria-hidden />
+                <h2 className="font-heading text-base font-bold text-ink">Notes</h2>
               </div>
-              {savedNotes && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                  <CheckCircle2 size={12} /> Saved!
+              {notesStatus === "saved" && (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-secondary">
+                  <CheckCircle2 size={12} aria-hidden />
+                  Saved on this device
                 </span>
               )}
+              {notesStatus === "error" && (
+                <span className="text-xs font-semibold text-error">Could not save locally</span>
+              )}
             </div>
-            <p className="text-xs text-ink-muted">
-              Jot down notes while watching the video or reading. Notes sync across your devices.
+            <p className="text-sm text-ink-muted">
+              Notes are stored in this browser only. They are not synced to the server yet.
             </p>
             <textarea
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={8}
-              className="w-full rounded-xl border border-border bg-page-bg p-3 text-xs font-mono text-ink outline-none focus:border-secondary focus:ring-1 focus:ring-secondary leading-relaxed"
-              placeholder="Write your study notes here..."
+              onChange={(e) => {
+                setNotes(e.target.value);
+                setNotesStatus("idle");
+              }}
+              rows={10}
+              className={DESIGN_PRESETS.textarea + " font-mono text-sm leading-relaxed"}
+              placeholder="Write your study notes here…"
             />
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={handleSaveNotes}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-white hover:bg-secondary-hover shadow-xs transition"
+                className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-1.5 text-sm"}
               >
-                <Save size={14} />
-                <span>Save Notes</span>
+                <Save size={14} aria-hidden />
+                Save on this device
               </button>
             </div>
           </div>
+        )}
+      </div>
 
-          {/* Chapter Completion & Navigation Action */}
-          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs space-y-4">
-            <h4 className="text-sm font-bold font-heading text-ink">Chapter Completion Status</h4>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={toggle}
-                disabled={saving}
-                aria-disabled={saving}
-                className={`w-full py-3 px-4 rounded-xl text-xs font-bold shadow-xs transition ${
-                  done
-                    ? "bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200"
-                    : "bg-secondary text-white hover:bg-secondary-hover"
-                }`}
+      <div className="sticky bottom-20 tablet:bottom-6 z-10 -mx-4 px-4">
+        <div
+          className={`${DESIGN_PRESETS.card} flex flex-wrap items-center justify-between gap-3 border-secondary/25 bg-surface/95 backdrop-blur-sm shadow-md`}
+        >
+          <div className="flex items-center gap-2 text-sm">
+            {prevId ? (
+              <Link
+                to="/lessons/$lessonId"
+                params={{ lessonId: prevId }}
+                className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1 text-xs"}
               >
-                {saving ? s("saving") : done ? "✓ Chapter Completed (Click to Undo)" : "Mark Chapter Completed"}
-              </button>
-            </div>
-            <SlowNetworkNote pending={saving} />
-            {error && <ErrorAlert message={s("saveError")} />}
+                <ChevronLeft size={14} aria-hidden />
+                Previous
+              </Link>
+            ) : (
+              <span className="text-xs text-ink-muted px-2">First lesson</span>
+            )}
+          </div>
 
-            {/* Prev / Next Navigation */}
-            <div className="flex items-center justify-between pt-3 border-t border-border text-xs font-bold">
-              {prevId ? (
-                <Link
-                  to="/lessons/$lessonId"
-                  params={{ lessonId: prevId }}
-                  className="inline-flex items-center gap-1 text-secondary hover:underline"
-                >
-                  <ChevronLeft size={16} />
-                  <span>Previous Chapter</span>
-                </Link>
-              ) : (
-                <span className="text-ink-muted">First Chapter</span>
-              )}
-
-              {nextId ? (
-                <Link
-                  to="/lessons/$lessonId"
-                  params={{ lessonId: nextId }}
-                  className="inline-flex items-center gap-1 text-secondary hover:underline"
-                >
-                  <span>Next Chapter</span>
-                  <ChevronRight size={16} />
-                </Link>
-              ) : (
-                <Link to="/active-quizzes" className="inline-flex items-center gap-1 text-secondary hover:underline">
-                  <span>Take Chapter Quiz</span>
-                  <ChevronRight size={16} />
-                </Link>
-              )}
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={toggle}
+              disabled={saving || (done && !canUndo)}
+              aria-disabled={saving || (done && !canUndo)}
+              className={
+                (done ? DESIGN_PRESETS.btnSecondary : DESIGN_PRESETS.btnPrimary) +
+                " inline-flex items-center gap-1.5 text-sm"
+              }
+            >
+              {saving
+                ? s("saving")
+                : done
+                  ? canUndo
+                    ? "Completed · Undo"
+                    : "Completed"
+                  : "Mark complete"}
+            </button>
+            {nextId ? (
+              <Link
+                to="/lessons/$lessonId"
+                params={{ lessonId: nextId }}
+                className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-1 text-sm"}
+              >
+                Next
+                <ChevronRight size={14} aria-hidden />
+              </Link>
+            ) : (
+              <Link
+                to="/active-quizzes"
+                className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-1 text-sm"}
+              >
+                Quizzes
+                <ChevronRight size={14} aria-hidden />
+              </Link>
+            )}
           </div>
         </div>
+        <SlowNetworkNote pending={saving} />
+        {error && (
+          <div className="mt-2">
+            <ErrorAlert message={s("saveError")} />
+          </div>
+        )}
       </div>
     </div>
   );

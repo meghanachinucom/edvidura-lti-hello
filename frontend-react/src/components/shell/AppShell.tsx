@@ -7,7 +7,11 @@ import { AccessUnavailable } from "@/components/shared/AccessUnavailable";
 import { t, useLocale, phrases } from "@/i18n";
 import { accessPage, allowedFor, roleHome } from "@/data/nav";
 import { AskViduraPanel } from "@/components/learner/AskViduraPanel";
+import { LearnerTabs } from "@/components/learner/LearnerTabs";
+import { TeacherTabs } from "@/components/teacher/TeacherTabs";
+import { AdminTabs } from "@/components/admin/AdminTabs";
 import { FocusStreakPill } from "@/components/enterprise/FocusStreakPill";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
 import { useRole } from "./RoleContext";
 
 function DOMTranslationBridge() {
@@ -84,6 +88,7 @@ export function AppShell() {
   const isExpired = Boolean(session && isSessionExpired(pathname));
   const isUnavailable = pathname === accessPage || screenState(pathname) === "unavailable";
   const blocked = isUnauthorized || isUnavailable;
+  const onCoachPage = pathname === "/learn/coach" || pathname.startsWith("/learn/coach/");
 
   useEffect(() => {
     if (!isLoading && session && isUnauthorized && pathname !== accessPage) {
@@ -102,7 +107,6 @@ export function AppShell() {
     );
   }
 
-  // State 2: Unauthenticated after init - explicit redirect fallback to locked-down landing
   if (!session) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-page-bg">
@@ -118,7 +122,6 @@ export function AppShell() {
     );
   }
 
-  // State 3: Authenticated with expired session
   if (isExpired) {
     return (
       <main id="main">
@@ -127,7 +130,6 @@ export function AppShell() {
     );
   }
 
-  // State 4: Authenticated with unknown role - fail closed
   if (!role || !(role in roleHome)) {
     return (
       <main id="main" className="min-h-screen flex items-center justify-center bg-page-bg">
@@ -144,23 +146,30 @@ export function AppShell() {
       </a>
       <TopNav />
       <div className="min-h-screen pt-0 tablet:pl-[72px] desktop:pl-60">
-        {role === "learner" && !blocked && (
-          <div className="sticky top-0 z-30 flex items-center justify-end px-4 py-2 bg-page-bg/85 backdrop-blur-xs border-b border-border/40">
+        {/* FocusStreakPill shows a simulated streak; nothing is measured. */}
+        {role === "learner" && !blocked && enterpriseChromeEnabled() && (
+          <div className="sticky top-0 z-20 flex h-10 items-center justify-end border-b border-border/50 bg-page-bg/90 px-4 backdrop-blur-xs">
             <FocusStreakPill />
           </div>
         )}
-        <main id="main" className="min-h-[calc(100vh-56px)]">
+        <main id="main" className="min-h-[calc(100vh-56px)] pb-20 tablet:pb-0">
           {blocked ? (
             <AccessUnavailable back={{ to: roleHome[role], label: t("SH-03.back") }} />
           ) : (
             <Outlet />
           )}
         </main>
-        <footer className="border-t border-border px-4 py-4 text-center text-sm text-ink-muted">
+        <footer className="hidden border-t border-border px-4 py-4 text-center text-sm text-ink-muted tablet:block">
           {t("app.footer")}
         </footer>
       </div>
-      {role === "learner" && !blocked && <AskViduraPanel />}
+
+      {!blocked && role === "learner" && <LearnerTabs />}
+      {!blocked && role === "instructor" && <TeacherTabs />}
+      {!blocked && role === "trainingOfficer" && <AdminTabs />}
+
+      {/* Quick Ask FAB — hidden on full coach page (canonical experience is /learn/coach). */}
+      {role === "learner" && !blocked && !onCoachPage && <AskViduraPanel />}
     </div>
   );
 }

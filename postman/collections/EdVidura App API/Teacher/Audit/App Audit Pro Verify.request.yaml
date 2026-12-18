@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Wave A Live — re-seal and verify one attempt (teachers).
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/audit-pro/attempts/{attempt_id}/verify"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

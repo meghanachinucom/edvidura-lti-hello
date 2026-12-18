@@ -1,0 +1,3 @@
+$kind: collection
+description: Implemented App API operations for **05 — Quizzes and Assessments**. All requests use the `{ok,data,error}` envelope unless noted.
+order: 5000

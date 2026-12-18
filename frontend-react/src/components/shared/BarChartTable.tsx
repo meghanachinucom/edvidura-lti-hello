@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 
 type Row = { label: string; value: number };
 
-/** Bar shape that is keyboard-focusable and reveals its value on hover and focus. */
+/** Bar shape that is keyboard-focusable with always-visible value labels. */
 /** Pass B chart order: accent, secondary, tertiary, metric. */
 const SERIES = ["var(--accent)", "var(--secondary)", "var(--tertiary)", "var(--metric)"];
 

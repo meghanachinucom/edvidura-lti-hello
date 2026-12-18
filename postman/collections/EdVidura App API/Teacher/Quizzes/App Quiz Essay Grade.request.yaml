@@ -1,0 +1,22 @@
+$kind: http-request
+description: "**Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/quiz/essay-grade"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "prompt": "",
+      "student_answer": "",
+      "instructor_answer": "",
+      "rubric": "",
+      "max_score": 5
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 4000

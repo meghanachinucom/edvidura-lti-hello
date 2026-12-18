@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.admin_auth import admin_key_matches
@@ -351,8 +351,19 @@ async def ops_logout_get(request: Request):
     )
 
 
-@router.get("/ops/dashboard", response_class=HTMLResponse)
+@router.get("/ops/dashboard")
 async def ops_dashboard(request: Request):
+    """Serve the React operator console after the existing ops session gate."""
+    gate = _require_ops(request)
+    if isinstance(gate, RedirectResponse):
+        return gate
+    spa_index = ROOT / "frontend-react" / "dist" / "index.html"
+    if spa_index.is_file():
+        return FileResponse(spa_index, media_type="text/html; charset=utf-8")
+    return await _render_legacy_ops_dashboard(request)
+
+
+async def _render_legacy_ops_dashboard(request: Request):
     gate = _require_ops(request)
     if isinstance(gate, RedirectResponse):
         return gate

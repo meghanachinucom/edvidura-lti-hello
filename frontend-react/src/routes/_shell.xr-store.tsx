@@ -1,4 +1,4 @@
-import { useState, useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Box,
@@ -22,8 +22,13 @@ import {
 } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { VirtualTransferReadiness } from "@/components/enterprise/VirtualTransferReadiness";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
 import { useRole } from "@/components/shell/RoleContext";
+import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/xr-store")({
   head: () => ({
@@ -96,20 +101,48 @@ const XR_LABS: XrLabItem[] = [
   },
 ];
 
+function mapXrCategory(raw: string): XrLabItem["category"] {
+  const c = (raw || "").toLowerCase();
+  if (c.includes("spatial") || c.includes("math")) return "spatial-math";
+  if (c.includes("physics")) return "physics-lab";
+  if (c.includes("geometry") || c.includes("ar")) return "geometry-ar";
+  return "simulations";
+}
+
+function mapXrLab(app: any): XrLabItem {
+  const id = String(app.id || app.slug || "xr-lab");
+  const category = mapXrCategory(String(app.category || app.kind || ""));
+  const item: XrLabItem = {
+    id,
+    name: String(app.name || "XR Lab"),
+    category,
+    tagline: String(app.tagline || app.description || ""),
+    heroImage: String(app.hero_image || app.heroImage || "/images/xr/cartesian-3d.svg"),
+    description: String(app.description || app.tagline || ""),
+    headsetReady: Boolean(
+      app.compatibility?.webxr ?? app.compatibility?.metaQuest ?? app.headsetReady ?? true,
+    ),
+  };
+  if (id.includes("cartesian") || category === "spatial-math") item.interactiveLabType = "cartesian";
+  else if (id.includes("circuit") || category === "physics-lab") item.interactiveLabType = "circuit";
+  else if (category === "geometry-ar" || String(app.kind) === "ar")
+    item.interactiveLabType = "ar-checklist";
+  return item;
+}
+
 export function XrStorePage() {
   const { session } = useRole();
   const isInstructor = Boolean(session?.isInstructor || session?.role === "instructor");
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [selectedLab, setSelectedLab] = useState<XrLabItem | null>(null);
+  const labDialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(labDialogRef, Boolean(selectedLab), () => setSelectedLab(null));
+  const [labs, setLabs] = useState<XrLabItem[]>(() => (seedFallbackEnabled() ? XR_LABS : []));
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
   // Instructor Lab Assignment State
-  const [assignedLabs, setAssignedLabs] = useState<Record<string, boolean>>({
-    "cartesian-3d": true,
-    "substation-ar": true,
-    "circuit-vr": true,
-    "cnc-toolpath": false,
-  });
+  const [assignedLabs, setAssignedLabs] = useState<Record<string, boolean>>({});
   const [passThreshold, setPassThreshold] = useState<number>(75);
 
   // Cartesian lab interactive state
@@ -125,10 +158,60 @@ export function XrStorePage() {
     { id: 4, label: "Install protective earthing ground clamps on busbar", done: false },
   ]);
 
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get<{ apps?: any[] }>("/api/v1/app/xr/store").catch(() => null),
+      api.get<{ labs?: any[] }>("/api/v1/app/xr/labs").catch(() => null),
+      api.get<any>("/api/v1/app/xr/ar").catch(() => null),
+    ]).then(([storeRes, labsRes, arRes]) => {
+      if (!active) return;
+      const apps = [
+        ...(Array.isArray(storeRes?.apps) ? storeRes!.apps : []),
+        ...(Array.isArray(labsRes?.labs) ? labsRes!.labs : []),
+      ];
+      if (apps.length > 0) {
+        const mapped = apps.map(mapXrLab);
+        const dedup = new Map(mapped.map((l) => [l.id, l]));
+        const list = [...dedup.values()];
+        setLabs(list);
+        setAssignedLabs(Object.fromEntries(list.map((l) => [l.id, true])));
+        setCatalogError(null);
+      } else if (!seedFallbackEnabled()) {
+        setLabs([]);
+        setAssignedLabs({});
+        setCatalogError("No XR catalog returned for this tenant.");
+      } else {
+        setLabs(XR_LABS);
+        setAssignedLabs({
+          "cartesian-3d": true,
+          "substation-ar": true,
+          "circuit-vr": true,
+          "cnc-toolpath": false,
+        });
+      }
+
+      const checklist =
+        arRes?.checklist || arRes?.steps || arRes?.ar_checklist || arRes?.items || null;
+      if (Array.isArray(checklist) && checklist.length > 0) {
+        setArSteps(
+          checklist.map((step: any, idx: number) => ({
+            id: Number(step.id ?? idx + 1),
+            label: String(step.label || step.title || step.text || `Step ${idx + 1}`),
+            done: Boolean(step.done ?? step.completed ?? false),
+          })),
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const evalY = Number((slope * evalX + intercept).toFixed(2));
   const angleDeg = Number(((Math.atan(slope) * 180) / Math.PI).toFixed(1));
 
-  const filteredLabs = XR_LABS.filter((lab) => {
+  const filteredLabs = labs.filter((lab) => {
     if (activeCategory === "all") return true;
     return lab.category === activeCategory;
   });
@@ -136,7 +219,7 @@ export function XrStorePage() {
   // Dedicated Instructor Lab Management & Telemetry View
   if (isInstructor) {
     return (
-      <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <PageHeading
             text="3D Spatial Labs Management & Class Telemetry"
@@ -144,40 +227,52 @@ export function XrStorePage() {
           />
           <div className="flex items-center gap-2 rounded-2xl bg-teal-50 border border-teal-200 px-4 py-2 text-xs font-semibold text-teal-800 shadow-xs">
             <Users size={16} className="text-teal-700" />
-            <span>Class 8 Algebra I · 24 Active Students</span>
+            <span>
+              {seedFallbackEnabled()
+                ? "Class 8 Algebra I · 24 Active Students"
+                : `${labs.length} XR catalog item(s)`}
+            </span>
           </div>
         </div>
 
         {/* Instructor KPI Summary Strip */}
-        <div className="grid grid-cols-2 tablet:grid-cols-4 gap-4">
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+        <div className={DESIGN_PRESETS.kpiGrid}>
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Assigned 3D Labs
             </span>
             <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
-              {Object.values(assignedLabs).filter(Boolean).length} / {XR_LABS.length}
+              {Object.values(assignedLabs).filter(Boolean).length} / {labs.length}
             </p>
-            <p className="text-xs text-secondary mt-1 font-medium">Class 8 active curriculum</p>
+            <p className="text-xs text-secondary mt-1 font-medium">Live XR catalog assignments</p>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Class Completion Rate
             </span>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-700">84%</p>
-            <p className="text-xs text-ink-muted mt-1 font-medium">20 of 24 students passed</p>
+            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+              {seedFallbackEnabled() ? "84%" : "—"}
+            </p>
+            <p className="text-xs text-ink-muted mt-1 font-medium">
+              {seedFallbackEnabled() ? "20 of 24 students passed" : "Telemetry API not wired"}
+            </p>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Avg Simulation Score
             </span>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">88.5%</p>
-            <p className="text-xs text-emerald-600 mt-1 font-medium">+6.2% above baseline</p>
+            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+              {seedFallbackEnabled() ? "88.5%" : "—"}
+            </p>
+            <p className="text-xs text-ink-muted mt-1 font-medium">
+              {seedFallbackEnabled() ? "+6.2% above baseline" : "No live score feed"}
+            </p>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          <div className={DESIGN_PRESETS.kpiCard}>
             <span className="text-xs font-bold text-ink-muted uppercase tracking-wider block">
               Pass Threshold
             </span>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-amber-600">
+            <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
               {passThreshold}%
             </p>
             <p className="text-xs text-ink-muted mt-1 font-medium">Configurable passing bar</p>
@@ -212,7 +307,7 @@ export function XrStorePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
-            {XR_LABS.map((lab) => {
+            {labs.map((lab) => {
               const isAssigned = Boolean(assignedLabs[lab.id]);
               return (
                 <div
@@ -389,24 +484,37 @@ export function XrStorePage() {
 
         {/* Modal preview when teacher clicks preview */}
         {selectedLab && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
-            <div className="flex flex-col w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-3xl bg-surface border border-border shadow-2xl">
-              <div className="flex items-center justify-between p-5 border-b border-border bg-page-bg">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
+            <div
+              ref={labDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="xr-lab-preview-title"
+              tabIndex={-1}
+              className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-surface border border-border bg-surface shadow-xl outline-none"
+            >
+              <div className="flex items-center justify-between border-b border-border bg-page-bg p-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                    <Rotate3d size={22} />
+                  <div className="flex size-10 items-center justify-center rounded-surface bg-secondary/10 text-secondary">
+                    <Rotate3d size={22} aria-hidden />
                   </div>
                   <div>
-                    <h3 className="font-heading text-lg font-bold text-ink">{selectedLab.name}</h3>
+                    <h3
+                      id="xr-lab-preview-title"
+                      className="font-heading text-lg font-bold text-ink"
+                    >
+                      {selectedLab.name}
+                    </h3>
                     <p className="text-xs text-ink-muted">{selectedLab.tagline}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedLab(null)}
-                  className="p-1.5 rounded-xl text-ink-muted hover:bg-surface transition"
+                  className="rounded-control p-1.5 text-ink-muted transition hover:bg-surface hover:text-ink"
+                  aria-label="Close lab preview"
                 >
-                  <X size={20} />
+                  <X size={20} aria-hidden />
                 </button>
               </div>
               <div className="p-6 overflow-y-auto space-y-4">
@@ -428,55 +536,63 @@ export function XrStorePage() {
 
   // Learner View (Alice Nguyen)
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       {/* Unified Standard Page Heading */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
-          text="3D Spatial Labs & XR Store"
-          context="Hands-on WebGL and WebXR simulations designed for Chrome, Meta Quest, and spatial touchscreens."
+          text="3D labs & XR store"
+          context="WebXR and WebGL labs for classroom and headset practice."
         />
-        <div className="flex items-center gap-2 rounded-2xl bg-surface border border-border px-4 py-2 text-xs font-semibold text-ink shadow-xs">
-          <Glasses size={18} className="text-amber-600" />
-          <span>Meta Quest & WebXR Ready</span>
+        <div className="inline-flex items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink">
+          <Glasses size={16} className="text-ink-muted" aria-hidden />
+          <span>WebXR ready</span>
         </div>
       </div>
 
-      {/* Hero Experience Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white shadow-xl">
-        <div className="absolute inset-0">
-          <img
-            src={XR_LABS[0]!.heroImage}
-            alt="Hero Lab"
-            className="w-full h-full object-cover opacity-35 filter blur-xs"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/80 to-transparent" />
-        </div>
-        <div className="relative z-10 p-6 tablet:p-10 max-w-xl space-y-4">
-          <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">
-            Featured Interactive Lab
-          </span>
-          <h2 className="font-heading text-2xl tablet:text-3xl font-bold text-white">
-            {XR_LABS[0]!.name}
-          </h2>
-          <p className="text-xs tablet:text-sm text-slate-300">{XR_LABS[0]!.tagline}</p>
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              id="launch-3d-lab-btn"
-              type="button"
-              onClick={() => setSelectedLab(XR_LABS[0]!)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-amber-500 px-6 py-3 font-bold text-slate-950 hover:bg-amber-400 transition shadow-lg"
-            >
-              <Rotate3d size={18} /> Launch 3D Lab Simulation
-            </button>
+      {catalogError && (
+        <p className="rounded-surface border border-border bg-surface px-4 py-3 text-sm text-ink-muted">
+          {catalogError}
+        </p>
+      )}
+
+      {labs[0] && (
+        <section className={`${DESIGN_PRESETS.sectionCard} overflow-hidden p-0`}>
+          <div className="grid tablet:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="relative min-h-44 bg-page-bg">
+              <img
+                src={labs[0].heroImage}
+                alt=""
+                className="h-full w-full object-cover opacity-80"
+              />
+            </div>
+            <div className="flex flex-col justify-center space-y-3 p-5 tablet:p-6">
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                Featured lab
+              </span>
+              <h2 className="font-heading text-xl font-bold text-ink tablet:text-2xl">
+                {labs[0].name}
+              </h2>
+              <p className="text-sm text-ink-muted">{labs[0].tagline}</p>
+              <div className="pt-1">
+                <button
+                  id="launch-3d-lab-btn"
+                  type="button"
+                  onClick={() => setSelectedLab(labs[0]!)}
+                  className={`${DESIGN_PRESETS.btnPrimary} inline-flex items-center gap-2`}
+                >
+                  <Rotate3d size={18} aria-hidden /> Launch lab
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </section>
+      )}
 
       {/* Live Interactive Cartesian Coordinate Lab Workbench */}
       <section className="rounded-3xl border border-border bg-surface p-6 shadow-sm space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
               <Sparkles size={14} /> Interactive Spatial Workbench · Real-Time Simulation
             </div>
             <h3 className="font-heading text-xl font-bold text-ink mt-0.5">
@@ -499,13 +615,13 @@ export function XrStorePage() {
               {/* Grid lines */}
               {[-80, -60, -40, -20, 20, 40, 60, 80].map((v) => (
                 <g key={v} opacity={0.15}>
-                  <line x1={v} y1="-100" x2={v} y2="100" stroke="#94a3b8" strokeWidth="0.5" />
-                  <line x1="-100" y1={v} x2="100" y2={v} stroke="#94a3b8" strokeWidth="0.5" />
+                  <line x1={v} y1="-100" x2={v} y2="100" stroke="var(--slate-400)" strokeWidth="0.5" />
+                  <line x1="-100" y1={v} x2="100" y2={v} stroke="var(--slate-400)" strokeWidth="0.5" />
                 </g>
               ))}
               {/* Axes */}
-              <line x1="-100" y1="0" x2="100" y2="0" stroke="#94a3b8" strokeWidth="1.5" />
-              <line x1="0" y1="-100" x2="0" y2="100" stroke="#94a3b8" strokeWidth="1.5" />
+              <line x1="-100" y1="0" x2="100" y2="0" stroke="var(--slate-400)" strokeWidth="1.5" />
+              <line x1="0" y1="-100" x2="0" y2="100" stroke="var(--slate-400)" strokeWidth="1.5" />
 
               {/* Equation Line y = mx + b (scaled: 1 unit = 8 px) */}
               {(() => {
@@ -520,7 +636,7 @@ export function XrStorePage() {
                     y1={-y1 * scale}
                     x2={x2 * scale}
                     y2={-y2 * scale}
-                    stroke="#f59e0b"
+                    stroke="var(--orange-500)"
                     strokeWidth="3"
                     strokeLinecap="round"
                   />
@@ -528,9 +644,9 @@ export function XrStorePage() {
               })()}
 
               {/* Intercept Point (0, b) */}
-              <circle cx={0} cy={-intercept * 8} r="5" fill="#38bdf8" />
+              <circle cx={0} cy={-intercept * 8} r="5" fill="var(--info-fill)" />
               {/* Evaluated Point (evalX, evalY) */}
-              <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="#10b981" />
+              <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="var(--success-fill)" />
             </svg>
 
             {/* Legend overlay */}
@@ -549,7 +665,7 @@ export function XrStorePage() {
             <div className="p-4 rounded-2xl bg-page-bg border border-border space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  Slope (m): <span className="text-amber-600 font-mono text-sm">{slope}</span>
+                  Slope (m): <span className="text-amber-700 font-mono text-sm">{slope}</span>
                 </span>
                 <span className="text-xs font-mono text-ink-muted">θ = {angleDeg}°</span>
               </div>
@@ -615,8 +731,9 @@ export function XrStorePage() {
         </div>
       </section>
 
-      {/* Enterprise Suite: Simulation-to-Real Transfer Readiness */}
-      <VirtualTransferReadiness studentId="p-rajesh" />
+      <EnterpriseChrome label="Simulation-to-workshop transfer">
+        <VirtualTransferReadiness studentId="p-rajesh" />
+      </EnterpriseChrome>
 
       {/* Category Pills */}
       <div className="flex flex-wrap items-center gap-2">
@@ -672,7 +789,7 @@ export function XrStorePage() {
 
             <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
               <div>
-                <h3 className="font-heading text-lg font-bold text-ink leading-snug group-hover:text-amber-600 transition">
+                <h3 className="font-heading text-lg font-bold text-ink leading-snug group-hover:text-amber-700 transition">
                   {lab.name}
                 </h3>
                 <p className="text-xs text-ink-muted mt-2 leading-relaxed">{lab.tagline}</p>
@@ -683,9 +800,9 @@ export function XrStorePage() {
                 <button
                   type="button"
                   onClick={() => setSelectedLab(lab)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition shadow-sm"
+                  className={`${DESIGN_PRESETS.btnPrimary} inline-flex items-center gap-1.5 text-xs`}
                 >
-                  <Play size={12} fill="currentColor" /> Open Lab
+                  <Play size={12} fill="currentColor" aria-hidden /> Open lab
                 </button>
               </div>
             </div>
@@ -693,30 +810,44 @@ export function XrStorePage() {
         ))}
       </div>
 
-      {/* Personal Virtual-to-Workshop Readiness Bar (Learner View) */}
-      <VirtualTransferReadiness />
+      <EnterpriseChrome label="Personal workshop readiness">
+        <VirtualTransferReadiness />
+      </EnterpriseChrome>
 
       {/* Interactive Modal View */}
       {selectedLab && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
-          <div className="flex flex-col w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-3xl bg-surface border border-border shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
+          <div
+            ref={labDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="xr-lab-interactive-title"
+            tabIndex={-1}
+            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-surface border border-border bg-surface shadow-xl outline-none"
+          >
             {/* Header */}
-            <div className="flex items-center justify-between p-5 border-b border-border bg-page-bg">
+            <div className="flex items-center justify-between border-b border-border bg-page-bg p-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                  <Rotate3d size={22} />
+                <div className="flex size-10 items-center justify-center rounded-surface bg-secondary/10 text-secondary">
+                  <Rotate3d size={22} aria-hidden />
                 </div>
                 <div>
-                  <h3 className="font-heading text-lg font-bold text-ink">{selectedLab.name}</h3>
+                  <h3
+                    id="xr-lab-interactive-title"
+                    className="font-heading text-lg font-bold text-ink"
+                  >
+                    {selectedLab.name}
+                  </h3>
                   <p className="text-xs text-ink-muted">{selectedLab.tagline}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedLab(null)}
-                className="p-1.5 rounded-xl text-ink-muted hover:bg-surface transition"
+                className="rounded-control p-1.5 text-ink-muted transition hover:bg-surface hover:text-ink"
+                aria-label="Close lab"
               >
-                <X size={20} />
+                <X size={20} aria-hidden />
               </button>
             </div>
 
@@ -737,7 +868,7 @@ export function XrStorePage() {
                               y1="-100"
                               x2={v}
                               y2="100"
-                              stroke="#94a3b8"
+                              stroke="var(--slate-400)"
                               strokeWidth="0.5"
                             />
                             <line
@@ -745,14 +876,14 @@ export function XrStorePage() {
                               y1={v}
                               x2="100"
                               y2={v}
-                              stroke="#94a3b8"
+                              stroke="var(--slate-400)"
                               strokeWidth="0.5"
                             />
                           </g>
                         ))}
                         {/* Axes */}
-                        <line x1="-100" y1="0" x2="100" y2="0" stroke="#94a3b8" strokeWidth="1.5" />
-                        <line x1="0" y1="-100" x2="0" y2="100" stroke="#94a3b8" strokeWidth="1.5" />
+                        <line x1="-100" y1="0" x2="100" y2="0" stroke="var(--slate-400)" strokeWidth="1.5" />
+                        <line x1="0" y1="-100" x2="0" y2="100" stroke="var(--slate-400)" strokeWidth="1.5" />
 
                         {/* Equation Line y = mx + b (scaled: 1 unit = 8 px) */}
                         {(() => {
@@ -767,7 +898,7 @@ export function XrStorePage() {
                               y1={-y1 * scale}
                               x2={x2 * scale}
                               y2={-y2 * scale}
-                              stroke="#f59e0b"
+                              stroke="var(--orange-500)"
                               strokeWidth="3"
                               strokeLinecap="round"
                             />
@@ -775,9 +906,9 @@ export function XrStorePage() {
                         })()}
 
                         {/* Intercept Point (0, b) */}
-                        <circle cx={0} cy={-intercept * 8} r="5" fill="#38bdf8" />
+                        <circle cx={0} cy={-intercept * 8} r="5" fill="var(--info-fill)" />
                         {/* Evaluated Point (evalX, evalY) */}
-                        <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="#10b981" />
+                        <circle cx={evalX * 8} cy={-evalY * 8} r="5" fill="var(--success-fill)" />
                       </svg>
 
                       {/* Legend overlay */}
@@ -798,7 +929,7 @@ export function XrStorePage() {
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                             Slope (m):{" "}
-                            <span className="text-amber-600 font-mono text-sm">{slope}</span>
+                            <span className="text-amber-700 font-mono text-sm">{slope}</span>
                           </span>
                           <span className="text-xs font-mono text-ink-muted">θ = {angleDeg}°</span>
                         </div>
@@ -910,7 +1041,7 @@ export function XrStorePage() {
               ) : (
                 /* Fallback preview */
                 <div className="p-8 text-center space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-600 mx-auto flex items-center justify-center">
+                  <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-700 mx-auto flex items-center justify-center">
                     <Sparkles size={32} />
                   </div>
                   <h4 className="font-heading text-lg font-bold text-ink">{selectedLab.name}</h4>

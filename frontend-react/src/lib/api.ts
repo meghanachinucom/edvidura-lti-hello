@@ -42,6 +42,27 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
 }
 
 /**
+ * Backend origin for API calls. Empty (default) = same origin as the SPA, which is how
+ * every supported deployment works: FastAPI serves the SPA (Railway), Vercel rewrites
+ * `/api/*` server-side, and the Vite dev proxy forwards `/api` (see vite.config.ts).
+ * Cross-origin values only work if the backend allowlists this origin for CORS, which
+ * production-like backends do not do. Public build flag only — never put secrets here.
+ */
+export const API_BASE_URL: string = String(import.meta.env["VITE_API_BASE_URL"] ?? "")
+  .trim()
+  .replace(/\/+$/, "");
+
+/** Resolve a backend path (e.g. `/api/v1/app/session`) against API_BASE_URL. */
+export function apiUrl(endpoint: string): string {
+  if (/^https?:\/\//i.test(endpoint)) return endpoint;
+  const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  return `${API_BASE_URL}${path}`;
+}
+
+/** Fired on `window` when the backend rejects a bearer token the SPA was holding. */
+export const AUTH_EXPIRED_EVENT = "edvidura:auth-expired";
+
+/**
  * Core fetch wrapper with timeout, token injection, and AppEnvelope unwrap.
  */
 export async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
@@ -72,11 +93,7 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
   }
 
   try {
-    const url = endpoint.startsWith("http")
-      ? endpoint
-      : endpoint.startsWith("/")
-        ? endpoint
-        : `/${endpoint}`;
+    const url = apiUrl(endpoint);
     const reqInit: RequestInit = {
       credentials: "same-origin",
       ...rest,
@@ -94,6 +111,9 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
     // Handle session expiry on 401
     if (response.status === 401) {
       setBearerToken(null);
+      if (token && typeof window !== "undefined") {
+        window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      }
       let errorPayload: AppApiErrorPayload = {
         code: "auth_required",
         message: "Session expired or unauthorized",

@@ -10,6 +10,7 @@ from app.main import app
 from app.modules import school as school_mod
 from app.modules import quiz as quiz_mod
 from app.modules import xapi as xapi_mod
+from app.modules import nrps as nrps_mod
 from app import db
 from tests.phase2_mock_db import GLOBAL_PHASE2_STORE, mock_phase2_tenant_connection
 
@@ -106,7 +107,15 @@ def setup_phase9_mocks(monkeypatch):
 
     monkeypatch.setattr(school_mod, "list_classes_with_roster", lambda tid: mock_classes)
     monkeypatch.setattr(school_mod, "list_teachers", lambda tid: mock_teachers)
-    monkeypatch.setattr(school_mod, "list_school_students", lambda tid: mock_students)
+    monkeypatch.setattr(
+        school_mod,
+        "list_school_students",
+        lambda tid, class_id=None, **k: mock_students,
+    )
+    # Students list prefers NRPS when cached; keep empty so local enrollments path runs.
+    monkeypatch.setattr(nrps_mod, "get_roster", lambda tid, ctx: None)
+    monkeypatch.setattr(nrps_mod, "list_rosters", lambda tid: [])
+    monkeypatch.setattr(nrps_mod, "learners_from_roster", lambda roster: [])
     monkeypatch.setattr(
         school_mod,
         "school_snapshot",
@@ -380,6 +389,9 @@ def test_html_operator_csrf_and_session_lifecycle(client: TestClient):
     # Confirm operator session is still active on dashboard
     dash_res = client.get("/ops/dashboard", follow_redirects=False)
     assert dash_res.status_code == 200
+    # With the SPA built, /ops/dashboard is the React shell; the session is
+    # enforced by the ops data API behind it.
+    assert client.get("/api/v1/ops/overview").status_code == 200
 
     # 4. Untrusted origin on HTML retry-lrs -> 403 CSRF rejection
     bad_retry = client.post(
@@ -417,10 +429,16 @@ def test_html_operator_csrf_and_session_lifecycle(client: TestClient):
     assert good_logout.status_code == 303
     assert good_logout.headers["location"] == "/ops/login"
 
-    # 8. Subsequent dashboard access after HTML logout redirects to /ops/login (303)
+    # 8. After HTML logout the operator session is gone
+    from app.main import _spa_ready
+
+    assert client.get("/api/v1/ops/overview").status_code == 401
     post_dash = client.get("/ops/dashboard", follow_redirects=False)
-    assert post_dash.status_code == 303
-    assert post_dash.headers["location"] == "/ops/login"
+    if _spa_ready():
+        assert '<div id="root"></div>' in post_dash.text
+    else:
+        assert post_dash.status_code == 303
+        assert post_dash.headers["location"] == "/ops/login"
 
 
 def test_operator_csrf_rigorous_edge_cases(client: TestClient):

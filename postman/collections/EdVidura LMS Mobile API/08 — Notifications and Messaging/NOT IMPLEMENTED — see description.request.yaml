@@ -1,0 +1,16 @@
+$kind: http-request
+description: No `/api/v1/app/notifications` or messaging endpoints are implemented (OpenAPI tag reserved only). PeBL chapter discussions live under manuals.
+url: "{{base_url}}/api/v1/app/health"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Placeholder only — feature not in OpenAPI', function () {
+        pm.expect(true).to.eql(true);
+      });
+    language: text/javascript
+order: 1000

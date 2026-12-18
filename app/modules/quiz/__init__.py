@@ -64,8 +64,10 @@ from app.modules.quiz.service import (
     tenant_authored_questions,
 )
 from app.modules.quiz.session_ctx import (
+    is_revoked,
     load_context,
     persist_context,
+    revoke_context,
     store_context,
 )
 
@@ -120,8 +122,10 @@ __all__ = [
     "attempt_quota",
     "DEFAULT_MAX_ATTEMPTS",
     "update_attempt_grade",
+    "is_revoked",
     "load_context",
     "persist_context",
+    "revoke_context",
     "store_context",
     "save_bank_batch",
     "list_bank_items",

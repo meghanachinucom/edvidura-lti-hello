@@ -53,18 +53,131 @@ def find_school_admin(
     return None
 
 
-def list_school_students(tenant_id: UUID | str) -> list[dict[str, Any]]:
+def list_school_students(
+    tenant_id: UUID | str,
+    *,
+    class_id: UUID | str | None = None,
+) -> list[dict[str, Any]]:
+    """List enrolled students. When ``class_id`` is set, scope to that class."""
+    cid = str(class_id).strip() if class_id else ""
     with db.tenant_connection(tenant_id) as conn:
-        rows = conn.execute(
-            """
-            SELECT DISTINCT ON (s.student_code)
-                   s.id, s.student_code, s.name, s.email, s.status
-            FROM students s
-            JOIN class_enrollments ce ON ce.student_id = s.id
-            ORDER BY s.student_code, s.name
-            """
-        ).fetchall()
+        if cid:
+            rows = conn.execute(
+                """
+                SELECT DISTINCT ON (s.student_code)
+                       s.id, s.student_code, s.name, s.email, s.status
+                FROM students s
+                JOIN class_enrollments ce ON ce.student_id = s.id
+                WHERE ce.class_id = %s
+                ORDER BY s.student_code, s.name
+                """,
+                (cid,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT DISTINCT ON (s.student_code)
+                       s.id, s.student_code, s.name, s.email, s.status
+                FROM students s
+                JOIN class_enrollments ce ON ce.student_id = s.id
+                ORDER BY s.student_code, s.name
+                """
+            ).fetchall()
         return [dict(r) for r in rows]
+
+
+_DEFAULT_INSTITUTION = {
+    "location": "",
+    "board": "",
+    "default_language": "en-IN",
+    "passing_threshold": 70,
+    "accreditation_code": "",
+    "academic_year": "",
+    "status": "active",
+}
+
+
+def get_institution_settings(tenant_id: UUID | str) -> dict[str, Any]:
+    """Per-tenant institution profile; falls back to tenant name when unset."""
+    with db.tenant_connection(tenant_id) as conn:
+        row = conn.execute(
+            """
+            SELECT tenant_id, name, location, board, default_language,
+                   passing_threshold, accreditation_code, academic_year,
+                   status, updated_at
+            FROM tenant_institution_settings
+            WHERE tenant_id = %s
+            """,
+            (str(tenant_id),),
+        ).fetchone()
+        if row:
+            item = dict(row)
+            item["tenant_id"] = str(item["tenant_id"])
+            if item.get("updated_at") and hasattr(item["updated_at"], "isoformat"):
+                item["updated_at"] = item["updated_at"].isoformat()
+            return item
+
+    tenant = db.get_tenant(tenant_id) or {}
+    return {
+        "tenant_id": str(tenant_id),
+        "name": str(tenant.get("name") or tenant.get("slug") or "Institution"),
+        **_DEFAULT_INSTITUTION,
+        "updated_at": None,
+    }
+
+
+def upsert_institution_settings(
+    tenant_id: UUID | str,
+    *,
+    name: str,
+    location: str = "",
+    board: str = "",
+    default_language: str = "en-IN",
+    passing_threshold: int = 70,
+    accreditation_code: str = "",
+    academic_year: str = "",
+    status: str = "active",
+) -> dict[str, Any]:
+    threshold = max(0, min(100, int(passing_threshold)))
+    with db.tenant_connection(tenant_id) as conn:
+        row = conn.execute(
+            """
+            INSERT INTO tenant_institution_settings (
+                tenant_id, name, location, board, default_language,
+                passing_threshold, accreditation_code, academic_year, status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (tenant_id) DO UPDATE SET
+                name = EXCLUDED.name,
+                location = EXCLUDED.location,
+                board = EXCLUDED.board,
+                default_language = EXCLUDED.default_language,
+                passing_threshold = EXCLUDED.passing_threshold,
+                accreditation_code = EXCLUDED.accreditation_code,
+                academic_year = EXCLUDED.academic_year,
+                status = EXCLUDED.status,
+                updated_at = now()
+            RETURNING tenant_id, name, location, board, default_language,
+                      passing_threshold, accreditation_code, academic_year,
+                      status, updated_at
+            """,
+            (
+                str(tenant_id),
+                name.strip(),
+                location.strip(),
+                board.strip(),
+                (default_language or "en-IN").strip() or "en-IN",
+                threshold,
+                accreditation_code.strip(),
+                academic_year.strip(),
+                (status or "active").strip() or "active",
+            ),
+        ).fetchone()
+        item = dict(row)
+        item["tenant_id"] = str(item["tenant_id"])
+        if item.get("updated_at") and hasattr(item["updated_at"], "isoformat"):
+            item["updated_at"] = item["updated_at"].isoformat()
+        return item
 
 
 def create_teacher(
@@ -159,6 +272,7 @@ def list_teachers(tenant_id: UUID | str) -> list[dict[str, Any]]:
 
 
 def list_classes_with_roster(tenant_id: UUID | str) -> list[dict[str, Any]]:
+    """Classes with teachers/students in 3 queries (no per-class N+1)."""
     with db.tenant_connection(tenant_id) as conn:
         classes = conn.execute(
             """
@@ -169,34 +283,62 @@ def list_classes_with_roster(tenant_id: UUID | str) -> list[dict[str, Any]]:
             ORDER BY c.class_code
             """
         ).fetchall()
+        if not classes:
+            return []
+
+        class_ids = [c["id"] for c in classes]
+        teacher_rows = conn.execute(
+            """
+            SELECT ct.class_id, t.name, t.teacher_code, t.email, ct.role
+            FROM class_teachers ct
+            JOIN teachers t ON t.id = ct.teacher_id
+            WHERE ct.class_id = ANY(%s)
+            ORDER BY ct.class_id, ct.role, t.name
+            """,
+            (class_ids,),
+        ).fetchall()
+        student_rows = conn.execute(
+            """
+            SELECT ce.class_id, s.name, s.student_code, s.email
+            FROM class_enrollments ce
+            JOIN students s ON s.id = ce.student_id
+            WHERE ce.class_id = ANY(%s)
+            ORDER BY ce.class_id, s.name
+            """,
+            (class_ids,),
+        ).fetchall()
+
+        teachers_by_class: dict[Any, list[dict[str, Any]]] = {}
+        for row in teacher_rows:
+            cid = row["class_id"]
+            teachers_by_class.setdefault(cid, []).append(
+                {
+                    "name": row["name"],
+                    "teacher_code": row["teacher_code"],
+                    "email": row["email"],
+                    "role": row["role"],
+                }
+            )
+        students_by_class: dict[Any, list[dict[str, Any]]] = {}
+        for row in student_rows:
+            cid = row["class_id"]
+            students_by_class.setdefault(cid, []).append(
+                {
+                    "name": row["name"],
+                    "student_code": row["student_code"],
+                    "email": row["email"],
+                }
+            )
+
         out: list[dict[str, Any]] = []
         for c in classes:
-            teachers = conn.execute(
-                """
-                SELECT t.name, t.teacher_code, t.email, ct.role
-                FROM class_teachers ct
-                JOIN teachers t ON t.id = ct.teacher_id
-                WHERE ct.class_id = %s
-                ORDER BY ct.role, t.name
-                """,
-                (c["id"],),
-            ).fetchall()
-            students = conn.execute(
-                """
-                SELECT s.name, s.student_code, s.email
-                FROM class_enrollments ce
-                JOIN students s ON s.id = ce.student_id
-                WHERE ce.class_id = %s
-                ORDER BY s.name
-                """,
-                (c["id"],),
-            ).fetchall()
             item = dict(c)
-            item["id"] = str(item["id"])
+            cid = item["id"]
+            item["id"] = str(cid)
             if item.get("course_id"):
                 item["course_id"] = str(item["course_id"])
-            item["teachers"] = [dict(t) for t in teachers]
-            item["students"] = [dict(s) for s in students]
+            item["teachers"] = teachers_by_class.get(cid, [])
+            item["students"] = students_by_class.get(cid, [])
             out.append(item)
         return out
 

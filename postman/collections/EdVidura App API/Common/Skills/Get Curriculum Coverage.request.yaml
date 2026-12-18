@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Curriculum Coverage Check matrix for instructors.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/curriculum/coverage"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

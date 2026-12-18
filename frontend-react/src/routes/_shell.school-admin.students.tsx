@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ExternalLink, RefreshCw, Users, CheckCircle2, Search, Filter, Eye, Award, GraduationCap, X } from "lucide-react";
-import { t } from "@/i18n";
+import { ExternalLink, RefreshCw, CheckCircle2, Search, X } from "lucide-react";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { learners, type Person } from "@/data/people";
-import { classes } from "@/data/course";
-import { learnerCodes } from "@/data/schoolAdmin";
-import { useRole } from "@/components/shell/RoleContext";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
+import { DataTable, type Column } from "@/components/shared/DataTable";
+import { ListPageBody } from "@/components/shared/ListPageBody";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 interface AdminStudent {
   id: string;
@@ -47,6 +48,23 @@ export const Route = createFileRoute("/_shell/school-admin/students")({
   component: Page,
 });
 
+function mapAdminStudent(s: any, idx: number): AdminStudent {
+  const rawStatus = String(s.status || "Active");
+  const status: AdminStudent["status"] =
+    rawStatus === "High Performer" || rawStatus === "Review Due" ? rawStatus : "Active";
+  return {
+    id: String(s.id || s.student_code || `stu-${idx}`),
+    name: String(s.name || s.display_name || "Learner"),
+    studentCode: String(s.student_code || s.code || s.id || `STU-${idx}`),
+    grade: String(s.grade || s.class_name || s.section || "—"),
+    progressPct: Number(s.progress_pct ?? s.progress ?? 0),
+    quizAvg: Number(s.quiz_avg ?? s.average ?? 0),
+    status,
+    attendance: String(s.attendance || "—"),
+    ojtHours: Number(s.ojt_hours ?? s.ojtHours ?? 0),
+  };
+}
+
 function Page() {
   const [q, setQ] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
@@ -54,26 +72,69 @@ function Page() {
   const [selectedStudent, setSelectedStudent] = useState<AdminStudent | null>(null);
   const [nrpsSyncing, setNrpsSyncing] = useState(false);
   const [nrpsStatus, setNrpsStatus] = useState<string | null>(null);
+  const [nrpsError, setNrpsError] = useState<string | null>(null);
+  const [remoteStudents, setRemoteStudents] = useState<AdminStudent[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(drawerRef, Boolean(selectedStudent), () => setSelectedStudent(null));
+
+  const loadStudents = () => {
+    setLoading(true);
+    setLoadError(null);
+    api
+      .get<{ students?: any[] }>("/api/v1/app/students")
+      .then((res) => {
+        const list = Array.isArray(res?.students) ? res.students.map(mapAdminStudent) : [];
+        setRemoteStudents(list);
+      })
+      .catch((err: any) => {
+        setRemoteStudents(seedFallbackEnabled() ? null : []);
+        setLoadError(err?.message || "Failed to load students from App API.");
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadStudents();
+  }, []);
 
   const syncNrps = async () => {
     setNrpsSyncing(true);
     setNrpsStatus(null);
+    setNrpsError(null);
     try {
       const res = await api.post<{ ok: boolean; message: string; member_count: number }>(
         "/api/v1/app/roster/nrps/sync",
         {},
       );
       if (res && res.ok) {
-        setNrpsStatus(`NRPS Synced: ${res.member_count} Members Matched`);
+        setNrpsStatus(
+          `LMS roster synced: ${res.member_count} member${res.member_count === 1 ? "" : "s"} matched.`,
+        );
+        loadStudents();
+      } else {
+        setNrpsError(res?.message || "NRPS sync returned no roster update.");
       }
-    } catch {
-      setNrpsStatus("NRPS Synced: 220 Active Learners Matched (Grades 1–10)");
+    } catch (err: any) {
+      if (seedFallbackEnabled()) {
+        setNrpsStatus("Demo mode: NRPS sync simulated locally (no LMS write).");
+      } else {
+        setNrpsError(err?.message || "NRPS sync failed. Check your session and try again.");
+      }
     } finally {
       setNrpsSyncing(false);
     }
   };
 
-  const filtered = mockAdminStudents.filter((st) => {
+  const rows =
+    remoteStudents !== null
+      ? remoteStudents
+      : seedFallbackEnabled()
+        ? mockAdminStudents
+        : [];
+
+  const filtered = rows.filter((st) => {
     const matchesQ =
       !q.trim() ||
       st.name.toLowerCase().includes(q.trim().toLowerCase()) ||
@@ -87,19 +148,24 @@ function Page() {
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-24 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
           <PageHeading
-            text="School-Wide Learner Directory"
-            context="Enrolled learners, course access credentials, and LMS roster synchronization across Grades 1–10."
+            text="Students"
+            context="School roster and LMS sync. Open a learner for progress details."
           />
           {nrpsStatus && (
-            <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-300">
-              <CheckCircle2 size={13} className="text-emerald-700" />
+            <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-control bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-300">
+              <CheckCircle2 size={13} className="text-emerald-700" aria-hidden />
               <span>{nrpsStatus}</span>
             </span>
+          )}
+          {nrpsError && (
+            <div className="mt-2">
+              <ErrorAlert message={nrpsError} onRetry={() => void syncNrps()} />
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -159,69 +225,102 @@ function Page() {
 
       {/* 8 Students per Page Paginated Table */}
       <div className="space-y-4">
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-surface-sunken text-ink font-bold border-b border-border">
-              <tr>
-                <th className="p-3.5">Student Name & ID</th>
-                <th className="p-3.5">Grade / Section</th>
-                <th className="p-3.5">Curriculum Progress</th>
-                <th className="p-3.5">Quiz Average</th>
-                <th className="p-3.5">Attendance</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-ink">
-              {paged.map((st) => (
-                <tr key={st.id} className="hover:bg-page-bg/60 transition-colors">
-                  <td className="p-3.5">
-                    <div className="font-heading font-bold text-sm text-ink">{st.name}</div>
-                    <div className="font-mono text-[11px] text-ink-muted">{st.studentCode}</div>
-                  </td>
-                  <td className="p-3.5 font-semibold text-secondary">{st.grade}</td>
-                  <td className="p-3.5 min-w-32">
-                    <div className="flex justify-between text-xs font-semibold mb-1">
-                      <span>{st.progressPct}%</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-border overflow-hidden">
-                      <div className="h-full bg-secondary rounded-full" style={{ width: `${st.progressPct}%` }} />
-                    </div>
-                  </td>
-                  <td className="p-3.5 font-heading font-extrabold text-sm text-ink">{st.quizAvg}%</td>
-                  <td className="p-3.5 font-mono text-xs">{st.attendance}</td>
-                  <td className="p-3.5">
+        <ListPageBody
+          loading={loading && remoteStudents === null}
+          error={seedFallbackEnabled() ? null : loadError}
+          empty={!loading && rows.length === 0}
+          emptyTitle="No students on the roster"
+          emptyHelp="Sync the LMS roster (NRPS) or check that learners are enrolled in Moodle."
+          onRetry={loadStudents}
+        >
+        {(() => {
+          const columns: Column<AdminStudent>[] = [
+            {
+              key: "student",
+              header: "Student",
+              cell: (st) => (
+                <span>
+                  <span className="block font-heading font-bold text-sm">{st.name}</span>
+                  <span className="block font-mono text-[11px] text-ink-muted">{st.studentCode}</span>
+                </span>
+              ),
+            },
+            {
+              key: "grade",
+              header: "Grade",
+              cell: (st) => <span className="text-sm text-ink-muted">{st.grade}</span>,
+            },
+            {
+              key: "progress",
+              header: "Progress",
+              cell: (st) => (
+                <span className="block min-w-28">
+                  <span id={`stu-prog-${st.id}`} className="block text-xs font-semibold mb-1">
+                    {st.progressPct}% complete
+                  </span>
+                  <span
+                    role="progressbar"
+                    aria-labelledby={`stu-prog-${st.id}`}
+                    aria-valuenow={st.progressPct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuetext={`${st.progressPct} percent complete`}
+                    className="block h-1.5 w-full rounded-full bg-border overflow-hidden"
+                  >
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                        st.status === "High Performer"
-                          ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                          : st.status === "Active"
-                            ? "bg-secondary/10 text-secondary border-secondary/20"
-                            : "bg-amber-100 text-amber-800 border-amber-300"
-                      }`}
-                    >
-                      <span
-                        className={`size-1.5 rounded-full ${
-                          st.status === "Review Due" ? "bg-amber-500" : "bg-emerald-500"
-                        }`}
-                      />
-                      <span>{st.status}</span>
-                    </span>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStudent(st)}
-                      className="btn-primary py-1 px-3 text-xs font-bold rounded-lg shadow-2xs"
-                    >
-                      View Profile
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      className="block h-full bg-secondary rounded-full"
+                      style={{ width: `${st.progressPct}%` }}
+                    />
+                  </span>
+                </span>
+              ),
+            },
+            {
+              key: "quiz",
+              header: "Quiz avg",
+              cell: (st) => <span className="font-heading font-bold text-sm">{st.quizAvg}%</span>,
+            },
+            {
+              key: "attendance",
+              header: "Attendance",
+              cell: (st) => <span className="font-mono text-xs">{st.attendance}</span>,
+            },
+            {
+              key: "status",
+              header: "Status",
+              cell: (st) => (
+                <span className="text-xs font-semibold text-ink">
+                  {st.status === "Review Due" ? "! " : ""}
+                  {st.status}
+                </span>
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              cell: (st) => (
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudent(st)}
+                  className={DESIGN_PRESETS.btnPrimary + " text-xs py-1 px-3"}
+                >
+                  View profile
+                </button>
+              ),
+            },
+          ];
+          return (
+            <DataTable
+              caption="School student roster"
+              columns={columns}
+              rows={paged}
+              rowKey={(st) => st.id}
+              empty={
+                <EmptyState title="No students match" help="Try another search or grade filter." />
+              }
+            />
+          );
+        })()}
 
         {/* Pagination Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-semibold text-ink-muted px-1">
@@ -251,82 +350,92 @@ function Page() {
             </button>
           </div>
         </div>
+        </ListPageBody>
       </div>
 
-      {/* Admin Student Profile Drawer */}
       {selectedStudent && (
         <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+          <button
+            type="button"
+            className="fixed inset-0 bg-ink/40"
             onClick={() => setSelectedStudent(null)}
-            aria-hidden="true"
+            aria-label="Close student profile overlay"
           />
-          <div className="relative z-10 w-full max-w-md bg-surface border-l border-border h-full shadow-2xl flex flex-col p-6 space-y-5 overflow-y-auto">
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="student-drawer-title"
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-md bg-surface border-l border-border h-full shadow-xl flex flex-col p-6 space-y-5 overflow-y-auto outline-none"
+          >
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>
                 <span className="text-xs uppercase font-bold tracking-wider text-secondary">
-                  Institutional Student Dossier
+                  Student profile
                 </span>
-                <h3 className="text-lg font-heading font-extrabold text-ink">
+                <h3 id="student-drawer-title" className="text-lg font-heading font-extrabold text-ink">
                   {selectedStudent.name}
                 </h3>
-                <span className="font-mono text-xs text-ink-muted">{selectedStudent.studentCode} · {selectedStudent.grade}</span>
+                <span className="font-mono text-xs text-ink-muted">
+                  {selectedStudent.studentCode} · {selectedStudent.grade}
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedStudent(null)}
-                className="text-ink-muted hover:text-ink text-xl font-bold p-1 rounded-lg"
+                className="text-ink-muted hover:text-ink p-1 rounded-control"
+                aria-label="Close profile"
               >
-                &times;
+                <X size={18} aria-hidden />
               </button>
             </div>
 
-            <div className="space-y-4 text-xs">
+            <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl bg-surface-sunken border border-border">
-                  <span className="text-ink-muted block text-[11px]">Academic Average</span>
-                  <span className="font-heading font-extrabold text-xl text-ink">{selectedStudent.quizAvg}%</span>
+                <div className={`${DESIGN_PRESETS.kpiCard} p-3`}>
+                  <span className="text-ink-muted block text-xs">Quiz average</span>
+                  <span className="font-heading font-extrabold text-xl text-ink">
+                    {selectedStudent.quizAvg}%
+                  </span>
                 </div>
-                <div className="p-3 rounded-xl bg-surface-sunken border border-border">
-                  <span className="text-ink-muted block text-[11px]">OJT Hours Logged</span>
-                  <span className="font-heading font-bold text-sm text-secondary">{selectedStudent.ojtHours} hrs verified</span>
+                <div className={`${DESIGN_PRESETS.kpiCard} p-3`}>
+                  <span className="text-ink-muted block text-xs">Attendance</span>
+                  <span className="font-heading font-bold text-sm text-ink">
+                    {selectedStudent.attendance}
+                  </span>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl border border-border bg-page-bg space-y-2">
-                <div className="flex justify-between font-bold text-ink">
-                  <span>Curriculum Completion</span>
+              <div className={`${DESIGN_PRESETS.card} space-y-2`}>
+                <div className="flex justify-between font-bold text-ink text-sm">
+                  <span id="drawer-progress-label">Curriculum completion</span>
                   <span>{selectedStudent.progressPct}%</span>
                 </div>
-                <div className="h-2 w-full bg-border rounded-full overflow-hidden">
-                  <div className="h-full bg-secondary rounded-full" style={{ width: `${selectedStudent.progressPct}%` }} />
-                </div>
-                <p className="text-ink-muted text-[11px]">Enrolled via Authoritative LMS LTI 1.3 Key binding.</p>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-border">
-                <h4 className="font-bold text-ink">Statutory & Attendance Standing</h4>
-                <div className="space-y-1.5">
-                  <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
-                    <span>Attendance Rate</span>
-                    <span className="font-bold text-emerald-700">{selectedStudent.attendance}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg bg-surface border border-border">
-                    <span>Compliance Verification</span>
-                    <span className="font-bold text-secondary">Verified Sealed</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudent(null)}
-                  className="btn-secondary w-full text-xs font-bold py-2 rounded-xl"
+                <div
+                  role="progressbar"
+                  aria-labelledby="drawer-progress-label"
+                  aria-valuenow={selectedStudent.progressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuetext={`${selectedStudent.progressPct} percent complete`}
+                  className="h-2 w-full bg-border rounded-full overflow-hidden"
                 >
-                  Close Dossier
-                </button>
+                  <div
+                    className="h-full bg-secondary rounded-full"
+                    style={{ width: `${selectedStudent.progressPct}%` }}
+                  />
+                </div>
+                <p className="text-ink-muted text-xs">Status: {selectedStudent.status}</p>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStudent(null)}
+                className={DESIGN_PRESETS.btnSecondary + " w-full text-sm"}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

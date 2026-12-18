@@ -9,6 +9,7 @@ from app.modules.school.service import (
     create_teacher,
     find_lead_class_for_teacher,
     find_school_admin,
+    get_institution_settings,
     get_lti_context_binding,
     list_classes_with_roster,
     list_lti_context_bindings,
@@ -21,6 +22,7 @@ from app.modules.school.service import (
     school_snapshot,
     set_class_course,
     suggest_course_for_class,
+    upsert_institution_settings,
     upsert_lti_context_binding,
 )
 
@@ -46,4 +48,6 @@ __all__ = [
     "school_snapshot",
     "class_workspace_snapshot",
     "resolve_bound_course",
+    "get_institution_settings",
+    "upsert_institution_settings",
 ]

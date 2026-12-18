@@ -237,7 +237,7 @@ export function SkillBenchmarkWidget({ userId = "6" }: { userId?: string }) {
                 Cohort Benchmark
               </span>
               <div className="mt-1 flex items-center gap-2">
-                <Gauge className="size-4 text-accent" />
+                <Gauge className="size-4 text-accent-text" />
                 <span className="text-sm sm:text-base font-bold text-secondary">
                   Top {100 - (profile.percentile ?? 84)}% ({profile.percentile ?? 84}th %ile)
                 </span>

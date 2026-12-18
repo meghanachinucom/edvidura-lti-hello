@@ -1,0 +1,3 @@
+$kind: collection
+description: Any signed-in role (Student, Teacher, or Admin).
+order: 2000

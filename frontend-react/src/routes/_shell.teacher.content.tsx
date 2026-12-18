@@ -22,15 +22,20 @@ import {
 } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import { confirmed } from "@/lib/confirmed";
 import { useRole } from "@/components/shell/RoleContext";
 import { adaptLesson, type BackendLessonItem } from "@/lib/adapters";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBanner } from "@/components/shared/StatusBanner";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { DataTable, type Column } from "@/components/shared/DataTable";
 import { lessons as seedLessons, type LessonKind } from "@/data/lessons";
 import { getLessonImage } from "@/components/shared/LessonList";
 import { checkpointQuiz, type OptionKey } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 import {
   Dialog,
   DialogContent,
@@ -69,32 +74,36 @@ interface StudioLesson {
   kind: LessonKind;
   published: boolean;
   courseCode: string;
-  topic?: string;
-  completionRate?: number;
-  videoUrl?: string;
-  checkpointTimestamp?: string;
-  checkpointQuestion?: string;
-  bodyMd?: string;
+  topic?: string | undefined;
+  completionRate?: number | undefined;
+  videoUrl?: string | undefined;
+  checkpointTimestamp?: string | undefined;
+  checkpointQuestion?: string | undefined;
+  bodyMd?: string | undefined;
+}
+
+function seedStudioLessons(): StudioLesson[] {
+  return seedLessons.map((l, idx) => ({
+    id: l.id,
+    title: l.title,
+    kind: l.kind,
+    published: idx !== 3, // 1 draft, rest published
+    courseCode: l.courseCode,
+    topic: idx < 3 ? "Linear Equations" : idx < 5 ? "Variables & Expressions" : "Safety & Tools",
+    completionRate: 75 + ((idx * 4) % 25),
+    videoUrl:
+      (l as any).video ??
+      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    checkpointTimestamp: "01:45",
+    checkpointQuestion: "Isolate x by subtracting 3 from both sides",
+    bodyMd: `## ${l.title}\n\nStep-by-step curriculum module for Class 8 Algebra I.\n\n### Key Concept\nLinear equations maintain equality across both sides when equivalent operations are performed.\n\n- Step 1: Identify like terms\n- Step 2: Apply inverse operations\n- Step 3: Verify solution by substitution`,
+  }));
 }
 
 export function ContentStudioPage() {
   const { session } = useRole();
   const [lessons, setLessons] = useState<StudioLesson[]>(() =>
-    seedLessons.map((l, idx) => ({
-      id: l.id,
-      title: l.title,
-      kind: l.kind,
-      published: idx !== 3, // 1 draft, rest published
-      courseCode: l.courseCode,
-      topic: idx < 3 ? "Linear Equations" : idx < 5 ? "Variables & Expressions" : "Safety & Tools",
-      completionRate: 75 + ((idx * 4) % 25),
-      videoUrl:
-        (l as any).video ??
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-      checkpointTimestamp: "01:45",
-      checkpointQuestion: "Isolate x by subtracting 3 from both sides",
-      bodyMd: `## ${l.title}\n\nStep-by-step curriculum module for Class 8 Algebra I.\n\n### Key Concept\nLinear equations maintain equality across both sides when equivalent operations are performed.\n\n- Step 1: Identify like terms\n- Step 2: Apply inverse operations\n- Step 3: Verify solution by substitution`,
-    })),
+    seedFallbackEnabled() ? seedStudioLessons() : [],
   );
 
   const [search, setSearch] = useState("");
@@ -130,33 +139,34 @@ export function ContentStudioPage() {
     api
       .get<{ lessons: BackendLessonItem[] }>("/api/v1/app/lessons")
       .then((res) => {
-        if (active && res && Array.isArray(res.lessons) && res.lessons.length > 0) {
-          const adaptedList: StudioLesson[] = res.lessons.map((b, idx) => {
-            const adapted = adaptLesson(b);
-            return {
-              id: adapted.id,
-              title: adapted.title,
-              kind: adapted.kind,
-              published: (b as any).status ? (b as any).status === "published" : true,
-              courseCode: adapted.courseCode,
-              topic: "Algebra Fundamentals",
-              completionRate: 82,
-              videoUrl:
-                (b as any).video_url ||
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-              checkpointTimestamp: "02:00",
-              checkpointQuestion: "Check your understanding",
-              bodyMd: (b as any).body_md || `# ${adapted.title}\n\nCore curriculum content.`,
-            };
-          });
-          // Merge to prevent flicker
-          setLessons((prev) => [
-            ...adaptedList,
-            ...prev.filter((p) => !adaptedList.some((a) => a.id === p.id)),
-          ]);
+        if (!active) return;
+        const remote = Array.isArray(res?.lessons) ? res.lessons : [];
+        const adaptedList: StudioLesson[] = remote.map((b) => {
+          const adapted = adaptLesson(b);
+          return {
+            id: adapted.id,
+            title: adapted.title,
+            kind: adapted.kind,
+            published: (b as any).status ? (b as any).status === "published" : true,
+            courseCode: adapted.courseCode,
+            topic: (b as any).topic || undefined,
+            completionRate:
+              typeof (b as any).completion_rate === "number"
+                ? Number((b as any).completion_rate)
+                : undefined,
+            videoUrl: (b as any).video_url || undefined,
+            checkpointTimestamp: (b as any).checkpoint_timestamp || undefined,
+            checkpointQuestion: (b as any).checkpoint_question || undefined,
+            bodyMd: (b as any).body_md || undefined,
+          };
+        });
+        if (adaptedList.length > 0 || !seedFallbackEnabled()) {
+          setLessons(adaptedList);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active && !seedFallbackEnabled()) setLessons([]);
+      });
     return () => {
       active = false;
     };
@@ -193,15 +203,19 @@ export function ContentStudioPage() {
     try {
       if (editingLesson) {
         // Backend PUT if possible
-        try {
-          await api.put(`/api/v1/app/lessons/${editingLesson.id}`, {
+        const ok = await confirmed(() =>
+          api.put(`/api/v1/app/lessons/${editingLesson.id}`, {
             title: lessonTitle.trim(),
             kind: lessonKind,
             video_url: lessonVideo.trim(),
             status: lessonPublished ? "published" : "draft",
             body_md: lessonBody,
-          });
-        } catch {}
+          }),
+        );
+        if (!ok) {
+          setStatusMsg(t("shared.notSaved"));
+          return;
+        }
         setLessons((ls) =>
           ls.map((item) =>
             item.id === editingLesson.id
@@ -222,16 +236,19 @@ export function ContentStudioPage() {
       } else {
         // Backend POST
         const newId = `les-${Date.now()}`;
-        try {
-          await api.post("/api/v1/app/lessons", {
+        const ok = await confirmed(() =>
+          api.post("/api/v1/app/lessons", {
             title: lessonTitle.trim(),
             kind: lessonKind,
-            course_id: "RHS-C08",
             video_url: lessonVideo.trim(),
             status: lessonPublished ? "published" : "draft",
             body_md: lessonBody,
-          });
-        } catch {}
+          }),
+        );
+        if (!ok) {
+          setStatusMsg(t("shared.notSaved"));
+          return;
+        }
         setLessons((ls) => [
           {
             id: newId,
@@ -258,11 +275,15 @@ export function ContentStudioPage() {
 
   const handleTogglePublish = async (l: StudioLesson) => {
     const nextStatus = !l.published;
-    try {
-      await api.post(`/api/v1/app/lessons/${l.id}/status`, {
+    const ok = await confirmed(() =>
+      api.post(`/api/v1/app/lessons/${l.id}/status`, {
         status: nextStatus ? "published" : "draft",
-      });
-    } catch {}
+      }),
+    );
+    if (!ok) {
+      setStatusMsg(t("shared.notSaved"));
+      return;
+    }
     setLessons((ls) =>
       ls.map((item) => (item.id === l.id ? { ...item, published: nextStatus } : item)),
     );
@@ -272,6 +293,12 @@ export function ContentStudioPage() {
   const handleSaveCheckpoint = (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkpointLesson) return;
+    // No checkpoint API yet: only the offline prototype can attach checkpoints.
+    if (!seedFallbackEnabled()) {
+      setStatusMsg(t("shared.notSaved"));
+      setCheckpointLesson(null);
+      return;
+    }
     setLessons((ls) =>
       ls.map((item) =>
         item.id === checkpointLesson.id
@@ -292,9 +319,12 @@ export function ContentStudioPage() {
 
   const handleDelete = async () => {
     if (!toDelete) return;
-    try {
-      await api.delete(`/api/v1/app/lessons/${toDelete}`);
-    } catch {}
+    const ok = await confirmed(() => api.delete(`/api/v1/app/lessons/${toDelete}`));
+    if (!ok) {
+      setStatusMsg(t("shared.notSaved"));
+      setToDelete(null);
+      return;
+    }
     setLessons((ls) => ls.filter((item) => item.id !== toDelete));
     setStatusMsg("Lesson deleted from curriculum.");
     setToDelete(null);
@@ -318,32 +348,164 @@ export function ContentStudioPage() {
 
   const publishedCount = lessons.filter((l) => l.published).length;
   const draftCount = lessons.filter((l) => !l.published).length;
-  const avgCompletion = Math.round(
-    lessons.reduce((acc, curr) => acc + (curr.completionRate || 0), 0) / (lessons.length || 1),
-  );
+  const completionSamples = lessons.filter((l) => typeof l.completionRate === "number");
+  const avgCompletion = completionSamples.length
+    ? Math.round(
+        completionSamples.reduce((acc, curr) => acc + (curr.completionRate || 0), 0) /
+          completionSamples.length,
+      )
+    : null;
   const withVideoCount = lessons.filter((l) => Boolean(l.videoUrl)).length;
 
-  return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHeading
-          text="Instructor Content Studio"
-          context="Curriculum authoring, video checkpoint integration, interactive exercises, and lesson publishing."
-        />
-        <div className="flex flex-wrap items-center gap-2.5">
+  const contentColumns: Column<StudioLesson>[] = [
+    {
+      key: "lesson",
+      header: "Lesson",
+      cell: (l) => (
+        <span className="flex items-center gap-3 min-w-48">
+          <span className="relative w-16 h-11 shrink-0 overflow-hidden rounded-control border border-border bg-surface-container-low">
+            <img
+              src={getLessonImage(l)}
+              alt=""
+              className="h-full w-full object-cover"
+              loading="lazy"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = "/images/lessons/lesson-default.svg";
+              }}
+            />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-heading font-bold text-ink">{l.title}</span>
+            <span className="block text-xs text-ink-muted font-mono">{l.courseCode}</span>
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "type",
+      header: "Type",
+      cell: (l) => <span className="capitalize text-sm text-ink-muted">{l.kind}</span>,
+    },
+    {
+      key: "topic",
+      header: "Topic",
+      cell: (l) => <span className="text-sm text-ink-muted">{l.topic || "—"}</span>,
+    },
+    {
+      key: "video",
+      header: "Video",
+      cell: (l) =>
+        l.videoUrl ? (
           <button
             type="button"
-            onClick={openNewLesson}
-            className="btn-primary inline-flex items-center gap-2 shadow-xs"
+            onClick={() => {
+              setCheckpointLesson(l);
+              setCheckpointTime(l.checkpointTimestamp || "");
+              setCheckpointQ(l.checkpointQuestion || "");
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary"
           >
-            <Plus size={16} />
-            <span>+ New Lesson</span>
+            <Film size={13} aria-hidden />
+            {l.checkpointTimestamp || "Attached"}
           </button>
-          <Link to="/teacher/ai" className="btn-secondary inline-flex items-center gap-2">
-            <Sparkles size={16} className="text-secondary" />
-            <span>AI Authoring Tools</span>
-          </Link>
-        </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setCheckpointLesson(l);
+              setCheckpointTime("");
+              setCheckpointQ("");
+            }}
+            className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-secondary"
+          >
+            <Plus size={13} aria-hidden />
+            Attach
+          </button>
+        ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (l) => (
+        <button
+          type="button"
+          onClick={() => handleTogglePublish(l)}
+          className={l.published ? DESIGN_PRESETS.badgeSuccess : DESIGN_PRESETS.badgeDraft}
+          title="Toggle published / draft"
+        >
+          {l.published ? "Published" : "Draft"}
+        </button>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (l) => (
+        <span className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setPreviewLesson(l)}
+            className={DESIGN_PRESETS.iconBtn}
+            title="Preview lesson"
+          >
+            <Eye size={15} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => openEditLesson(l)}
+            className={DESIGN_PRESETS.iconBtn}
+            title="Edit lesson"
+          >
+            <Edit3 size={15} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => setToDelete(l.id)}
+            className={DESIGN_PRESETS.iconBtn}
+            title="Delete lesson"
+          >
+            <Trash2 size={15} aria-hidden />
+          </button>
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <PageHeading
+          text="Content"
+          context="Manage course lessons. eBooks live under Manuals; authoring drafts under Studio."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={openNewLesson}
+                className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center gap-2 text-sm"}
+              >
+                <Plus size={16} aria-hidden />
+                New lesson
+              </button>
+              <Link
+                to="/teacher/manuals"
+                className={
+                  DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"
+                }
+              >
+                Manuals
+              </Link>
+              <Link
+                to="/teacher/studio"
+                className={
+                  DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-1.5 text-sm"
+                }
+              >
+                Studio
+              </Link>
+            </div>
+          }
+        />
       </div>
 
       {statusMsg && (
@@ -362,50 +524,47 @@ export function ContentStudioPage() {
         </div>
       )}
 
-      {/* Top 4 KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+      <div className={DESIGN_PRESETS.kpiGrid}>
+        <div className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Published Lessons
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Published
             </span>
-            <FileCheck size={18} className="text-emerald-600" />
+            <FileCheck size={16} className="text-secondary" aria-hidden />
           </div>
           <p className="mt-2 font-heading text-2xl font-extrabold text-ink">{publishedCount}</p>
-          <span className="text-xs text-ink-muted font-medium">Live for Class 8 Students</span>
         </div>
-
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <div className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Draft Lessons
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Drafts
             </span>
-            <Edit3 size={18} className="text-amber-600" />
+            <Edit3 size={16} className="text-ink-muted" aria-hidden />
           </div>
           <p className="mt-2 font-heading text-2xl font-extrabold text-ink">{draftCount}</p>
-          <span className="text-xs text-ink-muted font-medium">In Development / Review</span>
         </div>
-
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <div className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Avg Student Completion
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Avg completion
             </span>
-            <BarChart2 size={18} className="text-secondary" />
+            <BarChart2 size={16} className="text-ink-muted" aria-hidden />
           </div>
-          <p className="mt-2 font-heading text-2xl font-extrabold text-ink">{avgCompletion}%</p>
-          <span className="text-xs text-ink-muted font-medium">Across All Enrolled Learners</span>
+          <p className="mt-2 font-heading text-2xl font-extrabold text-ink">
+            {avgCompletion != null ? `${avgCompletion}%` : "—"}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">
+            {avgCompletion != null ? "From lessons with completion data" : "No completion data yet"}
+          </p>
         </div>
-
-        <div className="rounded-surface border border-border bg-surface p-4 shadow-2xs">
+        <div className={DESIGN_PRESETS.kpiCard}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Video Checkpoints
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              With video
             </span>
-            <Film size={18} className="text-teal-600" />
+            <Film size={16} className="text-ink-muted" aria-hidden />
           </div>
           <p className="mt-2 font-heading text-2xl font-extrabold text-ink">{withVideoCount}</p>
-          <span className="text-xs text-ink-muted font-medium">Interactive Checkpoints Active</span>
         </div>
       </div>
 
@@ -464,153 +623,23 @@ export function ContentStudioPage() {
         </div>
       </div>
 
-      {/* Lessons Table */}
-      <div className="rounded-surface border border-border bg-surface overflow-hidden shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-border bg-page-bg/60 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                <th className="py-3 px-4">Lesson Details</th>
-                <th className="py-3 px-4">Type</th>
-                <th className="py-3 px-4">Topic / Scope</th>
-                <th className="py-3 px-4">Video Checkpoint</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filteredLessons.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-ink-muted">
-                    No curriculum lessons matching current filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredLessons.map((l) => (
-                  <tr key={l.id} className="hover:bg-page-bg/40 transition-colors">
-                    <td className="py-3.5 px-4 font-semibold text-ink">
-                      <div className="flex items-center gap-3">
-                        {/* Lesson Thumbnail Image */}
-                        <div className="relative w-16 h-11 sm:w-20 sm:h-12 shrink-0 rounded-lg overflow-hidden border border-border bg-slate-900 group/thumb shadow-2xs">
-                          <img
-                            src={getLessonImage(l)}
-                            alt={l.title}
-                            className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform"
-                            loading="lazy"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src =
-                                "/images/lessons/lesson-default.svg";
-                            }}
-                          />
-                          <div className="absolute inset-0 bg-slate-950/30 flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity">
-                            <Eye size={14} className="text-white" />
-                          </div>
-                        </div>
-
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-heading font-bold">{l.title}</span>
-                            <span className="font-mono text-xs px-1.5 py-0.2 rounded border border-border text-ink-muted">
-                              {l.courseCode}
-                            </span>
-                          </div>
-                          <div className="text-xs font-normal text-ink-muted flex items-center gap-2">
-                            <span>Est. 15 mins</span>
-                            <span>·</span>
-                            <span>{l.completionRate}% completion</span>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full capitalize">
-                        {l.kind}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-ink-muted font-medium text-xs">
-                      {l.topic || "Algebra I"}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {l.videoUrl ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCheckpointLesson(l);
-                            setCheckpointTime(l.checkpointTimestamp || "01:30");
-                            setCheckpointQ(l.checkpointQuestion || "");
-                          }}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-1 rounded-md hover:bg-teal-100 transition-colors"
-                        >
-                          <Film size={13} className="text-teal-700" />
-                          <span>@{l.checkpointTimestamp || "01:30"}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCheckpointLesson(l);
-                            setCheckpointTime("01:30");
-                            setCheckpointQ("");
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-secondary hover:underline"
-                        >
-                          <Plus size={13} />
-                          <span>Attach Video</span>
-                        </button>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <button
-                        type="button"
-                        onClick={() => handleTogglePublish(l)}
-                        className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border transition-colors ${
-                          l.published
-                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 hover:bg-emerald-500/20"
-                            : "bg-amber-500/10 border-amber-500/30 text-amber-700 hover:bg-amber-500/20"
-                        }`}
-                        title="Click to toggle Published / Draft"
-                      >
-                        <span
-                          className={`size-1.5 rounded-full ${l.published ? "bg-emerald-600" : "bg-amber-600"}`}
-                        />
-                        <span>{l.published ? "Published" : "Draft"}</span>
-                      </button>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewLesson(l)}
-                          className="p-1.5 text-ink-muted hover:text-secondary rounded hover:bg-muted"
-                          title="Preview Lesson"
-                        >
-                          <Eye size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditLesson(l)}
-                          className="p-1.5 text-ink-muted hover:text-ink rounded hover:bg-muted"
-                          title="Edit Lesson"
-                        >
-                          <Edit3 size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setToDelete(l.id)}
-                          className="p-1.5 text-ink-muted hover:text-rose-600 rounded hover:bg-rose-50"
-                          title="Delete Lesson"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable
+        caption="Course lessons"
+        columns={contentColumns}
+        rows={filteredLessons}
+        rowKey={(l) => l.id}
+        empty={
+          <EmptyState
+            title="No lessons match"
+            help="Try another filter, or create a new lesson."
+            action={
+              <button type="button" onClick={openNewLesson} className={DESIGN_PRESETS.btnPrimary}>
+                New lesson
+              </button>
+            }
+          />
+        }
+      />
 
       {/* New / Edit Lesson Modal */}
       <Dialog open={isNewOrEditOpen} onOpenChange={setIsNewOrEditOpen}>

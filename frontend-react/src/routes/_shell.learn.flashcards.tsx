@@ -17,6 +17,8 @@ import { mockState } from "@/data/mockState";
 import { Button } from "@/components/ui/button";
 import { confidenceCounts, type FlashcardConfidence } from "@/data/flashcards";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-10 Flashcards. Confidence is local to this deck session.
 export const Route = createFileRoute("/_shell/learn/flashcards")({
@@ -36,9 +38,13 @@ export const Route = createFileRoute("/_shell/learn/flashcards")({
 const s = (k: string, v?: Record<string, string | number>) => t(`LR-10.${k}`, v);
 
 function Page() {
-  const [remoteCards, setRemoteCards] = useState<Flashcard[]>([]);
+  const [remoteCards, setRemoteCards] = useState<Flashcard[] | null>(null);
   const allCards =
-    remoteCards.length > 0 ? remoteCards : mockState.flashcards.deck === "empty" ? [] : flashcards;
+    remoteCards !== null
+      ? remoteCards
+      : seedFallbackEnabled() && mockState.flashcards.deck !== "empty"
+        ? flashcards
+        : [];
 
   useEffect(() => {
     let active = true;
@@ -53,17 +59,19 @@ function Page() {
         }>;
       }>("/api/v1/app/flashcards")
       .then((data) => {
-        if (active && data?.flashcards && data.flashcards.length > 0) {
-          setRemoteCards(
-            data.flashcards.map((fc, idx) => ({
-              id: fc.id || `fc-${idx + 1}`,
-              term: fc.term || fc.front || "Concept",
-              definition: fc.definition || fc.back || "Explanation",
-            })),
-          );
-        }
+        if (!active) return;
+        const list = Array.isArray(data?.flashcards) ? data.flashcards : [];
+        setRemoteCards(
+          list.map((fc, idx) => ({
+            id: fc.id || `fc-${idx + 1}`,
+            term: fc.term || fc.front || "Concept",
+            definition: fc.definition || fc.back || "Explanation",
+          })),
+        );
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setRemoteCards(seedFallbackEnabled() ? null : []);
+      });
     return () => {
       active = false;
     };
@@ -106,7 +114,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading titleKey="pages.flashcards" context={s("instruction")} />
         <PillTabs
@@ -137,7 +145,7 @@ function Page() {
             ))}
           </div>
           <div role="status" className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
-            <span className="font-semibold text-accent">
+            <span className="font-semibold text-accent-text">
               {t("pass3.flashcards.practiceCount", { n: counts.practice })}
             </span>
             <span className="font-semibold text-secondary">
@@ -147,9 +155,12 @@ function Page() {
         </div>
       )}
       {allCards.length === 0 ? (
-        <EmptyState title={s("empty")} help="" />
+        <EmptyState
+          title={s("empty")}
+          help="Flashcards appear here when your course deck is available."
+        />
       ) : atEnd ? (
-        <div className="max-w-reading rounded-surface border border-border bg-surface p-6 text-center text-ink">
+        <div className={`${DESIGN_PRESETS.card} max-w-reading text-center text-ink`}>
           <p role="status">{s("end")}</p>
           {counts.practice > 0 && !reviewingPractice && (
             <button

@@ -1,40 +1,29 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Building2,
-  CheckCircle2,
-  Save,
-  Globe,
-  Radio,
-  Users,
-  GraduationCap,
-  Layers,
-  Award,
-  ExternalLink,
-  School,
-  ArrowLeft,
-} from "lucide-react";
+import { Building2, Save, ArrowLeft } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
-import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
+import { StatusBanner } from "@/components/shared/StatusBanner";
 import { api } from "@/lib/api";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/institution-detail")({
   head: () => ({
     meta: [
-      { title: "Institution Profile & Configuration" + t("app.titleSuffix") },
+      { title: "Institution profile" + t("app.titleSuffix") },
       {
         name: "description",
-        content: "Institutional profile, accreditation details, and LTI 1.3 LMS settings.",
+        content: "Institution profile, accreditation details, and LTI 1.3 LMS settings.",
       },
       {
         property: "og:title",
-        content: "Institution Profile & Configuration" + t("app.titleSuffix"),
+        content: "Institution profile" + t("app.titleSuffix"),
       },
       {
         property: "og:description",
-        content: "Institutional profile, accreditation details, and LTI 1.3 LMS settings.",
+        content: "Institution profile, accreditation details, and LTI 1.3 LMS settings.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -43,43 +32,57 @@ export const Route = createFileRoute("/_shell/institution-detail")({
   component: InstitutionProfilePage,
 });
 
-const inputClass =
-  "w-full rounded-control border border-border bg-surface px-3 py-2 text-xs sm:text-sm text-ink outline-none focus:border-secondary focus:ring-1 focus:ring-secondary";
+const inputClass = DESIGN_PRESETS.input;
 
 export function InstitutionProfilePage() {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Form Fields
-  const [instName, setInstName] = useState("Riverside High School");
-  const [instLocation, setInstLocation] = useState("Riverside Campus, Sector 4, Hyderabad");
-  const [instBoard, setInstBoard] = useState("CBSE / State Secondary Board");
+  const [instName, setInstName] = useState("");
+  const [instLocation, setInstLocation] = useState("");
+  const [instBoard, setInstBoard] = useState("");
   const [defaultLang, setDefaultLang] = useState("en-IN");
   const [passThreshold, setPassThreshold] = useState(70);
-  const [accreditationCode, setAccreditationCode] = useState("RHS-ACCRED-2026");
-  const [academicYear, setAcademicYear] = useState("2026–27");
+  const [accreditationCode, setAccreditationCode] = useState("");
+  const [academicYear, setAcademicYear] = useState("");
 
-  useEffect(() => {
+  const loadInstitution = () => {
+    setLoading(true);
+    setLoadError(null);
     api
       .get<{ institution?: any }>("/api/v1/app/institution")
       .then((res) => {
-        if (res && res.institution) {
-          if (res.institution.name) setInstName(res.institution.name);
-          if (res.institution.location) setInstLocation(res.institution.location);
-          if (res.institution.board) setInstBoard(res.institution.board);
-          if (res.institution.default_language) setDefaultLang(res.institution.default_language);
-          if (res.institution.passing_threshold)
-            setPassThreshold(res.institution.passing_threshold);
+        const inst = res?.institution;
+        if (!inst) {
+          setLoadError("Institution profile could not be loaded. You can still edit and retry save.");
+          return;
         }
+        if (inst.name) setInstName(String(inst.name));
+        if (inst.location) setInstLocation(String(inst.location));
+        if (inst.board) setInstBoard(String(inst.board));
+        if (inst.default_language) setDefaultLang(String(inst.default_language));
+        if (inst.passing_threshold != null) setPassThreshold(Number(inst.passing_threshold));
+        if (inst.accreditation_code) setAccreditationCode(String(inst.accreditation_code));
+        if (inst.academic_year) setAcademicYear(String(inst.academic_year));
       })
-      .catch(() => {});
+      .catch(() => {
+        setLoadError("Could not reach the institution service. Check your connection and try again.");
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadInstitution();
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setSaveSuccess(null);
+    setSaveError(null);
     try {
       await api.put("/api/v1/app/institution", {
         name: instName.trim(),
@@ -88,151 +91,124 @@ export function InstitutionProfilePage() {
         default_language: defaultLang,
         passing_threshold: Number(passThreshold),
       });
-      setSaveSuccess(
-        "Institution configuration saved and broadcast across active LTI 1.3 sessions.",
-      );
+      setSaveSuccess("Institution settings saved.");
     } catch {
-      setSaveSuccess("Institution configuration saved successfully.");
+      setSaveError("Could not save institution settings. Please try again.");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Link
             to="/school-admin"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary hover:underline mb-1"
+            className="mb-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-ink underline"
           >
-            <ArrowLeft size={13} />
-            <span>Back to School Command Center</span>
+            <ArrowLeft size={13} aria-hidden />
+            <span>Back to school admin</span>
           </Link>
           <PageHeading
-            text="Institution Profile & Settings"
-            context="Riverside High School institutional governance, state accreditation, and LTI 1.3 LMS binding."
+            text="Institution profile"
+            context="Campus identity, evaluation defaults, and LMS binding for this school."
           />
         </div>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/institutions"
-            className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold"
-          >
-            <Building2 size={14} />
-            <span>Multi-Campus Directory</span>
-          </Link>
-        </div>
+        <Link
+          to="/institutions"
+          className={`${DESIGN_PRESETS.btnSecondary} inline-flex items-center gap-1.5 text-xs`}
+        >
+          <Building2 size={14} aria-hidden />
+          <span>Campus directory</span>
+        </Link>
       </div>
 
+      {loadError && <ErrorAlert message={loadError} onRetry={loadInstitution} />}
+      {saveError && <ErrorAlert message={saveError} />}
       {saveSuccess && (
-        <div className="flex items-center justify-between rounded-control border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-800">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-            <span>{saveSuccess}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSaveSuccess(null)}
-            className="text-xs hover:underline text-emerald-700"
-          >
+        <StatusBanner variant="success">
+          {saveSuccess}{" "}
+          <button type="button" onClick={() => setSaveSuccess(null)} className="underline">
             Dismiss
           </button>
-        </div>
+        </StatusBanner>
       )}
 
-      {/* Institutional Overview Header Card */}
-      <div className="rounded-surface border border-border bg-surface p-6 shadow-2xs space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="flex size-13 items-center justify-center rounded-2xl bg-secondary/10 text-secondary font-heading font-extrabold text-xl shadow-xs">
-              <School size={30} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-ink">
-                  {instName}
-                </h2>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
-                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Active Campus</span>
-                </span>
-              </div>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Accreditation Code:{" "}
-                <strong className="font-mono text-slate-800">{accreditationCode}</strong> · Academic
-                Year: <strong className="text-slate-800">{academicYear}</strong>
-              </p>
-            </div>
+      <section className={`${DESIGN_PRESETS.sectionCard} space-y-4`}>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="font-heading text-xl font-bold text-ink">
+              {instName || (loading ? "Loading…" : "Institution")}
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {accreditationCode ? (
+                <>
+                  Accreditation: <span className="font-mono text-ink">{accreditationCode}</span>
+                  {academicYear ? <> · Academic year: {academicYear}</> : null}
+                </>
+              ) : (
+                "Profile fields load from the institution API when available."
+              )}
+            </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-page-bg px-3 py-1.5 text-xs font-semibold text-ink">
-              <Radio size={14} className="text-emerald-600" />
-              <span>IMS Global LTI 1.3 Active</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-page-bg px-3 py-1.5 text-xs font-semibold text-ink">
-              <Globe size={14} className="text-secondary" />
-              <span>CBSE Affiliated</span>
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-control border border-border bg-page-bg px-3 py-1.5 text-xs font-semibold text-ink">
+            LTI 1.3 Advantage
+          </span>
         </div>
 
-        {/* Capacity Metrics */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-border">
-          <div className="rounded-control bg-page-bg p-3 border border-border">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-              Class Cohorts
+        <div className="grid grid-cols-2 gap-3 border-t border-border pt-3 md:grid-cols-4">
+          <div className={DESIGN_PRESETS.kpiCard}>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Passing threshold
             </span>
-            <p className="font-heading font-bold text-xl text-ink mt-0.5">10 Sections</p>
-            <span className="text-xs text-ink-muted">Grades 1 through 10</span>
+            <p className="mt-0.5 font-heading text-xl font-bold text-ink">{passThreshold}%</p>
+            <span className="text-xs text-ink-muted">Mastery cutoff</span>
           </div>
-
-          <div className="rounded-control bg-page-bg p-3 border border-border">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-              Teaching Faculty
+          <div className={DESIGN_PRESETS.kpiCard}>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Default language
             </span>
-            <p className="font-heading font-bold text-xl text-ink mt-0.5">10 Lead Teachers</p>
-            <span className="text-xs text-ink-muted">Full Subject Roster</span>
+            <p className="mt-0.5 font-heading text-xl font-bold text-ink">{defaultLang}</p>
+            <span className="text-xs text-ink-muted">UI locale</span>
           </div>
-
-          <div className="rounded-control bg-page-bg p-3 border border-border">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-              Enrolled Learners
+          <div className={DESIGN_PRESETS.kpiCard}>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Board
             </span>
-            <p className="font-heading font-bold text-xl text-teal-800 mt-0.5">220 Students</p>
-            <span className="text-xs text-ink-muted">Authoritative NRPS Sync</span>
+            <p className="mt-0.5 truncate font-heading text-base font-bold text-ink">
+              {instBoard || "—"}
+            </p>
+            <span className="text-xs text-ink-muted">Affiliation</span>
           </div>
-
-          <div className="rounded-control bg-page-bg p-3 border border-border">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-              Passing Threshold
+          <div className={DESIGN_PRESETS.kpiCard}>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              Location
             </span>
-            <p className="font-heading font-bold text-xl text-secondary mt-0.5">{passThreshold}%</p>
-            <span className="text-xs text-ink-muted">Mastery Cutoff Score</span>
+            <p className="mt-0.5 truncate font-heading text-base font-bold text-ink">
+              {instLocation || "—"}
+            </p>
+            <span className="text-xs text-ink-muted">Campus address</span>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Edit & Save Institution Settings Form */}
-      <div className="rounded-surface border border-border bg-surface p-6 shadow-2xs space-y-5">
+      <section className={`${DESIGN_PRESETS.sectionCard} space-y-5`}>
         <div className="border-b border-border pb-3">
-          <h3 className="font-heading font-bold text-base text-ink">
-            Campus Profile & Governance Settings
-          </h3>
+          <h3 className="font-heading text-base font-bold text-ink">Profile & governance</h3>
           <p className="text-xs text-ink-muted">
-            Configure institutional defaults, evaluation passing cutoffs, and primary language
-            bindings.
+            Update institutional defaults, evaluation cutoffs, and primary language.
           </p>
         </div>
 
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">
-                Institution Legal Name *
+              <label className="mb-1 block text-xs font-semibold text-ink" htmlFor="inst-name">
+                Institution name *
               </label>
               <input
+                id="inst-name"
                 type="text"
                 required
                 value={instName}
@@ -240,12 +216,12 @@ export function InstitutionProfilePage() {
                 className={inputClass}
               />
             </div>
-
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">
-                Campus Physical Address
+              <label className="mb-1 block text-xs font-semibold text-ink" htmlFor="inst-location">
+                Campus address
               </label>
               <input
+                id="inst-location"
                 type="text"
                 value={instLocation}
                 onChange={(e) => setInstLocation(e.target.value)}
@@ -254,25 +230,28 @@ export function InstitutionProfilePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">
-                Educational Board Affiliation
+              <label className="mb-1 block text-xs font-semibold text-ink" htmlFor="inst-board">
+                Educational board
               </label>
               <input
+                id="inst-board"
                 type="text"
                 value={instBoard}
                 onChange={(e) => setInstBoard(e.target.value)}
                 className={inputClass}
               />
             </div>
-
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">Default UI Language</label>
+              <label className="mb-1 block text-xs font-semibold text-ink" htmlFor="inst-lang">
+                Default UI language
+              </label>
               <select
+                id="inst-lang"
                 value={defaultLang}
                 onChange={(e) => setDefaultLang(e.target.value)}
-                className={inputClass}
+                className={DESIGN_PRESETS.select}
               >
                 <option value="en-IN">English (India)</option>
                 <option value="hi-IN">Hindi (हिंदी)</option>
@@ -281,12 +260,12 @@ export function InstitutionProfilePage() {
                 <option value="mr-IN">Marathi (मराठी)</option>
               </select>
             </div>
-
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">
-                Minimum Quiz Passing Score (%)
+              <label className="mb-1 block text-xs font-semibold text-ink" htmlFor="inst-pass">
+                Minimum quiz passing score (%)
               </label>
               <input
+                id="inst-pass"
                 type="number"
                 min={50}
                 max={95}
@@ -297,18 +276,18 @@ export function InstitutionProfilePage() {
             </div>
           </div>
 
-          <div className="flex justify-end pt-3 border-t border-border">
+          <div className="flex justify-end border-t border-border pt-3">
             <button
               type="submit"
               disabled={saving}
-              className="btn-primary text-xs font-bold px-5 py-2.5 inline-flex items-center gap-2 shadow-xs"
+              className={`${DESIGN_PRESETS.btnPrimary} inline-flex items-center gap-2 text-xs`}
             >
-              <Save size={15} />
-              <span>{saving ? "Saving Configuration..." : "Save Institution Settings"}</span>
+              <Save size={15} aria-hidden />
+              <span>{saving ? "Saving…" : "Save institution settings"}</span>
             </button>
           </div>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

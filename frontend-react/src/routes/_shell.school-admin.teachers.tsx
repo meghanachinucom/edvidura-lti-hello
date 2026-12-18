@@ -1,23 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ExternalLink,
   Mail,
   Search,
-  PlusCircle,
   XCircle,
-  UserCheck,
   ArrowRight,
   X,
 } from "lucide-react";
-import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBanner } from "@/components/shared/StatusBanner";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
+import { ListPageBody } from "@/components/shared/ListPageBody";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { instructorAccess } from "@/data/schoolAdmin";
 import { personById } from "@/data/people";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/school-admin/teachers")({ component: Page });
 
@@ -58,18 +60,34 @@ function Page() {
   const [newEmail, setNewEmail] = useState("");
   const [appointing, setAppointing] = useState(false);
   const [appointSuccess, setAppointSuccess] = useState<string | null>(null);
+  const [appointError, setAppointError] = useState<string | null>(null);
+  const [syncingSso, setSyncingSso] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
-  const [remoteTeachers, setRemoteTeachers] = useState<any[]>([]);
+  const [remoteTeachers, setRemoteTeachers] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const profileDialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(profileDialogRef, Boolean(selectedFaculty), () => setSelectedFaculty(null));
 
   const loadTeachers = () => {
+    setLoading(true);
+    setLoadError(null);
     api
       .get<{ teachers?: any[] }>("/api/v1/app/teachers")
       .then((res) => {
-        if (res && Array.isArray(res.teachers)) {
-          setRemoteTeachers(res.teachers);
+        setRemoteTeachers(Array.isArray(res?.teachers) ? res.teachers : []);
+      })
+      .catch((err: any) => {
+        if (seedFallbackEnabled()) {
+          setRemoteTeachers(null);
+        } else {
+          setRemoteTeachers([]);
+          setLoadError(err?.message || "Could not load faculty.");
         }
       })
-      .catch(() => {});
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -81,38 +99,70 @@ function Page() {
     if (!newCode.trim() || !newName.trim() || !newEmail.trim()) return;
     setAppointing(true);
     setAppointSuccess(null);
+    setAppointError(null);
     try {
       await api.post("/api/v1/app/teachers", {
         teacher_code: newCode.trim(),
         name: newName.trim(),
         email: newEmail.trim(),
       });
-      setAppointSuccess(`Appointed ${newName.trim()} to the institutional faculty roster.`);
+      setAppointSuccess(`Appointed ${newName.trim()} to the faculty roster.`);
       setNewCode("");
       setNewName("");
       setNewEmail("");
       setShowAddModal(false);
       loadTeachers();
     } catch (err: any) {
-      console.error("Appoint teacher error:", err);
+      setAppointError(
+        err?.message || "Could not appoint faculty. Check your session and try again.",
+      );
     } finally {
       setAppointing(false);
     }
   };
 
-  const combinedFaculty = [
-    ...faculty,
-    ...remoteTeachers.map((rt, idx) => ({
-      personId: rt.id || `remote-${idx}`,
-      name: rt.name || "Appointed Teacher",
-      email: rt.email || "faculty@edvidura.edu",
-      phone: "+91 98765 00000",
-      subject: "STEM and Sciences",
-      curricula: ["Industrial Automation"],
-      learners: 30,
-      classes: ["AUT-1"],
-    })),
-  ];
+  const handleSyncSso = async () => {
+    setConfirm(false);
+    setSyncingSso(true);
+    setSyncMessage(null);
+    setSyncError(null);
+    try {
+      await api.post("/api/v1/app/roster/nrps/sync", {});
+      setSyncMessage("LMS roster synchronized. Faculty list refreshed.");
+      loadTeachers();
+    } catch (err: any) {
+      setSyncError(
+        seedFallbackEnabled()
+          ? "Demo mode: SSO sync simulated locally."
+          : err?.message || "SSO / NRPS sync failed. Try again or check LMS connection.",
+      );
+      if (seedFallbackEnabled()) {
+        setSyncMessage("Demo mode: SSO sync simulated locally.");
+        setSyncError(null);
+      }
+    } finally {
+      setSyncingSso(false);
+    }
+  };
+
+  const remoteFaculty = (remoteTeachers ?? []).map((rt, idx) => ({
+    personId: rt.id || `remote-${idx}`,
+    name: rt.name || "Teacher",
+    email: rt.email || "",
+    phone: rt.phone || "",
+    subject: rt.subject || rt.status || "Faculty",
+    curricula: Array.isArray(rt.classes)
+      ? rt.classes.map((c: any) => c.class_code || c.code || c).filter(Boolean)
+      : [],
+    learners: typeof rt.learner_count === "number" ? rt.learner_count : null,
+    classes: [],
+  }));
+  const combinedFaculty =
+    remoteTeachers !== null
+      ? remoteFaculty
+      : seedFallbackEnabled()
+        ? [...faculty, ...remoteFaculty]
+        : [];
 
   const rows = combinedFaculty.filter(
     (f) =>
@@ -121,76 +171,111 @@ function Page() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-24 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
           text="Faculty"
-          context="Appointing faculty registers their instructional profile and trade assignments on the institutional roster. Faculty credentials and authenticated identities are federated through the institution LMS / SSO provider."
+          context="Appoint teachers to the school roster. Sync pulls identities from the LMS (NRPS)."
+          action={
+            <Link
+              to="/institution-detail"
+              className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center gap-2 text-sm"}
+            >
+              <ExternalLink size={16} aria-hidden />
+              Institution profile
+            </Link>
+          }
         />
-        <Link to="/institution-detail" className="btn-primary inline-flex items-center gap-2">
-          <ExternalLink size={16} />
-          Open Institution Faculty Roster
-        </Link>
       </div>
 
       {appointSuccess && <StatusBanner variant="success">{appointSuccess}</StatusBanner>}
+      {syncMessage && <StatusBanner variant="success">{syncMessage}</StatusBanner>}
+      {loadError && <ErrorAlert message={loadError} onRetry={loadTeachers} />}
+      {appointError && <ErrorAlert message={appointError} />}
+      {syncError && <ErrorAlert message={syncError} />}
 
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={() => setShowAddModal(true)} className="btn-primary">
+        <button
+          type="button"
+          onClick={() => {
+            setAppointError(null);
+            setShowAddModal(true);
+          }}
+          className={DESIGN_PRESETS.btnPrimary}
+        >
           Appoint faculty
         </button>
-        <button className="btn-secondary" onClick={() => setConfirm(true)}>
-          Sync SSO
+        <button
+          type="button"
+          className={DESIGN_PRESETS.btnSecondary}
+          disabled={syncingSso}
+          onClick={() => setConfirm(true)}
+        >
+          {syncingSso ? "Syncing…" : "Sync SSO"}
         </button>
       </div>
 
       {showAddModal && (
         <form
           onSubmit={handleAppoint}
-          className="rounded-surface border border-border bg-surface p-6 shadow-sm space-y-4"
+          className={`${DESIGN_PRESETS.card} space-y-4`}
+          aria-labelledby="appoint-faculty-title"
         >
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-lg font-bold text-ink">Appoint New Faculty Member</h2>
+            <h2 id="appoint-faculty-title" className="font-heading text-lg font-bold text-ink">
+              Appoint faculty
+            </h2>
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
               className="text-ink-muted hover:text-ink"
+              aria-label="Close appoint form"
             >
-              <XCircle size={18} />
+              <XCircle size={18} aria-hidden />
             </button>
           </div>
+          {appointError && <ErrorAlert message={appointError} />}
           <div className="grid gap-4 tablet:grid-cols-3">
             <div>
-              <label className="block text-sm font-semibold text-ink">Teacher Code</label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="teacher-code">
+                Teacher code
+              </label>
               <input
+                id="teacher-code"
                 type="text"
                 required
                 value={newCode}
                 onChange={(e) => setNewCode(e.target.value)}
                 placeholder="e.g. TCH-04"
-                className="mt-1 min-h-11 w-full rounded-surface border-control bg-surface px-3 text-ink"
+                className={DESIGN_PRESETS.input + " mt-1"}
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-ink">Full Name</label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="teacher-name">
+                Full name
+              </label>
               <input
+                id="teacher-name"
                 type="text"
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g. Dr. Ananya Sharma"
-                className="mt-1 min-h-11 w-full rounded-surface border-control bg-surface px-3 text-ink"
+                className={DESIGN_PRESETS.input + " mt-1"}
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-ink">Email Address</label>
+              <label className="block text-sm font-semibold text-ink" htmlFor="teacher-email">
+                Email
+              </label>
               <input
+                id="teacher-email"
                 type="email"
                 required
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="ananya.sharma@edvidura.edu"
-                className="mt-1 min-h-11 w-full rounded-surface border-control bg-surface px-3 text-ink"
+                placeholder="teacher@school.edu"
+                className={DESIGN_PRESETS.input + " mt-1"}
               />
             </div>
           </div>
@@ -198,87 +283,124 @@ function Page() {
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
-              className="btn-secondary text-sm"
+              className={DESIGN_PRESETS.btnSecondary + " text-sm"}
             >
               Cancel
             </button>
-            <button type="submit" disabled={appointing} className="btn-primary text-sm">
-              {appointing ? "Appointing..." : "Save Appointment"}
+            <button
+              type="submit"
+              disabled={appointing}
+              className={DESIGN_PRESETS.btnPrimary + " text-sm"}
+            >
+              {appointing ? "Appointing…" : "Save"}
             </button>
           </div>
         </form>
       )}
 
       <div className="relative">
-        <Search size={18} className="absolute left-3 top-3.5 text-ink-muted" />
+        <Search size={18} className="absolute left-3 top-3.5 text-ink-muted" aria-hidden />
         <input
           aria-label="Search faculty"
           placeholder="Search faculty"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="min-h-11 w-full rounded-surface border-control bg-surface pl-10 pr-3 text-ink"
+          className={DESIGN_PRESETS.input + " pl-10"}
         />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Filter by subject" className="flex flex-wrap gap-2">
         {filters.map((x) => (
           <button
             key={x}
+            type="button"
+            aria-pressed={filter === x}
             onClick={() => setFilter(x)}
-            className={`rounded-full border px-4 py-2 text-sm ${filter === x ? "border-coral bg-coral/10 text-ink font-semibold" : "border-border bg-surface text-ink"}`}
+            className={`rounded-control border px-3 py-2 text-sm ${
+              filter === x
+                ? "border-secondary bg-secondary/10 text-ink font-semibold"
+                : "border-border bg-surface text-ink-muted"
+            }`}
           >
             {x}
           </button>
         ))}
       </div>
+      <ListPageBody
+        loading={loading && remoteTeachers === null}
+        error={null}
+        empty={rows.length === 0}
+        emptyTitle="No faculty match"
+        emptyHelp="Appoint faculty or clear filters. Sync SSO to refresh the LMS roster."
+        emptyAction={
+          <button
+            type="button"
+            onClick={() => {
+              setAppointError(null);
+              setShowAddModal(true);
+            }}
+            className={DESIGN_PRESETS.btnPrimary}
+          >
+            Appoint faculty
+          </button>
+        }
+        onRetry={loadTeachers}
+        skeletonCount={6}
+      >
       <div className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
         {rows.map((f) => (
           <article
             key={f.personId}
-            className="space-y-4 rounded-surface border border-border bg-surface p-5 shadow-sm"
+            className={`${DESIGN_PRESETS.card} space-y-4`}
           >
-            <header className="flex items-start gap-3 border-b border-border pb-3 bg-transparent">
+            <header className="flex items-start gap-3 border-b border-border pb-3">
               <div className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary-container text-secondary font-heading font-bold text-base">
                 {f.name
                   .split(" ")
                   .map((x: string) => x[0])
-                  .join("")}
+                  .join("")
+                  .slice(0, 2)}
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="font-heading text-lg font-bold text-ink">{f.name}</h2>
                 <p className="text-secondary text-sm font-semibold">{f.subject}</p>
               </div>
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs text-emerald-700 font-bold">
-                SSO linked
-              </span>
             </header>
             <div className="space-y-1.5 text-sm text-ink-muted">
-              <div className="flex items-center gap-2">
-                <Mail size={16} />
-                <a href={`mailto:${f.email}`} className="text-ink underline">
-                  {f.email}
-                </a>
-              </div>
-              <p>{f.phone}</p>
+              {f.email ? (
+                <div className="flex items-center gap-2">
+                  <Mail size={16} aria-hidden />
+                  <a href={`mailto:${f.email}`} className="text-ink underline">
+                    {f.email}
+                  </a>
+                </div>
+              ) : (
+                <p>No email on file</p>
+              )}
+              {f.phone ? <p>{f.phone}</p> : null}
             </div>
-            <div className="border-t border-border pt-3">
-              <p className="text-xs uppercase tracking-wider text-ink-muted">Classes & Trades</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {f.curricula.map((c) => (
-                  <span
-                    key={c}
-                    className="rounded bg-surface-contrast px-2 py-1 text-xs text-ink border border-border"
-                  >
-                    {c}
-                  </span>
-                ))}
+            {f.curricula?.length > 0 && (
+              <div className="border-t border-border pt-3">
+                <p className="text-xs uppercase tracking-wider text-ink-muted">Classes</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {f.curricula.map((c: string) => (
+                    <span
+                      key={c}
+                      className="rounded-control bg-surface-sunken px-2 py-1 text-xs text-ink border border-border"
+                    >
+                      {c}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             <footer className="flex items-center justify-between border-t border-border pt-3 text-sm">
-              <span className="text-ink-muted">{f.learners} learners</span>
+              <span className="text-ink-muted">
+                {f.learners != null ? `${f.learners} learners` : "Learner count —"}
+              </span>
               <button
                 type="button"
                 onClick={() => setSelectedFaculty(f)}
-                className="text-secondary hover:text-secondary/80 font-medium underline inline-flex items-center gap-1"
+                className="text-secondary font-medium underline"
               >
                 Manage profile
               </button>
@@ -286,79 +408,74 @@ function Page() {
           </article>
         ))}
       </div>
+      </ListPageBody>
 
       {selectedFaculty && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div className="w-full max-w-md rounded-surface border border-border bg-surface p-6 shadow-xl space-y-4">
+          <button
+            type="button"
+            className="absolute inset-0"
+            onClick={() => setSelectedFaculty(null)}
+            aria-label="Close faculty profile"
+          />
+          <div
+            ref={profileDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="faculty-profile-title"
+            tabIndex={-1}
+            className={`${DESIGN_PRESETS.card} relative z-10 w-full max-w-md space-y-4 shadow-xl outline-none`}
+          >
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-3">
-                <div className="grid size-10 place-items-center rounded-full bg-secondary-container text-secondary font-bold">
-                  {selectedFaculty.name
-                    .split(" ")
-                    .map((x: string) => x[0])
-                    .join("")}
-                </div>
-                <div>
-                  <h3 className="font-heading text-lg font-bold text-ink">
-                    {selectedFaculty.name}
-                  </h3>
-                  <p className="text-xs text-secondary font-medium">{selectedFaculty.subject}</p>
-                </div>
+              <div>
+                <h3 id="faculty-profile-title" className="font-heading text-lg font-bold text-ink">
+                  {selectedFaculty.name}
+                </h3>
+                <p className="text-xs text-secondary font-medium">{selectedFaculty.subject}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedFaculty(null)}
                 className="rounded-control p-1 text-ink-muted hover:bg-page-bg hover:text-ink"
-                aria-label="Close"
+                aria-label="Close profile"
               >
-                <X size={18} />
+                <X size={18} aria-hidden />
               </button>
             </div>
 
             <div className="space-y-2 text-sm text-ink">
               <p>
-                <span className="font-semibold text-ink-muted">Email:</span> {selectedFaculty.email}
+                <span className="font-semibold text-ink-muted">Email:</span>{" "}
+                {selectedFaculty.email || "—"}
               </p>
+              {selectedFaculty.phone ? (
+                <p>
+                  <span className="font-semibold text-ink-muted">Phone:</span>{" "}
+                  {selectedFaculty.phone}
+                </p>
+              ) : null}
               <p>
-                <span className="font-semibold text-ink-muted">Phone:</span> {selectedFaculty.phone}
+                <span className="font-semibold text-ink-muted">Learners:</span>{" "}
+                {selectedFaculty.learners != null ? selectedFaculty.learners : "—"}
               </p>
-              <p>
-                <span className="font-semibold text-ink-muted">Assigned Learners:</span>{" "}
-                {selectedFaculty.learners} students
-              </p>
-              <div className="pt-2">
-                <span className="text-xs uppercase tracking-wider text-ink-muted font-bold block mb-1">
-                  Active Courses & Trades
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedFaculty.curricula.map((c: string) => (
-                    <span
-                      key={c}
-                      className="rounded bg-surface-contrast px-2 py-0.5 text-xs text-ink border border-border"
-                    >
-                      {c}
-                    </span>
-                  ))}
-                </div>
-              </div>
             </div>
 
             <div className="border-t border-border pt-4 flex flex-col gap-2">
               <Link
                 to="/school-admin/classes"
                 onClick={() => setSelectedFaculty(null)}
-                className="btn-primary inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
+                className={DESIGN_PRESETS.btnPrimary + " inline-flex items-center justify-center gap-1.5 text-xs"}
               >
-                <span>View & Assign Classes</span>
-                <ArrowRight size={13} />
+                View classes
+                <ArrowRight size={13} aria-hidden />
               </Link>
               <Link
                 to="/institution-detail"
                 onClick={() => setSelectedFaculty(null)}
-                className="btn-secondary inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
+                className={DESIGN_PRESETS.btnSecondary + " inline-flex items-center justify-center gap-1.5 text-xs"}
               >
-                <span>Manage SSO Federation Settings</span>
-                <ExternalLink size={13} />
+                Institution SSO settings
+                <ExternalLink size={13} aria-hidden />
               </Link>
             </div>
           </div>
@@ -366,11 +483,13 @@ function Page() {
       )}
       <ConfirmDialog
         open={confirm}
-        title="Sync SSO Faculty Identities"
-        body="Triggering institutional SSO directory synchronization will refresh faculty authorization tokens and course assignments from the federated identity provider."
-        confirmLabel="Synchronize Directory"
+        title="Sync LMS roster (NRPS)"
+        body="Refresh faculty and course assignments from the linked LMS Names and Role Provisioning Service."
+        confirmLabel="Sync now"
         cancelLabel="Cancel"
-        onConfirm={() => setConfirm(false)}
+        onConfirm={() => {
+          void handleSyncSso();
+        }}
         onCancel={() => setConfirm(false)}
       />
     </div>

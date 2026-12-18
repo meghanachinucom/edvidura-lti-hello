@@ -22,6 +22,9 @@ import { lessonById } from "@/data/lessons";
 import { LessonName } from "@/components/shared/LessonList";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { DemoOnlyNotice } from "@/components/shared/DemoOnlyNotice";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-14 Skills, Roles, CAT Competency Mapping, Skills Passport, and Workforce Continuity Hub.
 export const Route = createFileRoute("/_shell/teacher/skills")({
@@ -61,11 +64,17 @@ function Page() {
   const [activeTab, setActiveTab] = useState<
     "coverage" | "prerequisites" | "roles" | "cat" | "proposals" | "passport" | "workforce"
   >("coverage");
-  const [roles, setRoles] = useState<Role[]>(
-    targetRoles.map((r) => ({ id: r.id, title: r.title, skills: [...r.skills] })),
+  const [roles, setRoles] = useState<Role[]>(() =>
+    seedFallbackEnabled()
+      ? targetRoles.map((r) => ({ id: r.id, title: r.title, skills: [...r.skills] }))
+      : [],
   );
-  const [allSkills, setAllSkills] = useState<Skill[]>(seedSkills);
-  const [sel, setSel] = useState<string | null>(mockState.teacher.selectedRole);
+  const [allSkills, setAllSkills] = useState<Skill[]>(() =>
+    seedFallbackEnabled() ? seedSkills : [],
+  );
+  const [sel, setSel] = useState<string | null>(
+    seedFallbackEnabled() ? mockState.teacher.selectedRole : null,
+  );
   const [form, setForm] = useState<null | "role" | "skill">(null);
   const [saved, setSaved] = useState(false);
 
@@ -102,7 +111,7 @@ function Page() {
         "/api/v1/app/curriculum/coverage",
       )
       .then((data) => setCoverageData(data))
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => setLdLoading(false));
   };
 
@@ -130,7 +139,7 @@ function Page() {
           setProposals(res.proposals);
         }
       })
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => setCatLoading(false));
   };
 
@@ -140,7 +149,7 @@ function Page() {
     api
       .get("/api/v1/app/skills-passport")
       .then((res: any) => setPassportData(res))
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => setPassportLoading(false));
   };
 
@@ -226,7 +235,11 @@ function Page() {
 
   const tabItems: PillTab[] = [
     { id: "coverage", label: "Coverage Matrix", onSelect: () => setActiveTab("coverage") },
-    { id: "prerequisites", label: "Prerequisite Flow", onSelect: () => setActiveTab("prerequisites") },
+    {
+      id: "prerequisites",
+      label: "Prerequisite Flow",
+      onSelect: () => setActiveTab("prerequisites"),
+    },
     { id: "roles", label: "Roles & Skills", onSelect: () => setActiveTab("roles") },
     { id: "cat", label: "CAT Competencies & TO Map", onSelect: () => setActiveTab("cat") },
     {
@@ -243,49 +256,46 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
-          text="Skills & Curriculum Coverage Studio"
-          context="Audit cross-resource curriculum alignment, map prerequisite dependency flows, and address mastery gaps."
+          text="Skills & coverage"
+          context="Curriculum skills, role maps, and mastery gaps for your classes."
         />
         <div className="flex items-center gap-2">
           <PillTabs items={tabItems} active={activeTab} label="Skills Hub Navigation" />
         </div>
       </div>
 
-      {/* 4-KPI Summary Header */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-border border-l-4 border-l-secondary bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Total Skills
+      <div className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Skills in registry
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">12 Skills</p>
-          <span className="text-xs text-ink-muted">Class 8 Mathematics Standards</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-emerald-500 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Curriculum Coverage %
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{allSkills.length}</p>
+          <span className="text-xs text-ink-muted">Loaded skill records</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Target roles
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-800">92% Covered</p>
-          <span className="text-xs text-ink-muted">11 of 12 Bound to Lessons</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-teal-600 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Avg Class Mastery
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{roles.length}</p>
+          <span className="text-xs text-ink-muted">Role matrices</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Open proposals
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-teal-800">84% Mastery</p>
-          <span className="text-xs text-ink-muted">Demonstrated in Checkpoints</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-amber-500 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Gaps to Fill
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{proposals.length}</p>
+          <span className="text-xs text-ink-muted">Awaiting review</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Priority gaps
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-amber-700">
-            2 Priority Gaps
-          </p>
-          <span className="text-xs text-ink-muted">Linear Inequalities & Word Problems</span>
-        </div>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{skillGaps.length}</p>
+          <span className="text-xs text-ink-muted">From teacher insights</span>
+        </article>
       </div>
 
       {activeTab === "roles" && (
@@ -669,7 +679,7 @@ function Page() {
                   Total Passports
                 </span>
                 <p className="mt-2 text-2xl font-bold text-ink">
-                  {passportData?.total_passports ?? passportData?.passports?.length ?? 12}
+                  {passportData?.total_passports ?? passportData?.passports?.length ?? "—"}
                 </p>
               </div>
               <div className="rounded-surface border border-border p-4 bg-surface">
@@ -677,7 +687,7 @@ function Page() {
                   Remediation In Progress
                 </span>
                 <p className="mt-2 text-2xl font-bold text-secondary">
-                  {passportData?.remediation_active ?? 3}
+                  {passportData?.remediation_active ?? "—"}
                 </p>
               </div>
               <div className="rounded-surface border border-border p-4 bg-surface">
@@ -685,7 +695,7 @@ function Page() {
                   Certified Rate
                 </span>
                 <p className="mt-2 text-2xl font-bold text-success">
-                  {passportData?.certified_rate ? `${passportData.certified_rate}%` : "88%"}
+                  {passportData?.certified_rate ? `${passportData.certified_rate}%` : "—"}
                 </p>
               </div>
             </div>
@@ -710,10 +720,10 @@ function Page() {
                 <div className="rounded-surface border border-border p-4 bg-surface">
                   <h3 className="font-semibold text-ink">Apprenticeship Status</h3>
                   <p className="mt-2 text-sm text-ink">
-                    Enrolled Apprentices: <strong>{apprenticeshipData?.enrolled ?? 14}</strong>
+                    Enrolled Apprentices: <strong>{apprenticeshipData?.enrolled ?? "—"}</strong>
                   </p>
                   <p className="text-sm text-ink">
-                    Active Stations: <strong>{apprenticeshipData?.stations ?? 6}</strong>
+                    Active Stations: <strong>{apprenticeshipData?.stations ?? "—"}</strong>
                   </p>
                 </div>
                 <div className="rounded-surface border border-border p-4 bg-surface">
@@ -721,12 +731,11 @@ function Page() {
                   <p className="mt-2 text-sm text-ink">
                     Transfer Score:{" "}
                     <strong>
-                      {simToRealData?.transfer_score ? `${simToRealData.transfer_score}%` : "92%"}
+                      {simToRealData?.transfer_score ? `${simToRealData.transfer_score}%` : "—"}
                     </strong>
                   </p>
                   <p className="text-sm text-ink">
-                    Real-World Correlation:{" "}
-                    <strong>{simToRealData?.correlation ?? "0.89 (High)"}</strong>
+                    Real-World Correlation: <strong>{simToRealData?.correlation ?? "—"}</strong>
                   </p>
                 </div>
               </div>
@@ -740,7 +749,9 @@ function Page() {
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-2">
               <div>
-                <h2 className="font-heading text-xl font-bold text-ink">Curriculum Coverage Matrix</h2>
+                <h2 className="font-heading text-xl font-bold text-ink">
+                  Curriculum Coverage Matrix
+                </h2>
                 <p className="mt-1 text-xs text-ink-muted">
                   Comprehensive audit of learning coverage across Lessons, eBooks, Quizzes, and
                   Curriculum Standards with 1-click resource binding.
@@ -772,7 +783,9 @@ function Page() {
                       Overall Coverage
                     </span>
                     <p className="mt-1 text-2xl font-bold text-ink">
-                      {coverageData.coverage_percentage ?? 75}%
+                      {coverageData.coverage_percentage != null
+                        ? `${coverageData.coverage_percentage}%`
+                        : "—"}
                     </p>
                     <p className="text-xs text-ink-muted mt-0.5">
                       Average cross-resource alignment
@@ -783,8 +796,8 @@ function Page() {
                       Fully Covered Skills
                     </span>
                     <p className="mt-1 text-2xl font-bold text-emerald-700">
-                      {coverageData.fully_covered_skills ?? 2} /{" "}
-                      {coverageData.total_curriculum_skills ?? 4}
+                      {coverageData.fully_covered_skills ?? "—"} /{" "}
+                      {coverageData.total_curriculum_skills ?? "—"}
                     </p>
                     <p className="text-xs text-ink-muted mt-0.5">Lesson + eBook + Quiz verified</p>
                   </div>
@@ -793,8 +806,10 @@ function Page() {
                       Needs Attention
                     </span>
                     <p className="mt-1 text-2xl font-bold text-amber-700">
-                      {(coverageData.total_curriculum_skills ?? 4) -
-                        (coverageData.fully_covered_skills ?? 2)}{" "}
+                      {coverageData.total_curriculum_skills != null &&
+                      coverageData.fully_covered_skills != null
+                        ? coverageData.total_curriculum_skills - coverageData.fully_covered_skills
+                        : "—"}{" "}
                       Skills
                     </p>
                     <p className="text-xs text-ink-muted mt-0.5">
@@ -805,7 +820,9 @@ function Page() {
                     <span className="text-xs font-semibold text-ink-muted uppercase">
                       Active Curriculum Nodes
                     </span>
-                    <p className="mt-1 text-2xl font-bold text-secondary">16 Nodes</p>
+                    <p className="mt-1 text-2xl font-bold text-secondary">
+                      {seedFallbackEnabled() ? "16 Nodes" : "—"}
+                    </p>
                     <p className="text-xs text-ink-muted mt-0.5">National Standards Aligned</p>
                   </div>
                 </div>
@@ -892,10 +909,11 @@ function Page() {
                           </td>
                           <td className="p-3.5">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${row.coverage_pct === 100
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                                }`}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                row.coverage_pct === 100
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
                             >
                               {row.coverage_pct === 100 ? "✓ Covered" : "Needs Resource"}
                             </span>
@@ -916,7 +934,9 @@ function Page() {
       )}
 
       {/* Segmented View Tab 2: Prerequisite Flow Dependency Studio */}
-      {activeTab === "prerequisites" && (
+      {/* Prerequisite flow below is hardcoded sample mastery (no API yet). */}
+      {activeTab === "prerequisites" && !seedFallbackEnabled() && <DemoOnlyNotice />}
+      {activeTab === "prerequisites" && seedFallbackEnabled() && (
         <div className="space-y-6">
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
@@ -925,7 +945,8 @@ function Page() {
                   Curriculum Prerequisite & Dependency Flow
                 </h2>
                 <p className="mt-1 text-xs text-ink-muted">
-                  Visual mastery hierarchy mapping foundational concepts to advanced mathematical models and trade skills.
+                  Visual mastery hierarchy mapping foundational concepts to advanced mathematical
+                  models and trade skills.
                 </p>
               </div>
               <span className="text-xs font-bold text-secondary bg-secondary/10 px-3 py-1 rounded-full border border-secondary/20">
@@ -995,12 +1016,13 @@ function Page() {
                       </h4>
                     </div>
                     <span
-                      className={`self-start sm:self-auto px-2.5 py-0.5 rounded-full text-xs font-bold border ${stage.mastery >= 85
-                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                        : stage.mastery >= 75
-                          ? "bg-teal-100 text-teal-800 border-teal-300"
-                          : "bg-amber-100 text-amber-800 border-amber-300"
-                        }`}
+                      className={`self-start sm:self-auto px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                        stage.mastery >= 85
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                          : stage.mastery >= 75
+                            ? "bg-teal-100 text-teal-800 border-teal-300"
+                            : "bg-amber-100 text-amber-800 border-amber-300"
+                      }`}
                     >
                       {stage.status} · {stage.mastery}% Cohort Mastery
                     </span>
@@ -1028,12 +1050,13 @@ function Page() {
                     </div>
                     <div className="h-2 w-full bg-border rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${stage.mastery >= 85
-                          ? "bg-emerald-600"
-                          : stage.mastery >= 75
-                            ? "bg-secondary"
-                            : "bg-amber-500"
-                          }`}
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          stage.mastery >= 85
+                            ? "bg-emerald-600"
+                            : stage.mastery >= 75
+                              ? "bg-secondary"
+                              : "bg-amber-500"
+                        }`}
                         style={{ width: `${stage.mastery}%` }}
                       />
                     </div>

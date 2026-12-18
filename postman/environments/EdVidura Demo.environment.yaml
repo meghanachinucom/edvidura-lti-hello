@@ -1,0 +1,54 @@
+name: EdVidura Demo
+values:
+  - key: base_url
+    value: 'https://edvidura-demo-app-production.up.railway.app'
+    enabled: true
+    type: default
+  - key: baseUrl
+    value: 'https://edvidura-demo-app-production.up.railway.app'
+    enabled: true
+    type: default
+  - key: access_token
+    value: ''
+    enabled: true
+    type: secret
+  - key: bearerToken
+    value: ''
+    enabled: true
+    type: secret
+  - key: refresh_token
+    value: ''
+    enabled: true
+    type: secret
+  - key: exchange_code
+    value: ''
+    enabled: true
+    type: secret
+  - key: user_id
+    value: ''
+    enabled: true
+    type: default
+  - key: tenant_id
+    value: ''
+    enabled: true
+    type: default
+  - key: class_id
+    value: ''
+    enabled: true
+    type: default
+  - key: course_id
+    value: ''
+    enabled: true
+    type: default
+  - key: lesson_id
+    value: ''
+    enabled: true
+    type: default
+  - key: manual_id
+    value: ''
+    enabled: true
+    type: default
+  - key: file_id
+    value: ''
+    enabled: true
+    type: default

@@ -21,7 +21,7 @@ export function BottomSheet({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 tablet:items-center tablet:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-teal-950/50 tablet:items-center tablet:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -29,10 +29,10 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="max-h-[85vh] w-full overflow-y-auto rounded-t-surface bg-surface-raised p-4 tablet:max-w-lg tablet:rounded-surface"
+        className="max-h-[85vh] w-full overflow-y-auto rounded-t-panel bg-surface-raised p-5 shadow-raised tablet:max-w-lg tablet:rounded-panel"
       >
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id={id} className="min-w-0 font-heading text-[22px] text-ink">
+          <h2 id={id} className="min-w-0 font-heading text-[22px] font-bold tracking-tight text-ink">
             {title}
           </h2>
           <button

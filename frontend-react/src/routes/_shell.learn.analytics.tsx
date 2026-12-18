@@ -1,16 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Award,
-  CheckCircle2,
-  ShieldCheck,
-  RefreshCw,
-  Briefcase,
-  Target,
-  ArrowRight,
-  Sparkles,
-  Compass,
-} from "lucide-react";
+import { Award, CheckCircle2, RefreshCw, Briefcase, Target, ArrowRight } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
@@ -26,9 +16,13 @@ import { formatIST } from "@/lib/time";
 import { PercentageBar } from "@/components/shared/PercentageBar";
 import { LearnerFocusAnalytics } from "@/components/learner/LearnerFocusAnalytics";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
 import { VerifiableCredentialCard } from "@/components/enterprise/VerifiableCredentialCard";
 import { AcademicCreditCard } from "@/components/enterprise/AcademicCreditCard";
 import { SkillBenchmarkWidget } from "@/components/enterprise/SkillBenchmarkWidget";
+import { EnterpriseChrome } from "@/components/shared/EnterpriseChrome";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-12 My analytics and Learner Skills Passport Hub.
 export const Route = createFileRoute("/_shell/learn/analytics")({
@@ -55,7 +49,11 @@ const columns: Column<Attempt>[] = [
     header: t("LR-03.colType"),
     cell: (a) => t(a.kind === "graded" ? "LR-03.typeGraded" : "LR-03.typePractice"),
   },
-  { key: "score", header: t("LR-03.colScore"), cell: (a) => t("shared.scoreOf", { n: a.score }) },
+  {
+    key: "score",
+    header: t("LR-03.colScore"),
+    cell: (a) => t("shared.scoreOf", { n: a.score, outOf: a.outOf }),
+  },
   {
     key: "moodle",
     header: t("LR-03.colMoodle"),
@@ -68,14 +66,25 @@ function Page() {
     "attempts",
   );
   const m = mockState.analytics;
-  const rows =
+  const [remoteAttempts, setRemoteAttempts] = useState<Attempt[] | null>(null);
+  const [completedLessonCount, setCompletedLessonCount] = useState<number | null>(null);
+  const [totalLessonCount, setTotalLessonCount] = useState<number | null>(null);
+  const seedRows =
     m.attempts === "empty"
       ? []
       : [...myAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
-  const done = lessons.filter((l) => l.markedDone).length;
+  const rows =
+    remoteAttempts !== null
+      ? [...remoteAttempts].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+      : seedFallbackEnabled()
+        ? seedRows
+        : [];
+  const done =
+    completedLessonCount ??
+    (seedFallbackEnabled() ? lessons.filter((l) => l.markedDone).length : 0);
   const pct = (a: Attempt) => (a.score / a.outOf) * 100;
   const avg = rows.length ? Math.round(rows.reduce((x, a) => x + pct(a), 0) / rows.length) : 0;
-  const best = rows.reduce((x, a) => Math.max(x, a.score), 0);
+  const bestAttempt = rows.reduce<Attempt | null>((x, a) => (!x || pct(a) > pct(x) ? a : x), null);
   const below = rows.filter((a) => pct(a) < m.passMark).length;
 
   // Passport state
@@ -83,10 +92,40 @@ function Page() {
   const [catData, setCatData] = useState<any>(null);
   const [passportLoading, setPassportLoading] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get<{ attempts: BackendAttemptCard[] }>("/api/v1/app/attempts"),
+      api
+        .get<{ percent?: number; completed?: number; total?: number }>("/api/v1/app/progress")
+        .catch(() => null),
+    ])
+      .then(([attemptsRes, progressRes]) => {
+        if (!active) return;
+        setRemoteAttempts(
+          adaptAttempts(Array.isArray(attemptsRes?.attempts) ? attemptsRes.attempts : []),
+        );
+        if (progressRes && typeof (progressRes as any).completed === "number") {
+          setCompletedLessonCount((progressRes as any).completed);
+          if (typeof (progressRes as any).total === "number")
+            setTotalLessonCount((progressRes as any).total);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRemoteAttempts(seedFallbackEnabled() ? null : []);
+          if (!seedFallbackEnabled()) setCompletedLessonCount(0);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadPassport = () => {
     setPassportLoading(true);
     Promise.all([
-      api.get("/api/v1/app/learner/passport?subject=6").catch(() => null),
+      api.get("/api/v1/app/learner/passport").catch(() => null),
       api.get("/api/v1/app/skills-passport").catch(() => null),
       api.get("/api/v1/app/cat").catch(() => null),
     ]).then(([ledgerPass, pass, cat]: any[]) => {
@@ -103,12 +142,24 @@ function Page() {
   }, [activeTab]);
 
   const stats = [
-    { label: s("lessonsDone"), value: s("lessonsValue", { n: done, total: lessons.length }) },
+    {
+      label: s("lessonsDone"),
+      value: s("lessonsValue", {
+        n: done,
+        total: totalLessonCount ?? (seedFallbackEnabled() ? lessons.length : 0),
+      }),
+    },
     ...(rows.length
       ? [
           { label: s("attempts"), value: String(rows.length) },
           { label: s("average"), value: `${avg}%` },
-          { label: s("best"), value: t("shared.scoreOf", { n: best }) },
+          {
+            label: s("best"),
+            value: t("shared.scoreOf", {
+              n: bestAttempt?.score ?? 0,
+              outOf: bestAttempt?.outOf ?? 0,
+            }),
+          },
           { label: s("belowPass"), value: String(below) },
         ]
       : []),
@@ -122,11 +173,11 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
           titleKey="pages.learnAnalytics"
-          context="Longitudinal performance metrics, learning engagement, verified credentials, and competency analytics."
+          context="Attempt history, credentials, and study goals from your learning record."
         />
         <div className="flex items-center gap-2">
           <PillTabs items={tabItems} active={activeTab} label="Analytics Navigation" />
@@ -136,45 +187,59 @@ function Page() {
       {activeTab === "attempts" && (
         <>
           <p className="max-w-reading text-ink">{s("lead")}</p>
-          <LearnerFocusAnalytics />
+          {/* Static seed focus data — no focus-time API yet. */}
+          {seedFallbackEnabled() && <LearnerFocusAnalytics />}
 
-          <section aria-label={s("summary")}>
-            <dl className="grid grid-cols-2 gap-4 tablet:flex tablet:flex-wrap tablet:gap-10">
-              {stats.map((x) => (
-                <div key={x.label} className="kpi-figure tablet:min-w-36">
-                  <dt className="text-sm text-ink-muted">{x.label}</dt>
-                  <dd>
-                    <CountUp value={x.value} />
-                  </dd>
-                  {x.value.endsWith("%") && (
-                    <div className="mt-2">
-                      <PercentageBar value={Number.parseFloat(x.value)} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </dl>
-            {rows.length > 0 && <p className="mt-3 text-ink">{s("passMark", { n: m.passMark })}</p>}
+          <section aria-label={s("summary")} className={DESIGN_PRESETS.kpiGrid}>
+            {stats.map((x) => (
+              <article key={x.label} className={DESIGN_PRESETS.kpiCard}>
+                <p className="text-sm text-ink-muted">{x.label}</p>
+                <p className="mt-1">
+                  <CountUp value={x.value} />
+                </p>
+                {x.value.endsWith("%") && (
+                  <div className="mt-2">
+                    <PercentageBar value={Number.parseFloat(x.value)} />
+                  </div>
+                )}
+              </article>
+            ))}
           </section>
+          {rows.length > 0 && <p className="text-ink">{s("passMark", { n: m.passMark })}</p>}
 
-          {rows.length > 0 && (
-            <BarChartTable
-              title={s("recent")}
-              summary={s("passMark", { n: m.passMark })}
-              rows={[...rows]
-                .reverse()
-                .map((a) => ({ label: quizTitle(a.quizId), value: Math.round(pct(a)) }))}
-              colLabel={t("LR-03.colQuiz")}
-              valueLabel={t("LR-03.colScore")}
-              format={(v) => `${v}%`}
-              percentage
+          {rows.length > 0 ? (
+            <>
+              <BarChartTable
+                title={s("recent")}
+                summary={s("passMark", { n: m.passMark })}
+                rows={[...rows]
+                  .reverse()
+                  .map((a) => ({ label: quizTitle(a.quizId), value: Math.round(pct(a)) }))}
+                colLabel={t("LR-03.colQuiz")}
+                valueLabel={t("LR-03.colScore")}
+                format={(v) => `${v}%`}
+                percentage
+              />
+              <DataTable caption={s("recent")} columns={columns} rows={rows} rowKey={(a) => a.id} />
+            </>
+          ) : (
+            <EmptyState
+              title="No attempts yet"
+              help="Take a practice or graded quiz to see scores and trends here."
+              action={
+                <Link to="/quiz" className={DESIGN_PRESETS.btnPrimary}>
+                  {s("takeQuiz")}
+                </Link>
+              }
             />
           )}
 
           <div className="flex flex-col gap-2 tablet:flex-row tablet:flex-wrap tablet:items-center tablet:gap-4">
-            <Link to="/quiz" className="btn-primary">
-              {s("takeQuiz")}
-            </Link>
+            {rows.length > 0 && (
+              <Link to="/quiz" className={DESIGN_PRESETS.btnPrimary}>
+                {s("takeQuiz")}
+              </Link>
+            )}
             <Link to="/learn/gap" className="inline-flex min-h-11 items-center text-ink underline">
               {s("plan")}
             </Link>
@@ -196,14 +261,15 @@ function Page() {
 
       {activeTab === "passport" && (
         <div className="space-y-6">
-          {/* Enterprise Suite: Verifiable Credentials & Carnegie Credit Ledger */}
-          <VerifiableCredentialCard
-            userId="6"
-            studentName="Alice Nguyen"
-            courseName="Class 8 Mathematics"
-          />
-          <AcademicCreditCard userId="6" />
-          <SkillBenchmarkWidget userId="6" />
+          <EnterpriseChrome label="Credentials & credit ledger">
+            <VerifiableCredentialCard
+              userId="6"
+              studentName="Alice Nguyen"
+              courseName="Class 8 Mathematics"
+            />
+            <AcademicCreditCard userId="6" />
+            <SkillBenchmarkWidget userId="6" />
+          </EnterpriseChrome>
 
           <div className="rounded-surface border border-border bg-surface p-6 shadow-sm">
             <div className="flex items-center justify-between">
@@ -230,34 +296,40 @@ function Page() {
             {passportLoading && !passportData ? (
               <p className="mt-4 text-sm text-ink-muted">Loading your skills credentials...</p>
             ) : (
-              <div className="mt-6 grid gap-4 tablet:grid-cols-3">
-                <div className="rounded-surface border border-border p-4 bg-surface">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Verified Competencies
+              <div className={`mt-6 ${DESIGN_PRESETS.kpiGrid}`}>
+                <article className={DESIGN_PRESETS.kpiCard}>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Verified competencies
                   </span>
                   <p className="mt-2 text-2xl font-bold text-ink">
-                    {catData?.competencies?.length ?? 8}
+                    {catData?.competencies?.length != null
+                      ? catData.competencies.length
+                      : passportData
+                        ? "—"
+                        : "—"}
                   </p>
-                  <p className="text-xs text-ink-muted mt-1">Industrial benchmark certified</p>
-                </div>
-                <div className="rounded-surface border border-border p-4 bg-surface">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Passport Status
+                  <p className="mt-1 text-xs text-ink-muted">From passport / CAT when available</p>
+                </article>
+                <article className={DESIGN_PRESETS.kpiCard}>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Passport status
                   </span>
-                  <p className="mt-2 text-2xl font-bold text-success">Active & Compliant</p>
-                  <p className="text-xs text-ink-muted mt-1">Tamper-proof verifiable credential</p>
-                </div>
-                <div className="rounded-surface border border-border p-4 bg-surface">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Remediation Required
+                  <p className="mt-2 text-2xl font-bold text-ink">
+                    {passportData ? "Loaded" : "—"}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-muted">Credential payload from API</p>
+                </article>
+                <article className={DESIGN_PRESETS.kpiCard}>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Below pass mark
                   </span>
-                  <p className="mt-2 text-2xl font-bold text-secondary">{below} Topics</p>
-                  <p className="text-xs text-ink-muted mt-1">
+                  <p className="mt-2 text-2xl font-bold text-ink">{below}</p>
+                  <p className="mt-1 text-xs text-ink-muted">
                     <Link to="/learn/gap" className="underline">
-                      View personalized study plan
+                      View study plan
                     </Link>
                   </p>
-                </div>
+                </article>
               </div>
             )}
           </div>
@@ -339,7 +411,7 @@ function Page() {
         <div className="space-y-6">
           <div className="rounded-surface border border-border bg-surface p-6 shadow-sm">
             <div className="flex items-center gap-2">
-              <Briefcase size={22} className="text-amber-600" />
+              <Briefcase size={22} className="text-amber-700" />
               <h2 className="font-heading text-xl font-bold text-ink">
                 Workforce Apprenticeship & Dual Training Log
               </h2>
@@ -412,7 +484,7 @@ function Page() {
                     </span>
                   </div>
                   <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${m.status === "Signed Off" ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"}`}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${m.status === "Signed Off" ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-700"}`}
                   >
                     {m.status}
                   </span>
@@ -440,7 +512,7 @@ function Page() {
             <div className="mt-6 grid gap-4 tablet:grid-cols-2">
               <div className="rounded-surface border border-border p-5 bg-surface space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">
                     Goal 1 · Weekly Target
                   </span>
                   <span className="text-xs font-bold text-ink">80% Done</span>

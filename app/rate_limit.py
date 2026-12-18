@@ -12,6 +12,9 @@ from starlette.responses import JSONResponse, Response
 
 logger = logging.getLogger("edvidura.ratelimit")
 
+# In-process fallback store is pruned once it tracks more distinct keys than this.
+_LOCAL_KEY_CAP = 10_000
+
 # path prefix -> (max_requests, window_seconds)
 # Longer prefixes listed before shorter ones so coach/quiz beat /api/v1/.
 DEFAULT_LIMITS: list[tuple[str, int, int]] = [
@@ -21,6 +24,10 @@ DEFAULT_LIMITS: list[tuple[str, int, int]] = [
     ("/onboard", 40, 60),
     ("/sales", 60, 60),
     ("/ops/login", 20, 60),
+    # Credential-guessing surfaces on the JSON API (default /api/v1/ cap is too loose).
+    ("/api/v1/ops/login", 10, 60),
+    ("/api/v1/auth/exchange", 20, 60),
+    ("/api/v1/auth/demo-launch", 20, 60),
     ("/auth/login", 30, 60),
     ("/auth/callback", 30, 60),
     ("/admin/", 60, 60),
@@ -135,6 +142,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 pass
 
         with self._lock:
+            if len(self._local) > _LOCAL_KEY_CAP:
+                self._prune_local(now)
             stamps = [t for t in self._local[key] if now - t < window]
             if len(stamps) >= max_req:
                 self._local[key] = stamps
@@ -142,3 +151,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             stamps.append(now)
             self._local[key] = stamps
             return True
+
+    def _prune_local(self, now: float) -> None:
+        """Bound in-process memory: drop keys idle for longer than any window."""
+        horizon = max(w for _, _, w in self.limits)
+        for k in [k for k, v in self._local.items() if not v or now - v[-1] >= horizon]:
+            del self._local[k]

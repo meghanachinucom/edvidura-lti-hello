@@ -11,6 +11,9 @@ import { DraftBadge } from "@/components/teacher/DraftBadge";
 import { draftLessonText } from "@/data/aiDrafts";
 import { ebooks } from "@/data/ebooks";
 import { mockState } from "@/data/mockState";
+import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-08 AI Author. Never auto-applies; Apply publishes only when "Publish now" is ticked.
 export const Route = createFileRoute("/_shell/teacher/ai/author")({
@@ -46,10 +49,49 @@ function Page() {
   const [msg, setMsg] = useState<Msg>(null);
   const hasDraft = body.trim().length > 0;
 
-  const write = () => {
+  const apiMode = (): "lesson" | "mcq" | "explanation" | "summary" => {
+    if (mode === "mcq") return "mcq";
+    if (mode === "chapter" || mode.startsWith("v-")) return "summary";
+    return "lesson";
+  };
+
+  const write = async () => {
     setDrafting(true);
     setNone(false);
     setMsg(null);
+    const draftPrompt =
+      prompt.trim() || title.trim() || "Draft a short grounded lesson for Class 8 algebra.";
+    try {
+      const resp = await api.post<{
+        draft_md?: string;
+        title?: string;
+        answer?: string;
+        refusal_reason?: string;
+      }>("/api/v1/app/ai/author", {
+        prompt: draftPrompt,
+        mode: apiMode(),
+        course_title: title.trim() || "Teacher authoring",
+        source_chunks: sources.map((src) => ({ title: src, body: src, kind: "sme" })),
+      });
+      const draft = resp?.draft_md || resp?.answer || "";
+      if (resp?.refusal_reason === "no_sources" || !draft.trim()) {
+        setNone(true);
+        setDrafting(false);
+        return;
+      }
+      if (!title.trim() && resp?.title) setTitle(resp.title);
+      else if (!title.trim()) setTitle(draftLessonText.title);
+      setBody(draft);
+      setDrafting(false);
+      return;
+    } catch (err) {
+      console.warn("Backend AI author unavailable:", err);
+      if (!seedFallbackEnabled()) {
+        setDrafting(false);
+        setMsg("saveError");
+        return;
+      }
+    }
     setTimeout(() => {
       setDrafting(false);
       if (m.result === "none") {
@@ -62,9 +104,27 @@ function Page() {
       );
     }, m.draftingMs);
   };
-  const save = () => {
+
+  const save = async () => {
     setSaving(true);
     setMsg(null);
+    try {
+      await api.post("/api/v1/app/lessons", {
+        title: title.trim() || "AI authored draft",
+        body_md: body,
+        status: publish ? "published" : "draft",
+      });
+      setSaving(false);
+      setMsg(publish ? "appliedPublished" : "saved");
+      return;
+    } catch (err) {
+      console.warn("Backend lesson save failed:", err);
+      if (!seedFallbackEnabled()) {
+        setSaving(false);
+        setMsg("saveError");
+        return;
+      }
+    }
     setTimeout(() => {
       setSaving(false);
       setMsg(m.save === "error" ? "saveError" : "saved");
@@ -72,7 +132,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <PageHeading text={s("title")} />
       <div className="studio-grid">
         <div className="space-y-4">
@@ -201,7 +261,8 @@ function Page() {
         >
           {saving ? s("saving") : s("save")}
         </button>
-        {hasDraft && (
+        {/* "Apply" has no API; demo/review builds only. */}
+        {hasDraft && seedFallbackEnabled() && (
           <button
             type="button"
             className="btn-secondary flex-1 tablet:flex-none"

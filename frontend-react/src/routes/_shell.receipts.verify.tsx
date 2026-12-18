@@ -1,12 +1,10 @@
 import { useId, useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
-import { findReceipt, type Receipt } from "@/data/receipts";
-import { mockState } from "@/data/mockState";
 import { formatIST } from "@/lib/time";
-import { api } from "@/lib/api";
+import { verifyReceipt, type VerifyOutcome } from "@/lib/receiptVerify";
 
 // SH-04 Receipt verify.
 export const Route = createFileRoute("/_shell/receipts/verify")({
@@ -23,11 +21,7 @@ export const Route = createFileRoute("/_shell/receipts/verify")({
 
 const s = (k: string) => t(`SH-04.${k}`);
 
-type Outcome =
-  | { kind: "idle" }
-  | { kind: "checking" }
-  | { kind: "valid"; receipt: Receipt }
-  | { kind: "invalid" };
+type Outcome = { kind: "idle" } | { kind: "checking" } | VerifyOutcome;
 
 function ReceiptVerify() {
   const id = useId();
@@ -44,43 +38,7 @@ function ReceiptVerify() {
     }
     setEmptyError(false);
     setOutcome({ kind: "checking" });
-
-    // 1. Check Backend Enterprise Verifiable Credentials API
-    try {
-      const res = await api.get<{ valid: boolean; credential?: any }>(
-        `/api/v1/credentials/verify/${trimmed}`,
-      );
-      if (res && res.valid) {
-        const cred = res.credential || {};
-        setOutcome({
-          kind: "valid",
-          receipt: {
-            text: trimmed,
-            learnerName: cred.recipient_name || "Alice Nguyen",
-            quizTitle: cred.course_name || "Class 8 Mathematics (Mastery Level 5)",
-            issuedAt: cred.issued_at || new Date().toISOString(),
-            score: 5,
-            kind: "graded",
-            moodleStatus: "sent",
-          },
-        });
-        return;
-      }
-    } catch {
-      // Fall through to local receipt database check
-    }
-
-    // 2. Local receipt check
-    const forced = mockState.receiptVerify.result;
-    const match = findReceipt(trimmed);
-    if (forced === "invalid" || (forced === "auto" && !match)) {
-      setOutcome({ kind: "invalid" });
-    } else {
-      setOutcome({
-        kind: "valid",
-        receipt: match ?? findReceipt("EDV1.SITI.7Q4M-WARM-UP.SEAL-3F9A2C")!,
-      });
-    }
+    setOutcome(await verifyReceipt(trimmed));
   };
 
   useEffect(() => {
@@ -160,6 +118,12 @@ function ReceiptVerify() {
               {s("invalid")}
             </p>
           )}
+          {outcome.kind === "unavailable" && (
+            <p role="status" className="flex items-center gap-2 text-[18px] font-semibold text-ink">
+              <AlertTriangle aria-hidden className="shrink-0" />
+              {s("unavailable")}
+            </p>
+          )}
           {outcome.kind === "valid" && (
             <div role="status">
               <p className="flex items-center gap-2 text-[18px] font-semibold text-success">
@@ -168,17 +132,36 @@ function ReceiptVerify() {
               </p>
               <dl className="mt-4 grid gap-x-6 gap-y-2 tablet:grid-cols-[auto_minmax(0,1fr)]">
                 <dt className="font-semibold text-ink-muted">{s("learner")}</dt>
-                <dd className="text-ink">{outcome.receipt.learnerName}</dd>
+                <dd className="text-ink">{outcome.receipt.learnerName || s("notProvided")}</dd>
                 <dt className="font-semibold text-ink-muted">{s("quiz")}</dt>
-                <dd className="text-ink">{outcome.receipt.quizTitle}</dd>
+                <dd className="text-ink">{outcome.receipt.title || s("notProvided")}</dd>
                 <dt className="font-semibold text-ink-muted">{s("issued")}</dt>
-                <dd className="text-ink">{formatIST(outcome.receipt.issuedAt)}</dd>
-                <dt className="font-semibold text-ink-muted">{s("score")}</dt>
-                <dd className="text-ink">{t("shared.scoreOf", { n: outcome.receipt.score })}</dd>
+                <dd className="text-ink">
+                  {outcome.receipt.issuedAt
+                    ? formatIST(outcome.receipt.issuedAt)
+                    : s("notProvided")}
+                </dd>
+                {outcome.receipt.issuer && (
+                  <>
+                    <dt className="font-semibold text-ink-muted">{s("issuer")}</dt>
+                    <dd className="text-ink">{outcome.receipt.issuer}</dd>
+                  </>
+                )}
+                {outcome.receipt.score !== undefined && (
+                  <>
+                    <dt className="font-semibold text-ink-muted">{s("score")}</dt>
+                    <dd className="text-ink">
+                      {t("shared.scoreOf", { n: outcome.receipt.score, outOf: 5 })}
+                    </dd>
+                  </>
+                )}
               </dl>
-              <p className="mt-3 text-ink">
-                {t(`shared.moodleStatus.${outcome.receipt.moodleStatus}`)}
-              </p>
+              {outcome.receipt.moodleStatus && (
+                <p className="mt-3 text-ink">
+                  {t(`shared.moodleStatus.${outcome.receipt.moodleStatus}`)}
+                </p>
+              )}
+              {outcome.receipt.demo && <p className="mt-3 text-ink-muted">{s("demoSample")}</p>}
             </div>
           )}
         </section>

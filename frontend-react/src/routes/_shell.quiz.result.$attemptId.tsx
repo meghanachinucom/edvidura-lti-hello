@@ -11,12 +11,14 @@ import { PercentageBar } from "@/components/shared/PercentageBar";
 import { LoopStepper } from "@/components/shared/LoopStepper";
 import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { myAttempts, type Attempt } from "@/data/attempts";
-import { attemptAnswers } from "@/data/attemptAnswers";
+import { answersFor } from "@/data/attemptAnswers";
 import { quizTitle } from "@/data/quiz";
 import { mockState } from "@/data/mockState";
 import { downloadBlob } from "@/lib/download";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { adaptAttempts, type BackendAttemptCard } from "@/lib/adapters";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // LR-06 Quiz result.
 export const Route = createFileRoute("/_shell/quiz/result/$attemptId")({
@@ -69,25 +71,27 @@ function Page() {
           }
         }
       } catch (err) {
-        console.warn("Attempts fetch fallback:", err);
+        console.warn("Attempts fetch failed:", err);
       }
 
       if (active) {
-        const fallback = myAttempts.find((a) => a.id === attemptId);
-        if (fallback) {
-          setAttempt(fallback);
-        } else if (attemptAnswers[attemptId]) {
-          // If just submitted and answers exist in memory
+        const held = answersFor(attemptId);
+        if (held) {
+          // Just-submitted attempt still held in session memory
           setAttempt({
             id: attemptId,
             personId: "p-learner",
-            quizId: "qz-checkpoint",
+            quizId: seedFallbackEnabled() ? "qz-checkpoint" : "Quiz attempt",
             kind: "graded",
-            score: attemptAnswers[attemptId]?.filter((r) => r.correct).length ?? 0,
-            outOf: 5,
+            score: held.filter((r) => r.correct).length,
+            outOf: Math.max(held.length, 1),
             moodleStatus: "waiting",
             submittedAt: new Date().toISOString(),
           });
+        } else if (seedFallbackEnabled()) {
+          setAttempt(myAttempts.find((a) => a.id === attemptId) ?? null);
+        } else {
+          setAttempt(null);
         }
         setLoading(false);
       }
@@ -100,7 +104,7 @@ function Page() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-content px-4 py-8">
+      <div className={DESIGN_PRESETS.pageContainer}>
         <LoadingSkeleton count={4} />
       </div>
     );
@@ -112,9 +116,10 @@ function Page() {
 }
 
 // M3: the four gradebook lines, switched by live AGS or on-page prototype control.
-type GradebookState = "sent" | "practice" | "error" | "unavailable";
+type GradebookState = "sent" | "pending" | "practice" | "error" | "unavailable";
 const GB_VARIANT: Record<GradebookState, "success" | "warning" | "info"> = {
   sent: "success",
+  pending: "info",
   practice: "info",
   error: "warning",
   unavailable: "warning",
@@ -123,13 +128,17 @@ const GB_ORDER: GradebookState[] = ["sent", "practice", "error", "unavailable"];
 
 function Result({ attempt }: { attempt: Attempt }) {
   const m = mockState.quiz;
-  const rows = (attemptAnswers[attempt.id] ?? []).map((r) =>
+  const rows = (answersFor(attempt.id) ?? []).map((r) =>
     m.resultNoMisses ? { ...r, given: r.correctAnswer, correct: true } : r,
   );
   const score = attempt.score ?? rows.filter((r) => r.correct).length;
   const scoreTail = s("score", { n: "" });
   const missed = rows.some((r) => !r.correct);
-  const [gb, setGb] = useState<GradebookState>(attempt.kind === "practice" ? "practice" : "sent");
+  // Graded attempts stay "pending" until the AGS status endpoint confirms a send.
+  const [gb, setGb] = useState<GradebookState>(
+    attempt.kind === "practice" ? "practice" : "pending",
+  );
+  const [receiptError, setReceiptError] = useState(false);
   const [agsDetails, setAgsDetails] = useState<AgsStatusResponse | null>(null);
 
   useEffect(() => {
@@ -148,7 +157,7 @@ function Result({ attempt }: { attempt: Attempt }) {
           } else if (ags.status === "failed" || ags.grade_error) {
             setGb("error");
           } else if (ags.status === "pending") {
-            setGb("sent"); // Queued in background
+            setGb("pending");
           }
         }
       } catch (err) {
@@ -165,7 +174,7 @@ function Result({ attempt }: { attempt: Attempt }) {
   const scorePercent = Math.round((score / maxScore) * 100);
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div>
         <PageHeading text={s("title")} context={quizTitle(attempt.quizId)} />
         <p className="mt-4 font-heading text-[28px] font-extrabold leading-tight text-metric">
@@ -191,16 +200,23 @@ function Result({ attempt }: { attempt: Attempt }) {
         )}
       </StatusBanner>
 
-      <div className="max-w-reading">
-        <p className="block font-semibold text-ink">{s("gb.label")}</p>
-        <div className="mt-2 overflow-x-auto">
-          <PillTabs
-            label={s("gb.label")}
-            active={gb}
-            items={GB_ORDER.map((g) => ({ id: g, label: s(`gb.${g}`), onSelect: () => setGb(g) }))}
-          />
+      {/* Prototype control to preview each gradebook state; never in production. */}
+      {seedFallbackEnabled() && (
+        <div className="max-w-reading">
+          <p className="block font-semibold text-ink">{s("gb.label")}</p>
+          <div className="mt-2 overflow-x-auto">
+            <PillTabs
+              label={s("gb.label")}
+              active={gb}
+              items={GB_ORDER.map((g) => ({
+                id: g,
+                label: s(`gb.${g}`),
+                onSelect: () => setGb(g),
+              }))}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       <section aria-labelledby="breakdown">
         <h2 id="breakdown" className="font-heading text-[22px] text-ink">
@@ -252,20 +268,19 @@ function Result({ attempt }: { attempt: Attempt }) {
         )}
       </section>
 
-      <section aria-labelledby="next-steps" className="space-y-4">
-        <h2 id="next-steps" className="font-heading text-[22px] text-ink">
+      <section aria-labelledby="next-steps" className={`${DESIGN_PRESETS.card} space-y-4`}>
+        <h2 id="next-steps" className="font-heading text-xl font-extrabold text-ink">
           {s("nextSteps")}
         </h2>
-        {missed && <LoopStepper current={1} />}
-        {!missed && <p className="text-ink">{s("allRight")}</p>}
-        <div className="flex flex-col gap-3 tablet:flex-row tablet:flex-wrap">
-          <Link to="/active-quizzes" className="btn-primary">
+        {missed ? <LoopStepper current={1} /> : <p className="text-ink-muted">{s("allRight")}</p>}
+        <div className="flex flex-col gap-2 tablet:flex-row tablet:flex-wrap">
+          <Link to={missed ? "/learn/gap" : "/lessons"} className={DESIGN_PRESETS.btnPrimary}>
+            {missed ? s("fullPlan") : "Continue lessons"}
+          </Link>
+          <Link to="/active-quizzes" className={DESIGN_PRESETS.btnSecondary}>
             {s("retryMissed")}
           </Link>
-          <Link to="/learn/gap" className="btn-secondary">
-            {s("fullPlan")}
-          </Link>
-          <Link to="/learn/coach" className="btn-secondary">
+          <Link to="/learn/coach" className={DESIGN_PRESETS.btnSecondary}>
             {s("coach")}
           </Link>
         </div>
@@ -283,6 +298,7 @@ function Result({ attempt }: { attempt: Attempt }) {
           type="button"
           className="btn-secondary mt-3"
           onClick={async () => {
+            setReceiptError(false);
             try {
               const receiptJson = await api.get<Record<string, unknown>>(
                 `/quiz/result/${attempt.id}/receipt.json`,
@@ -294,6 +310,10 @@ function Result({ attempt }: { attempt: Attempt }) {
                 `edvidura-sealed-receipt-${attempt.id}.json`,
               );
             } catch {
+              if (!seedFallbackEnabled()) {
+                setReceiptError(true);
+                return;
+              }
               const receipt = `${quizTitle(attempt.quizId)}\nAttempt ID: ${attempt.id}\n${s("score", { n: score })}\n${rows.map((r) => `Question ${r.questionNo}: ${r.correct ? "Correct" : "Missed"} — ${r.correct ? r.given : `Correct answer: ${r.correctAnswer}`}`).join("\n")}`;
               downloadBlob(
                 new Blob([receipt], { type: "text/plain;charset=utf-8" }),
@@ -304,6 +324,11 @@ function Result({ attempt }: { attempt: Attempt }) {
         >
           {s("download")}
         </button>
+        {receiptError && (
+          <p role="alert" className="mt-2 text-sm text-error">
+            The sealed receipt is unavailable right now. Try again later.
+          </p>
+        )}
       </section>
     </div>
   );

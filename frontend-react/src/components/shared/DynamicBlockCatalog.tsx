@@ -43,7 +43,7 @@ export function DynamicBlockCatalog({
       } catch {
         // Fallback to tenant blocks
         try {
-          const res2 = await api.get<{ blocks: LegoBlock[] }>("/api/v1/blocks");
+          const res2 = await api.get<{ blocks: LegoBlock[] }>("/api/v1/app/blocks");
           if (active && res2 && Array.isArray(res2.blocks)) {
             setBlocks(res2.blocks);
           }

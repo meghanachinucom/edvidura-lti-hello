@@ -1,0 +1,64 @@
+name: API contract
+
+on:
+  push:
+    branches: [main, master, "feature/**"]
+    paths:
+      - "app/**"
+      - "scripts/export_app_openapi.py"
+      - "scripts/generate_postman.py"
+      - "scripts/validate_openapi.py"
+      - "scripts/sync_api_docs.py"
+      - "docs/edvidura-app-api.openapi.json"
+      - "postman/generated/**"
+      - ".github/workflows/api-contract.yml"
+  pull_request:
+    branches: [main, master, "feature/**"]
+    paths:
+      - "app/**"
+      - "scripts/export_app_openapi.py"
+      - "scripts/generate_postman.py"
+      - "scripts/validate_openapi.py"
+      - "scripts/sync_api_docs.py"
+      - "docs/edvidura-app-api.openapi.json"
+      - "postman/generated/**"
+      - ".github/workflows/api-contract.yml"
+
+jobs:
+  openapi:
+    runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: development
+      SESSION_SECRET: ci-session-secret-not-for-prod
+      ADMIN_API_KEY: test-admin-key
+      # Export does not need a live DB; avoid cloud bootstrap noise.
+      DATABASE_URL: postgresql://edvidura_app:edvidura_app@127.0.0.1:5432/edvidura
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Sync OpenAPI + Postman and validate
+        run: python scripts/sync_api_docs.py --live
+
+      - name: Fail on contract drift
+        run: |
+          git add --intent-to-add docs/edvidura-app-api.openapi.json \
+            postman/generated/EdVidura-App-API.postman_collection.json || true
+          if ! git diff --exit-code -- docs/edvidura-app-api.openapi.json \
+              postman/generated/EdVidura-App-API.postman_collection.json; then
+            echo "::error::OpenAPI/Postman artifacts are stale. Run: python scripts/sync_api_docs.py --live"
+            exit 1
+          fi
+
+      - name: OpenAPI uniqueness smoke test
+        run: python -m pytest tests/test_backend_basics.py::test_openapi_has_unique_operations_and_no_removed_aliases -q

@@ -20,7 +20,7 @@ export interface ViduraCitation {
 export interface ViduraAnswer {
   key: string;
   answer: string; // exactly 2 sentences
-  citations: [ViduraCitation, ViduraCitation];
+  citations: ViduraCitation[];
   check: string;
 }
 

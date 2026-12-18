@@ -9,6 +9,8 @@ import { DraftBadge } from "@/components/teacher/DraftBadge";
 import { gradeAssist as g } from "@/data/aiDrafts";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-11 Grade assist. No score, no mark, nothing sent to Moodle, no learner names.
 export const Route = createFileRoute("/_shell/teacher/ai/grade-assist")({
@@ -34,8 +36,10 @@ function Page() {
   const m = mockState.teacher.gradeAssist;
   const [phase, setPhase] = useState<"idle" | "generating" | "generated" | "error">("idle");
   const [feedback, setFeedback] = useState("");
-  const [strengths, setStrengths] = useState<string[]>(g.strengths);
-  const [improvements, setImprovements] = useState<string[]>(g.improvements);
+  const [strengths, setStrengths] = useState<string[]>(seedFallbackEnabled() ? g.strengths : []);
+  const [improvements, setImprovements] = useState<string[]>(
+    seedFallbackEnabled() ? g.improvements : [],
+  );
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -62,7 +66,15 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend essay-grade API unavailable, falling back:", err);
+      console.warn("Backend essay-grade API unavailable:", err);
+      if (!seedFallbackEnabled()) {
+        setPhase("error");
+        return;
+      }
+    }
+    if (!seedFallbackEnabled()) {
+      setPhase("error");
+      return;
     }
     setTimeout(() => {
       if (m.draft === "error") {
@@ -85,7 +97,7 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 pb-28 pt-8 tablet:pb-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex items-center justify-between">
         <PageHeading text={s("title")} />
         <Link to="/teacher/ai" className="text-xs font-semibold text-secondary hover:underline">
@@ -197,7 +209,8 @@ function Page() {
           >
             {s("copy")}
           </button>
-          {phase === "generated" && (
+          {/* Save has no API; demo/review builds only. */}
+          {phase === "generated" && seedFallbackEnabled() && (
             <button
               type="button"
               className="btn-secondary flex-1 tablet:flex-none"

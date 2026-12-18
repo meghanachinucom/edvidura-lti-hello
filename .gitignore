@@ -79,3 +79,5 @@ scratch/chrome_profile_*/
 scratch/
 .vercel
 .env*
+# Tracked fail-closed Vite production flags only (no secrets).
+!frontend-react/.env.production

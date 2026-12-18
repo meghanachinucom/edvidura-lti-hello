@@ -1,12 +1,16 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { XCircle } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatusBanner } from "@/components/shared/StatusBanner";
+import { ErrorAlert } from "@/components/shared/ErrorAlert";
+import { LoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 import { coachShortcuts } from "@/data/coach";
 import { mockState } from "@/data/mockState";
+import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
 // TC-13 Coach shortcuts. Max 6; no per-learner targeting or scheduling.
 export const Route = createFileRoute("/_shell/teacher/coach/shortcuts")({
@@ -43,17 +47,57 @@ function Err({ id, text }: { id: string; text: string }) {
 
 function Page() {
   const id = useId();
-  const [chips, setChips] = useState<Chip[]>(
-    mockState.teacher.shortcuts === "empty" ? [] : coachShortcuts,
-  );
+  const [chips, setChips] = useState<Chip[]>([]);
+  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [msg, setMsg] = useState<null | "limit" | "saved">(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [next, setNext] = useState(1);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get<{ shortcuts?: Chip[] }>("/api/v1/app/coach/shortcuts")
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.shortcuts) ? res.shortcuts : [];
+        if (list.length > 0) {
+          setChips(
+            list.slice(0, MAX).map((c, i) => ({
+              id: String(c.id || `chip-${i}`),
+              label: String(c.label || ""),
+              prompt: String(c.prompt || ""),
+            })),
+          );
+        } else if (seedFallbackEnabled() && mockState.teacher.shortcuts !== "empty") {
+          setChips(coachShortcuts);
+        } else {
+          setChips([]);
+        }
+      })
+      .catch((err: any) => {
+        if (!active) return;
+        if (seedFallbackEnabled() && mockState.teacher.shortcuts !== "empty") {
+          setChips(coachShortcuts);
+        } else {
+          setChips([]);
+          setErrorMsg(err?.message || "Failed to load coach shortcuts.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const update = (cid: string, patch: Partial<Chip>) => {
     setChips(chips.map((c) => (c.id === cid ? { ...c, ...patch } : c)));
     setMsg(null);
+    setErrorMsg(null);
   };
   const add = () => {
     if (chips.length >= MAX) {
@@ -66,7 +110,7 @@ function Page() {
     setEditing(cid);
     setMsg(null);
   };
-  const save = () => {
+  const save = async () => {
     const bad = chips.find((c) => !c.label.trim() || !c.prompt.trim());
     if (bad) {
       setShowErrors(true);
@@ -79,8 +123,39 @@ function Page() {
     }
     setShowErrors(false);
     setEditing(null);
-    setMsg("saved");
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.put<{ shortcuts?: Chip[] }>("/api/v1/app/coach/shortcuts", {
+        items: chips.map((c) => ({ label: c.label.trim(), prompt: c.prompt.trim() })),
+      });
+      const list = Array.isArray(res?.shortcuts) ? res.shortcuts : chips;
+      setChips(
+        list.slice(0, MAX).map((c, i) => ({
+          id: String(c.id || `chip-${i}`),
+          label: String(c.label || ""),
+          prompt: String(c.prompt || ""),
+        })),
+      );
+      setMsg("saved");
+    } catch (err: any) {
+      if (seedFallbackEnabled()) {
+        setMsg("saved");
+      } else {
+        setErrorMsg(err?.message || "Failed to save coach shortcuts.");
+      }
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-reading px-4 py-8">
+        <LoadingSkeleton count={4} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-reading space-y-6 px-4 py-8">
@@ -123,7 +198,7 @@ function Page() {
                       </label>
                       <textarea
                         id={`${id}-${c.id}-p`}
-                        rows={2}
+                        rows={3}
                         value={c.prompt}
                         onChange={(e) => update(c.id, { prompt: e.target.value })}
                         aria-invalid={pErr || undefined}
@@ -132,11 +207,7 @@ function Page() {
                       />
                       {pErr && <Err id={`${id}-${c.id}-pe`} text={s("promptError")} />}
                     </div>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => setEditing(null)}
-                    >
+                    <button type="button" className="btn-secondary" onClick={() => setEditing(null)}>
                       {s("done")}
                     </button>
                   </div>
@@ -184,13 +255,14 @@ function Page() {
       {showErrors && <StatusBanner variant="error">{s("fixErrors")}</StatusBanner>}
       {msg === "limit" && <StatusBanner variant="warning">{s("limit")}</StatusBanner>}
       {msg === "saved" && <StatusBanner variant="success">{s("saved")}</StatusBanner>}
+      {errorMsg && <ErrorAlert message={errorMsg} />}
 
       <div className="flex flex-col gap-2 tablet:flex-row">
         <button type="button" className="btn-secondary" onClick={add}>
           {s("add")}
         </button>
-        <button type="button" className="btn-primary" onClick={save}>
-          {s("save")}
+        <button type="button" className="btn-primary" onClick={save} disabled={saving}>
+          {saving ? "Saving…" : s("save")}
         </button>
       </div>
     </div>

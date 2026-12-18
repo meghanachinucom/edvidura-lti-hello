@@ -9,10 +9,18 @@ services:
         value: 3.11.9
       - key: NODE_VERSION
         value: 20.18.0
+      # demo is production-like: set strong SESSION_SECRET / ADMIN_API_KEY /
+      # LTI_PRIVATE_KEY_PEM / APP_BASE_URL=https://… in the Render dashboard.
       - key: ENVIRONMENT
         value: demo
       - key: RUN_MIGRATIONS
         value: "1"
+      - key: REQUIRE_SCHEMA_READY
+        value: "1"
+      - key: SME_PUBLIC_ENABLED
+        value: "0"
+      - key: DEMO_PUBLIC_LANDING
+        value: "0"
       - key: DATABASE_URL
         fromDatabase:
           name: edvidura-db

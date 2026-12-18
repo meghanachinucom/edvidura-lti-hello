@@ -33,6 +33,8 @@ import type { Ebook } from "@/data/ebooks";
 import { mockState } from "@/data/mockState";
 import { useRole } from "@/components/shell/RoleContext";
 import { api } from "@/lib/api";
+import { enterpriseChromeEnabled } from "@/lib/enterpriseChrome";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { InteractiveChapterStage } from "@/components/learner/InteractiveChapterStage";
 import { ChapterDoubtTutorDrawer } from "@/components/enterprise/ChapterDoubtTutorDrawer";
 
@@ -98,13 +100,19 @@ export function StandaloneReader({
           language: bcp47,
         },
       );
-      const text = res.transformed || res.transformed_text || selectedText;
+      const text =
+        res.transformed ||
+        res.transformed_text ||
+        (seedFallbackEnabled()
+          ? selectedText
+          : "This selection could not be processed right now. Try again later.");
       setTransformedText({ command, text });
     } catch {
       setTransformedText({
         command,
-        text:
-          command === "simplify"
+        text: !seedFallbackEnabled()
+          ? "This selection could not be processed right now. Try again later."
+          : command === "simplify"
             ? `Simplified: ${selectedText.split(".")[0]}.`
             : `Translation (${bcp47}): ${selectedText}`,
       });
@@ -317,11 +325,13 @@ export function StandaloneReader({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <ChapterDoubtTutorDrawer
-              chapterId={chapter?.id || book.id}
-              chapterTitle={chapter?.title || book.title}
-              userId="6"
-            />
+            {enterpriseChromeEnabled() && (
+              <ChapterDoubtTutorDrawer
+                chapterId={chapter?.id || book.id}
+                chapterTitle={chapter?.title || book.title}
+                userId=""
+              />
+            )}
             <button
               type="button"
               onClick={() => setTocOpen(true)}
@@ -463,21 +473,14 @@ export function StandaloneReader({
           <div className="flex items-center gap-1.5 text-xs">
             <span className="font-semibold text-slate-500 mr-1">Download:</span>
             <a
-              href={`/api/v1/app/manuals/${book.id}/export?format=html`}
+              href={`/api/v1/app/manuals/${book.id}/export/epub`}
               download
               className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
             >
-              HTML
+              HTML / EPUB
             </a>
             <a
-              href={`/api/v1/app/manuals/${book.id}/export?format=epub`}
-              download
-              className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-            >
-              EPUB
-            </a>
-            <a
-              href={`/api/v1/app/manuals/${book.id}/export?format=scorm`}
+              href={`/api/v1/app/manuals/${book.id}/export/scorm`}
               download
               className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
             >

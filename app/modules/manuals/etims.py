@@ -12,8 +12,12 @@ from app.settings import get_settings
 
 
 def verify_etims_signature(body: bytes, signature: str | None) -> bool:
-    secret = (get_settings().etims_webhook_secret or "").strip()
+    settings = get_settings()
+    secret = (settings.etims_webhook_secret or "").strip()
     if not secret:
+        # Fail closed in production/staging: an unset secret must never mean "open".
+        if getattr(settings, "is_production_like", False):
+            return False
         # Dev / unset: allow only when signature header absent (local only)
         return not (signature or "").strip()
     provided = (signature or "").strip()

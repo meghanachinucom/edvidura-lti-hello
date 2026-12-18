@@ -19,6 +19,13 @@ def connect() -> psycopg.Connection:
     )
 
 
+def ping() -> bool:
+    """True when Postgres accepts a connection and answers SELECT 1."""
+    with connect() as conn:
+        row = conn.execute("SELECT 1 AS ok").fetchone()
+        return bool(row and int(row["ok"]) == 1)
+
+
 @contextmanager
 def tenant_connection(tenant_id: UUID | str) -> Iterator[psycopg.Connection]:
     """Open a connection and SET LOCAL app.tenant_id for RLS on tenant-owned tables."""
@@ -487,6 +494,42 @@ def save_quiz_context(token: str, context: dict[str, Any], *, ttl_sec: int = 360
         )
 
 
+def delete_quiz_context(token: str, *, tenant_id: str) -> None:
+    with tenant_connection(tenant_id) as conn:
+        conn.execute("DELETE FROM quiz_session_tokens WHERE token = %s", (token,))
+
+
+def revoke_session_token(token_hash: str, *, ttl_sec: int) -> None:
+    """Record a revoked learner token by SHA-256 hash (shared by every instance)."""
+    with connect() as conn:
+        with conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO shared_cache (cache_key, payload, expires_at)
+                VALUES (%s, '{"t": "json", "v": true}'::jsonb,
+                        now() + (%s || ' seconds')::interval)
+                ON CONFLICT (cache_key) DO UPDATE SET
+                    payload = EXCLUDED.payload,
+                    expires_at = GREATEST(shared_cache.expires_at, EXCLUDED.expires_at)
+                """,
+                (f"revoked_token:{token_hash}", str(int(ttl_sec))),
+            )
+
+
+def is_session_token_revoked(token_hash: str) -> bool:
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT 1 AS revoked
+            FROM shared_cache
+            WHERE cache_key = %s
+              AND (expires_at IS NULL OR expires_at > now())
+            """,
+            (f"revoked_token:{token_hash}",),
+        ).fetchone()
+    return row is not None
+
+
 def get_quiz_context(token: str) -> dict[str, Any] | None:
     with capability_connection() as conn:
         row = conn.execute(
@@ -855,6 +898,31 @@ def update_tenant_blocks(
             return {"tenant": dict(row) if row else None, "merge": merge}
 
 
+def set_tenant_blocks(
+    tenant_id: UUID | str,
+    *,
+    enabled_blocks: list[str],
+    capabilities: dict[str, bool],
+) -> dict[str, Any] | None:
+    """Persist an already-merged block selection + capability flags verbatim."""
+    import json
+
+    with connect() as conn:
+        with conn.transaction():
+            row = conn.execute(
+                """
+                UPDATE tenants
+                SET capabilities = %s::jsonb,
+                    enabled_blocks = %s::jsonb
+                WHERE id = %s
+                RETURNING id, slug, name, status, segment, capabilities,
+                          enabled_blocks, created_at
+                """,
+                (json.dumps(capabilities), json.dumps(enabled_blocks), str(tenant_id)),
+            ).fetchone()
+            return dict(row) if row else None
+
+
 def create_institution(
     *,
     tenant_id: UUID | str,
@@ -867,7 +935,7 @@ def create_institution(
 ) -> dict[str, Any]:
     if deployment_ids is None:
         deployment_ids = ["1"]
-    with connect() as conn:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             INSERT INTO institutions (
@@ -891,8 +959,13 @@ def create_institution(
         return dict(row)
 
 
-def get_institution(institution_id: UUID | str) -> dict[str, Any] | None:
-    with connect() as conn:
+def get_institution(
+    institution_id: UUID | str,
+    *,
+    tenant_id: UUID | str,
+) -> dict[str, Any] | None:
+    """Fetch institution under authenticated tenant context (RLS)."""
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             SELECT id, tenant_id, institution_code, institution_name,
@@ -905,8 +978,12 @@ def get_institution(institution_id: UUID | str) -> dict[str, Any] | None:
         return dict(row) if row else None
 
 
-def get_institution_by_code(institution_code: str) -> dict[str, Any] | None:
-    with connect() as conn:
+def get_institution_by_code(
+    institution_code: str,
+    *,
+    tenant_id: UUID | str,
+) -> dict[str, Any] | None:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             SELECT id, tenant_id, institution_code, institution_name,
@@ -919,37 +996,55 @@ def get_institution_by_code(institution_code: str) -> dict[str, Any] | None:
         return dict(row) if row else None
 
 
-def list_institutions() -> list[dict[str, Any]]:
-    with connect() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, tenant_id, institution_code, institution_name,
-                   issuer, client_id, deployment_ids, status, created_at
-            FROM institutions
-            ORDER BY created_at DESC
-            """
-        ).fetchall()
-        return list(rows)
+def list_institutions(
+    *,
+    tenant_id: UUID | str | None = None,
+) -> list[dict[str, Any]]:
+    """List institutions for one tenant, or all tenants via per-tenant RLS scans.
+
+    Cross-tenant ops listing never uses BYPASSRLS: it walks the ``tenants``
+    catalog (platform table) and opens a tenant-scoped connection per tenant.
+    """
+    if tenant_id is not None:
+        with tenant_connection(tenant_id) as conn:
+            rows = conn.execute(
+                """
+                SELECT id, tenant_id, institution_code, institution_name,
+                       issuer, client_id, deployment_ids, status, created_at
+                FROM institutions
+                ORDER BY created_at DESC
+                """
+            ).fetchall()
+            return list(rows)
+
+    out: list[dict[str, Any]] = []
+    for tenant in list_tenants():
+        out.extend(list_institutions(tenant_id=tenant["id"]))
+    out.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return out
 
 
 def create_student(
     *,
+    tenant_id: UUID | str,
     institution_id: UUID | str,
     student_code: str,
     name: str,
     email: str,
     status: str = "active",
 ) -> dict[str, Any]:
-    with connect() as conn:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             INSERT INTO students (
-                institution_id, student_code, name, email, status
+                tenant_id, institution_id, student_code, name, email, status
             )
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id, institution_id, student_code, name, email, status, created_at
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id, tenant_id, institution_id, student_code, name, email,
+                      status, created_at
             """,
             (
+                str(tenant_id),
                 str(institution_id),
                 student_code,
                 name,
@@ -960,11 +1055,16 @@ def create_student(
         return dict(row)
 
 
-def get_student(student_id: UUID | str) -> dict[str, Any] | None:
-    with connect() as conn:
+def get_student(
+    student_id: UUID | str,
+    *,
+    tenant_id: UUID | str,
+) -> dict[str, Any] | None:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
-            SELECT id, institution_id, student_code, name, email, status, created_at
+            SELECT id, tenant_id, institution_id, student_code, name, email,
+                   status, created_at
             FROM students
             WHERE id = %s
             """,
@@ -974,12 +1074,16 @@ def get_student(student_id: UUID | str) -> dict[str, Any] | None:
 
 
 def get_student_by_institution_and_code(
-    institution_id: UUID | str, student_code: str
+    institution_id: UUID | str,
+    student_code: str,
+    *,
+    tenant_id: UUID | str,
 ) -> dict[str, Any] | None:
-    with connect() as conn:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
-            SELECT id, institution_id, student_code, name, email, status, created_at
+            SELECT id, tenant_id, institution_id, student_code, name, email,
+                   status, created_at
             FROM students
             WHERE institution_id = %s AND student_code = %s
             """,
@@ -988,26 +1092,45 @@ def get_student_by_institution_and_code(
         return dict(row) if row else None
 
 
-def list_students(institution_id: UUID | str | None = None) -> list[dict[str, Any]]:
-    with connect() as conn:
-        if institution_id:
-            rows = conn.execute(
-                """
-                SELECT id, institution_id, student_code, name, email, status, created_at
-                FROM students
-                WHERE institution_id = %s
-                ORDER BY created_at DESC
-                """,
-                (str(institution_id),),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """
-                SELECT id, institution_id, student_code, name, email, status, created_at
-                FROM students
-                ORDER BY created_at DESC
-                """
-            ).fetchall()
-        return list(rows)
+def list_students(
+    *,
+    tenant_id: UUID | str | None = None,
+    institution_id: UUID | str | None = None,
+) -> list[dict[str, Any]]:
+    """List students under tenant RLS. Cross-tenant ops walks ``tenants``."""
+    if tenant_id is not None:
+        with tenant_connection(tenant_id) as conn:
+            if institution_id:
+                rows = conn.execute(
+                    """
+                    SELECT id, tenant_id, institution_id, student_code, name, email,
+                           status, created_at
+                    FROM students
+                    WHERE institution_id = %s
+                    ORDER BY created_at DESC
+                    """,
+                    (str(institution_id),),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT id, tenant_id, institution_id, student_code, name, email,
+                           status, created_at
+                    FROM students
+                    ORDER BY created_at DESC
+                    """
+                ).fetchall()
+            return list(rows)
+
+    out: list[dict[str, Any]] = []
+    for tenant in list_tenants():
+        out.extend(
+            list_students(
+                tenant_id=tenant["id"],
+                institution_id=institution_id,
+            )
+        )
+    out.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return out
 
 

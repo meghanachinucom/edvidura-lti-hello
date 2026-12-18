@@ -87,7 +87,7 @@ export function CircuitWorkbench() {
         viewBox="0 0 520 230"
         role="img"
         aria-label={s("diagram")}
-        className="blueprint-grid w-full text-accent"
+        className="blueprint-grid w-full text-accent-text"
       >
         <g
           fill="none"
@@ -102,7 +102,7 @@ export function CircuitWorkbench() {
           <rect x="190" y="58" width="40" height="44" rx="5" className="fill-surface" />
           <path
             d={reason ? "M199 88L220 66" : "M199 80H221"}
-            className={reason ? "text-error" : "text-accent"}
+            className={reason ? "text-error" : "text-accent-text"}
           />
           <circle cx="420" cy="125" r="23" className="fill-surface" />
           <path d="M404 109L436 141M436 109L404 141" />
@@ -141,7 +141,7 @@ export function CircuitWorkbench() {
             {s("alert", { reason: s(reason) })}
           </p>
         ) : (
-          <p role="status" className="text-accent">
+          <p role="status" className="text-accent-text">
             {s("closed")}
           </p>
         )}

@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { t, useLocale } from "@/i18n";
+import { PageHeading } from "@/components/shared/PageHeading";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 import { AITrustNote } from "@/components/shared/AITrustNote";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { VoiceInputButton, VoiceListenButton } from "@/components/shared/VoiceControls";
@@ -25,6 +27,7 @@ import { LiveModePanel } from "@/components/learner/LiveModePanel";
 import { coachExchanges, type CoachExchange } from "@/data/coach";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { ChatQuizMinter } from "@/components/enterprise/ChatQuizMinter";
 import { RevisionNotesSheet } from "@/components/enterprise/RevisionNotesSheet";
 
@@ -91,6 +94,37 @@ function pickReply(q: string, count: number): CoachExchange | undefined {
   );
 }
 
+const seedSkillTree: SkillTreeItem[] = [
+  {
+    id: "variables",
+    name: "Variables & Expressions",
+    mastery_level: 2,
+    max_level: 5,
+    status: "Building Confidence",
+  },
+  {
+    id: "solve-linear",
+    name: "Solving Linear Equations",
+    mastery_level: 2,
+    max_level: 5,
+    status: "Review Due",
+  },
+  {
+    id: "word-problems",
+    name: "Linear Word Problems",
+    mastery_level: 1,
+    max_level: 5,
+    status: "Getting Started",
+  },
+  {
+    id: "graphing-lines",
+    name: "Graphing Lines & Coordinates",
+    mastery_level: 0,
+    max_level: 5,
+    status: "Locked",
+  },
+];
+
 function Page() {
   const m = mockState.coach;
   const { bcp47 } = useLocale();
@@ -104,36 +138,9 @@ function Page() {
   const [studyTab, setStudyTab] = useState<"progress" | "quiz" | "notes">("progress");
 
   // Skill Tree Data
-  const [skillTree, setSkillTree] = useState<SkillTreeItem[]>([
-    {
-      id: "variables",
-      name: "Variables & Expressions",
-      mastery_level: 2,
-      max_level: 5,
-      status: "Building Confidence",
-    },
-    {
-      id: "solve-linear",
-      name: "Solving Linear Equations",
-      mastery_level: 2,
-      max_level: 5,
-      status: "Review Due",
-    },
-    {
-      id: "word-problems",
-      name: "Linear Word Problems",
-      mastery_level: 1,
-      max_level: 5,
-      status: "Getting Started",
-    },
-    {
-      id: "graphing-lines",
-      name: "Graphing Lines & Coordinates",
-      mastery_level: 0,
-      max_level: 5,
-      status: "Locked",
-    },
-  ]);
+  const [skillTree, setSkillTree] = useState<SkillTreeItem[]>(
+    seedFallbackEnabled() ? seedSkillTree : [],
+  );
 
   // Chat State
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -149,8 +156,13 @@ function Page() {
   const [diagStep, setDiagStep] = useState(0);
   const [diagAnswers, setDiagAnswers] = useState<Record<string, number>>({});
   const [diagComplete, setDiagComplete] = useState(false);
-  const [diagTier, setDiagTier] = useState("Proficient");
-  const [diagPercentile, setDiagPercentile] = useState(84);
+  const [diagTier, setDiagTier] = useState<string | null>(
+    seedFallbackEnabled() ? "Proficient" : null,
+  );
+  const [diagPercentile, setDiagPercentile] = useState<number | null>(
+    seedFallbackEnabled() ? 84 : null,
+  );
+  const [diagError, setDiagError] = useState<string | null>(null);
 
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const input = useRef<HTMLInputElement>(null);
@@ -168,7 +180,7 @@ function Page() {
   // Fetch live skill tree on mount
   useEffect(() => {
     api
-      .get<{ ok?: boolean; skills?: SkillTreeItem[] }>("/api/v1/app/tutor/skill-tree?subject=6")
+      .get<{ ok?: boolean; skills?: SkillTreeItem[] }>("/api/v1/app/tutor/skill-tree")
       .then((res) => {
         if (res && res.skills && res.skills.length > 0) {
           setSkillTree(res.skills);
@@ -183,15 +195,21 @@ function Page() {
     setDiagStep(0);
     setDiagAnswers({});
     setDiagComplete(false);
+    setDiagError(null);
     try {
       const res = await api.post<{ ok?: boolean; questions?: any[] }>(
         "/api/v1/app/tutor/diagnostic",
-        { subject: "6" },
+        {},
       );
       if (res && res.questions) {
         setDiagnosticQuestions(res.questions.slice(0, 3));
       }
     } catch {
+      if (!seedFallbackEnabled()) {
+        setShowDiagnostic(false);
+        setDiagError("The level check is unavailable right now. Try again later.");
+        return;
+      }
       setDiagnosticQuestions([
         {
           question_id: "q_var_1",
@@ -231,21 +249,20 @@ function Page() {
           skill_tree?: SkillTreeItem[];
           tier?: string;
           percentile?: number;
-        }>("/api/v1/app/tutor/diagnostic", { subject: "6", answers: newAnswers });
+        }>("/api/v1/app/tutor/diagnostic", { answers: newAnswers });
         if (cal && cal.skill_tree) {
           setSkillTree(cal.skill_tree);
         }
         if (cal?.tier) setDiagTier(cal.tier);
         if (cal?.percentile) setDiagPercentile(cal.percentile);
-
-        // Also notify skills benchmark endpoint
-        await api.post("/api/v1/skills/benchmark/start", {
-          user_id: "6",
-          skill_code: "solve-linear",
-          measured_score: 85,
-        });
       } catch {
-        // Fallback update
+        if (!seedFallbackEnabled()) {
+          setDiagComplete(false);
+          setShowDiagnostic(false);
+          setDiagError("Your answers could not be calibrated. Nothing was changed.");
+          return;
+        }
+        // Offline prototype only
         setSkillTree((prev) =>
           prev.map((s) => (s.id === "solve-linear" ? { ...s, mastery_level: 3 } : s)),
         );
@@ -268,18 +285,21 @@ function Page() {
         step: level,
         answer: "",
         mode: "guided",
-        subject: "6",
       });
       if (res && (res.hint || res.feedback)) {
         setHintText(res.hint || res.feedback || "");
       }
     } catch {
-      const fallbacks = [
-        "Nudge: Look at the number added to the variable term (+5).",
-        "Step-by-Step: Subtract 5 from both 2x + 5 and 15 to get 2x = 10.",
-        "Worked Example: 2x = 10 implies x = 10 / 2 = 5.",
-      ];
-      setHintText(fallbacks[level - 1] ?? fallbacks[0] ?? "");
+      if (seedFallbackEnabled()) {
+        const fallbacks = [
+          "Nudge: Look at the number added to the variable term (+5).",
+          "Step-by-Step: Subtract 5 from both 2x + 5 and 15 to get 2x = 10.",
+          "Worked Example: 2x = 10 implies x = 10 / 2 = 5.",
+        ];
+        setHintText(fallbacks[level - 1] ?? fallbacks[0] ?? "");
+      } else {
+        setHintText("Hint service is temporarily unavailable. Try again in a moment.");
+      }
     }
   };
 
@@ -316,9 +336,7 @@ function Page() {
       if (answerText) {
         const sourcesList =
           resp.sources ||
-          (resp.citations
-            ? resp.citations.map((c) => c.title || c.id || "Class 8 RHS-C08 Manual")
-            : ["Class 8 RHS-C08 Manual"]);
+          (resp.citations ? resp.citations.map((c) => c.title || c.id || "Source") : []);
 
         if (resp.socratic?.all_skills) {
           setSkillTree((prev) =>
@@ -354,15 +372,23 @@ function Page() {
         return;
       }
     } catch (err) {
-      console.warn("Backend coach API unavailable, using fallback:", err);
+      console.warn("Backend coach API unavailable:", err);
     }
 
-    const reply = pickReply(q, id);
-    setTurns((ts) =>
-      ts.map((x) =>
-        x.id !== id ? x : m.reply === "error" || !reply ? { ...x, failed: true } : { ...x, reply },
-      ),
-    );
+    if (seedFallbackEnabled()) {
+      const reply = pickReply(q, id);
+      setTurns((ts) =>
+        ts.map((x) =>
+          x.id !== id
+            ? x
+            : m.reply === "error" || !reply
+              ? { ...x, failed: true }
+              : { ...x, reply },
+        ),
+      );
+    } else {
+      setTurns((ts) => ts.map((x) => (x.id !== id ? x : { ...x, failed: true })));
+    }
     setBusy(false);
   };
 
@@ -373,18 +399,12 @@ function Page() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-content px-4 py-6 space-y-6">
-      {/* 1. CLEAN, UNCLUTTERED TOP BAR (ONE SINGLE ROW) */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold tracking-tight text-ink flex items-center gap-2">
-            <Sparkles className="size-6 text-secondary" />
-            <span>Ask Vidura</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
-            Ask any doubt by typing or speaking — I'll guide you step by step.
-          </p>
-        </div>
+    <div className={DESIGN_PRESETS.pageContainer}>
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <PageHeading
+          text={t("pages.coach")}
+          subtitle="Ask any doubt by typing or speaking — I'll guide you step by step."
+        />
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {/* Topic Dropdown */}
@@ -396,7 +416,7 @@ function Page() {
               id="coach-topic-select"
               value={selectedTopic}
               onChange={(e) => setSelectedTopic(e.target.value)}
-              className="rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-2xs hover:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary cursor-pointer"
+              className={DESIGN_PRESETS.select + " w-auto text-xs font-semibold"}
             >
               <option value="Linear Equations & Balancing">Topic: Linear Equations</option>
               <option value="Variables & Expressions">Topic: Variables & Expressions</option>
@@ -463,7 +483,7 @@ function Page() {
                   } catch {
                     // fall back to local curriculum reply
                   }
-                  return pickReply(q, turns.length)?.answer || "";
+                  return seedFallbackEnabled() ? pickReply(q, turns.length)?.answer || "" : "";
                 }}
                 onRecordTurn={(question, answer, citations) => {
                   setTurns((prev) => [
@@ -476,8 +496,7 @@ function Page() {
                         question,
                         answer,
                         checkYourself: "",
-                        sources:
-                          citations && citations.length > 0 ? citations : ["Ask Vidura Live"],
+                        sources: citations && citations.length > 0 ? citations : [],
                       },
                     },
                   ]);
@@ -486,7 +505,10 @@ function Page() {
             </div>
           )}
           {/* Scrollable Chat Area */}
-          <div ref={chatScrollRef} className="flex-1 min-h-[460px] max-h-[600px] overflow-y-auto p-5 sm:p-6 space-y-4">
+          <div
+            ref={chatScrollRef}
+            className="flex-1 min-h-[460px] max-h-[600px] overflow-y-auto p-5 sm:p-6 space-y-4"
+          >
             {turns.length === 0 && (
               <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4 max-w-md mx-auto my-auto">
                 <div className="size-14 rounded-full bg-secondary/10 flex items-center justify-center text-secondary shadow-2xs">
@@ -567,7 +589,7 @@ function Page() {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 font-bold text-amber-800 hover:bg-amber-500/20 transition-colors shrink-0"
                 >
-                  <Lightbulb size={13} className="text-amber-600" />
+                  <Lightbulb size={13} className="text-amber-700" />
                   <span>Need a Hint?</span>
                   {activeHintLevel > 0 && (
                     <span className="bg-amber-600 text-white text-xs px-2 py-0.5 rounded-full">
@@ -821,20 +843,27 @@ function Page() {
                       <span>Check My Level (3-Q Check)</span>
                     </button>
 
-                    {/* Benchmark standing badge */}
-                    <div className="rounded-control border border-border bg-page-bg p-3 text-center space-y-1">
-                      <div className="flex items-center justify-center gap-2">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-secondary/15 text-secondary">
-                          {diagTier} Tier
-                        </span>
-                        <span className="text-xs font-bold text-ink">
-                          {diagPercentile}th Percentile
-                        </span>
+                    {/* Benchmark standing badge (only after a real calibration) */}
+                    {diagTier && (
+                      <div className="rounded-control border border-border bg-page-bg p-3 text-center space-y-1">
+                        <div className="flex items-center justify-center gap-2">
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-secondary/15 text-secondary">
+                            {diagTier} Tier
+                          </span>
+                          <span className="text-xs font-bold text-ink">
+                            {diagPercentile}th Percentile
+                          </span>
+                        </div>
+                        <p className="text-xs text-ink-muted">
+                          Verified via standardized Class 8 Algebra curriculum checks.
+                        </p>
                       </div>
-                      <p className="text-xs text-ink-muted">
-                        Verified via standardized Class 8 Algebra curriculum checks.
+                    )}
+                    {diagError && (
+                      <p role="alert" className="text-xs text-error">
+                        {diagError}
                       </p>
-                    </div>
+                    )}
                   </div>
                 )}
 
@@ -883,11 +912,13 @@ function Page() {
                     <CheckCircle2 className="size-7 text-emerald-600 mx-auto" />
                     <div>
                       <p className="text-xs font-bold text-emerald-950">
-                        Level Calibrated · {diagTier} Tier
+                        Level Calibrated{diagTier ? ` · ${diagTier} Tier` : ""}
                       </p>
-                      <p className="text-xs text-emerald-700 font-medium">
-                        {diagPercentile}th Percentile Standing in Class 8 Algebra
-                      </p>
+                      {diagPercentile != null && (
+                        <p className="text-xs text-emerald-700 font-medium">
+                          {diagPercentile}th Percentile Standing in Class 8 Algebra
+                        </p>
+                      )}
                     </div>
                     <p className="text-xs text-emerald-800">
                       Your skill ladder has been updated with calibrated masteries.
@@ -930,13 +961,11 @@ function Page() {
             )}
 
             {/* TAB 2: QUICK QUIZ */}
-            {studyTab === "quiz" && (
-              <ChatQuizMinter userId="6" defaultTopic={selectedTopic} embedded={true} />
-            )}
+            {studyTab === "quiz" && <ChatQuizMinter defaultTopic={selectedTopic} embedded={true} />}
 
             {/* TAB 3: STUDY SHEET */}
             {studyTab === "notes" && (
-              <RevisionNotesSheet userId="6" defaultTopic={selectedTopic} embedded={true} />
+              <RevisionNotesSheet defaultTopic={selectedTopic} embedded={true} />
             )}
           </div>
         </aside>

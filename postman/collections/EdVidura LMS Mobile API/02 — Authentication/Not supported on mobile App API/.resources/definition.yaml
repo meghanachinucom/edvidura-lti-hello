@@ -1,0 +1,3 @@
+$kind: collection
+description: "These classic LMS auth endpoints are **not implemented** under `/api/v1` for learners: Login (password), Registration, Refresh token, Forgot password, Reset password, Change password."
+order: 3000

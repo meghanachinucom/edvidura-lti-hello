@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Compile uploaded text or chapter into structured interactive beats.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}/compile-beats"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Class 8 Textbook Chapter",
+      "raw_text": "",
+      "chapter_index": 0
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 8000

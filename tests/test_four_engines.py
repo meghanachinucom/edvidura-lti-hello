@@ -5,10 +5,15 @@
 4. Context-Aware Multilingual Voice Studio
 """
 import pytest
-from starlette.testclient import TestClient
-from app.main import app
 
-client = TestClient(app)
+from tests._enterprise_auth_client import AuthedClient, install_auth_mocks
+
+client = AuthedClient()
+
+
+@pytest.fixture(autouse=True)
+def _enterprise_auth(monkeypatch):
+    install_auth_mocks(monkeypatch)
 
 
 def test_guided_mastery_tutor_skill_tree():

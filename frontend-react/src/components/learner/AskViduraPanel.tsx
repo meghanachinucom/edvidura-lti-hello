@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { Award, Brain, MessageCircle, Sparkles, X } from "lucide-react";
 import { getLocaleBcp47, t, useLocale, type Locale } from "@/i18n";
 import { useFocusTrap } from "@/components/shared/useFocusTrap";
@@ -13,8 +14,9 @@ import {
   type ViduraAnswer,
 } from "@/data/askVidura";
 import { api } from "@/lib/api";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 
-// M2 Ask Vidura side panel. Learner role only with guided Socratic scaffolding.
+// M2 Ask Vidura — quick panel from FAB; full experience lives at /learn/coach.
 const s = (k: string) => t(`M2.${k}`);
 
 interface Turn {
@@ -23,8 +25,16 @@ interface Turn {
   answer?: ViduraAnswer | null | undefined;
   socraticHint?: string | undefined;
   masteryLevel?: number | undefined;
+  failed?: boolean;
 }
 
+/**
+ * Phase 0 coach model:
+ * - FAB opens this quick panel (preserves panel coach API / chips / voice).
+ * - Hidden on /learn/coach by AppShell (full page is canonical).
+ * - Panel links to full Ask Vidura page for the complete skill-tree experience.
+ * - FAB sits above the mobile bottom tab bar (`bottom-20` on phones).
+ */
 export function AskViduraPanel() {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -46,7 +56,7 @@ export function AskViduraPanel() {
         type="button"
         onClick={open}
         aria-expanded={mounted}
-        className="btn-primary fixed bottom-4 right-4 z-40 shadow-md flex items-center gap-2"
+        className="btn-primary fixed bottom-20 right-4 z-40 flex items-center gap-2 shadow-md tablet:bottom-6"
       >
         <MessageCircle aria-hidden size={18} />
         {s("button")}
@@ -101,16 +111,10 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
             res.socratic?.diagnostic_question ||
             res.check_question ||
             "Review the lesson worked example.",
-          citations: [
-            {
-              lesson: res.citations?.[0]?.title || "Algebra I Chapter 1",
-              section: res.citations?.[0]?.id || "Section 1",
-            },
-            {
-              lesson: res.citations?.[1]?.title || "Linear Equations Lesson",
-              section: res.citations?.[1]?.id || "Section 2",
-            },
-          ],
+          citations: (res.citations ?? [])
+            .slice(0, 2)
+            .filter((c) => c.title || c.id)
+            .map((c) => ({ lesson: c.title || c.id || "", section: c.id || "" })),
         };
         setTurns((ts) =>
           ts.map((x) =>
@@ -127,9 +131,14 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
         return;
       }
     } catch {
-      // fallback
+      // handled below
     }
 
+    if (!seedFallbackEnabled()) {
+      setBusy(false);
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, answer: null, failed: true } : x)));
+      return;
+    }
     timer.current = setTimeout(() => {
       setBusy(false);
       setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, answer: pickViduraAnswer(q) } : x)));
@@ -161,6 +170,13 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
             </span>
           </div>
           <p className="text-xs text-ink-muted">{s("scope")}</p>
+          <Link
+            to="/learn/coach"
+            onClick={onClose}
+            className="mt-1 inline-flex text-xs font-semibold text-secondary hover:underline"
+          >
+            {t("nav.openFullCoach")}
+          </Link>
         </div>
         <button type="button" onClick={onClose} aria-label={s("close")} className="icon-btn">
           <X aria-hidden size={20} />
@@ -206,6 +222,7 @@ function Panel({ visible, onClose }: { visible: boolean; onClose: () => void }) 
                 answer={x.answer}
                 socraticHint={x.socraticHint}
                 masteryLevel={x.masteryLevel}
+                failed={x.failed}
                 bcp47={bcp47}
                 onStep={() => send(undefined, `Guide me on: ${x.answer?.check}`)}
               />
@@ -274,8 +291,10 @@ function Answer({
   masteryLevel,
   bcp47,
   onStep,
+  failed,
 }: {
   answer: ViduraAnswer | null;
+  failed?: boolean | undefined;
   socraticHint?: string | undefined;
   masteryLevel?: number | undefined;
   bcp47: string;
@@ -293,15 +312,18 @@ function Answer({
       </div>
 
       {answer === null ? (
-        <p className="text-xs text-ink-muted">{VIDURA_OFF_SCOPE}</p>
+        <p className="text-xs text-ink-muted">
+          {failed ? "Ask Vidura is unavailable right now. Try again later." : VIDURA_OFF_SCOPE}
+        </p>
       ) : (
         <>
           <p className="leading-relaxed">{answer.answer}</p>
           <div>
             <p className="text-xs font-semibold text-ink-muted mb-1">{s("citations")}</p>
             <div className="flex flex-wrap gap-1 text-xs">
-              <CitationChip {...answer.citations[0]} />
-              <CitationChip {...answer.citations[1]} />
+              {answer.citations.map((c, i) => (
+                <CitationChip key={i} {...c} />
+              ))}
             </div>
           </div>
 

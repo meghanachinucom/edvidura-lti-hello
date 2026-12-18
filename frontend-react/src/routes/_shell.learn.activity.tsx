@@ -4,10 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  GraduationCap,
-  HelpCircle,
   MessageSquare,
-  Sparkles,
   Trophy,
   Rotate3d,
   Layers,
@@ -19,6 +16,9 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { learnerActivity, type ActivityRow } from "@/data/activity";
 import { formatIST } from "@/lib/time";
 import { api } from "@/lib/api";
+import { useRole } from "@/components/shell/RoleContext";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 export const Route = createFileRoute("/_shell/learn/activity")({
   head: () => ({
@@ -37,6 +37,8 @@ export const Route = createFileRoute("/_shell/learn/activity")({
 export function Page() {
   const [filter, setFilter] = useState<"all" | "lessons" | "quizzes" | "ebooks" | "coach">("all");
   const [streamEvents, setStreamEvents] = useState<any[]>([]);
+  const { session } = useRole();
+  const me = session?.username ?? "";
 
   useEffect(() => {
     let active = true;
@@ -53,13 +55,13 @@ export function Page() {
     };
   }, []);
 
-  // Merge live stream events for Alice into timeline
+  // Only the signed-in learner's own stream events.
   const liveRows: ActivityRow[] = streamEvents
-    .filter((e) => e.actor?.id === "6" || e.actor_id === "6")
+    .filter((e) => !!me && (e.actor?.id === me || e.actor_id === me))
     .map((e, idx) => ({
       id: e.event_id || `live-${idx}`,
-      personId: "6",
-      personName: "Alice Nguyen",
+      personId: me,
+      personName: session?.name ?? "",
       action:
         e.event_type === "quiz_question_mastered"
           ? "Submitted quiz"
@@ -68,7 +70,7 @@ export function Page() {
             : e.event_type === "tutor_hint_ladder_unlocked"
               ? "Chatted with Vidura"
               : "Marked lesson done",
-      item: e.object || "Class 8 Algebra Learning Event",
+      item: e.object || "Learning event",
       at: e.ingested_at || new Date().toISOString(),
       kind: e.event_type?.includes("quiz")
         ? "quizzes"
@@ -80,107 +82,110 @@ export function Page() {
       detail: e.payload?.detail || "Recorded live in learning event stream.",
     }));
 
-  const allActivities = [...liveRows, ...learnerActivity];
+  const allActivities = seedFallbackEnabled() ? [...liveRows, ...learnerActivity] : liveRows;
   const filtered =
     filter === "all" ? allActivities : allActivities.filter((a) => a.kind === filter);
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-8 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       {/* Page Heading */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
-          text="My Learning Timeline"
-          context="Chronological record of your completed lessons, practice quizzes, textbook reading, and Ask Vidura tutor sessions."
+          text="My learning timeline"
+          context="Lessons, quizzes, textbook reading, and Ask Vidura sessions in chronological order."
         />
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-1 text-xs font-bold text-emerald-700">
-          <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Real-Time Sync Active</span>
-        </span>
       </div>
 
-      {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 tablet:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
-          <div className="flex items-center justify-between text-ink-muted mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Activities This Week</span>
-            <Layers size={16} className="text-secondary" />
+      <div className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <div className="mb-2 flex items-center justify-between text-ink-muted">
+            <span className="text-xs font-semibold uppercase tracking-wide">Activities</span>
+            <Layers size={16} aria-hidden />
           </div>
           <p className="font-heading text-2xl font-extrabold text-ink">{allActivities.length}</p>
-          <p className="text-xs text-secondary mt-1 font-semibold">Continuous learning streak</p>
-        </div>
+          <p className="mt-1 text-xs text-ink-muted">In your timeline</p>
+        </article>
 
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
-          <div className="flex items-center justify-between text-ink-muted mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Study Time</span>
-            <Clock size={16} className="text-teal-600" />
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <div className="mb-2 flex items-center justify-between text-ink-muted">
+            <span className="text-xs font-semibold uppercase tracking-wide">Lessons & labs</span>
+            <CheckCircle2 size={16} aria-hidden />
           </div>
-          <p className="font-heading text-2xl font-extrabold text-ink">4 hrs 15m</p>
-          <p className="text-xs text-teal-700 mt-1 font-semibold">Across 4 curriculum topics</p>
-        </div>
+          <p className="font-heading text-2xl font-extrabold text-ink">
+            {allActivities.filter((a) => a.kind === "lessons").length}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">From loaded activity</p>
+        </article>
 
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
-          <div className="flex items-center justify-between text-ink-muted mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Quizzes Passed</span>
-            <Trophy size={16} className="text-amber-500" />
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <div className="mb-2 flex items-center justify-between text-ink-muted">
+            <span className="text-xs font-semibold uppercase tracking-wide">Quizzes</span>
+            <Trophy size={16} aria-hidden />
           </div>
-          <p className="font-heading text-2xl font-extrabold text-emerald-700">100%</p>
-          <p className="text-xs text-ink-muted mt-1 font-semibold">3 attempts / 3 passed</p>
-        </div>
+          <p className="font-heading text-2xl font-extrabold text-ink">
+            {allActivities.filter((a) => a.kind === "quizzes").length}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">Quiz events recorded</p>
+        </article>
 
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
-          <div className="flex items-center justify-between text-ink-muted mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Chapters Read</span>
-            <BookOpen size={16} className="text-indigo-600" />
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <div className="mb-2 flex items-center justify-between text-ink-muted">
+            <span className="text-xs font-semibold uppercase tracking-wide">Chapters read</span>
+            <BookOpen size={16} aria-hidden />
           </div>
-          <p className="font-heading text-2xl font-extrabold text-ink">4 Chapters</p>
-          <p className="text-xs text-indigo-700 mt-1 font-semibold">With audio narration</p>
-        </div>
+          <p className="font-heading text-2xl font-extrabold text-ink">
+            {allActivities.filter((a) => a.kind === "ebooks").length}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">eBook events recorded</p>
+        </article>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-bold text-ink mr-2 flex items-center gap-1">
-            <Filter size={14} className="text-secondary" /> Filter:
-          </span>
-          {[
-            { id: "all", label: "All Activities", count: allActivities.length },
-            {
-              id: "lessons",
-              label: "Lessons & 3D Labs",
-              count: allActivities.filter((a) => a.kind === "lessons").length,
-            },
-            {
-              id: "quizzes",
-              label: "Quizzes",
-              count: allActivities.filter((a) => a.kind === "quizzes").length,
-            },
-            {
-              id: "ebooks",
-              label: "eBooks",
-              count: allActivities.filter((a) => a.kind === "ebooks").length,
-            },
-            {
-              id: "coach",
-              label: "Ask Vidura",
-              count: allActivities.filter((a) => a.kind === "coach").length,
-            },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id as any)}
-              className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
-                filter === tab.id
-                  ? "bg-secondary text-white shadow-xs"
-                  : "bg-surface border border-slate-200 text-slate-600 hover:text-secondary hover:border-secondary"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className="ml-1 opacity-75 text-xs">({tab.count})</span>
-            </button>
-          ))}
-        </div>
+      <div
+        role="group"
+        aria-label="Filter learning activity"
+        className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3"
+      >
+        <span className="mr-2 flex items-center gap-1 text-xs font-semibold text-ink">
+          <Filter size={14} className="text-ink-muted" aria-hidden /> Filter
+        </span>
+        {[
+          { id: "all", label: "All", count: allActivities.length },
+          {
+            id: "lessons",
+            label: "Lessons & labs",
+            count: allActivities.filter((a) => a.kind === "lessons").length,
+          },
+          {
+            id: "quizzes",
+            label: "Quizzes",
+            count: allActivities.filter((a) => a.kind === "quizzes").length,
+          },
+          {
+            id: "ebooks",
+            label: "eBooks",
+            count: allActivities.filter((a) => a.kind === "ebooks").length,
+          },
+          {
+            id: "coach",
+            label: "Ask Vidura",
+            count: allActivities.filter((a) => a.kind === "coach").length,
+          },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={filter === tab.id}
+            onClick={() => setFilter(tab.id as typeof filter)}
+            className={`rounded-control border px-3 py-1.5 text-xs font-semibold transition ${
+              filter === tab.id
+                ? "border-secondary bg-secondary text-white"
+                : "border-border bg-surface text-ink-muted hover:text-ink"
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span className="ml-1 text-xs">({tab.count})</span>
+          </button>
+        ))}
       </div>
 
       {/* Chronological Timeline Cards */}

@@ -101,7 +101,7 @@ export function LessonVideoMasterclass({
       {/* Top Banner */}
       <div className="p-5 pb-0 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
             <Sparkles size={14} /> Video Masterclass & Synchronous Notes
           </div>
           <h3 className="font-heading text-lg font-bold text-ink mt-0.5">{lecture.title}</h3>
@@ -180,7 +180,7 @@ export function LessonVideoMasterclass({
           <div>
             <div className="flex items-center justify-between pb-2 border-b border-border">
               <span className="text-xs font-bold text-ink">Synchronous Notes</span>
-              <span className="text-xs font-mono text-amber-600 font-bold">
+              <span className="text-xs font-mono text-amber-700 font-bold">
                 Pinned at {formatClock(currentTime)}
               </span>
             </div>
@@ -193,7 +193,7 @@ export function LessonVideoMasterclass({
                     key={n.id}
                     className="p-2 rounded-xl bg-surface border border-border text-xs space-y-0.5"
                   >
-                    <span className="text-xs font-mono text-amber-600 font-bold">
+                    <span className="text-xs font-mono text-amber-700 font-bold">
                       {formatClock(n.time)}
                     </span>
                     <p className="text-ink">{n.text}</p>

@@ -8,41 +8,23 @@ from fastapi import APIRouter, BackgroundTasks, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.app_client.auth import LearnerSession
+from app.api.app_client.authz import (
+    caps as _caps,
+    is_instructor as _is_instructor,
+    is_school_admin as _is_school_admin,
+    is_staff as _is_staff,
+    lti_context_id as _ctx,
+    practice_journey_subject as _pj_subject,
+    require_cap as _require_cap,
+    require_class_access as _require_class_access,
+    require_school_admin as _require_school_admin,
+    require_staff as _require_staff,
+    session_class_id as _session_class_id,
+)
 from app.api.app_client.envelope import json_safe, ok, public_session
 from app.api.app_client.errors import AppApiError
 
 router = APIRouter(prefix="/api/v1/app", tags=["App (web + mobile)"])
-
-
-def _ctx(session: dict[str, Any]) -> str:
-    return str(session.get("lti_context_id") or "")
-
-
-def _is_staff(session: dict[str, Any]) -> bool:
-    return bool(session.get("is_instructor") or session.get("is_school_admin"))
-
-
-def _caps(session: dict[str, Any]) -> dict[str, Any]:
-    from app.modules.tenancy import attach_to_session, defaults_for_segment
-
-    try:
-        attach_to_session(session)
-    except Exception:  # noqa: BLE001
-        session.setdefault("segment", "school")
-        session.setdefault(
-            "capabilities",
-            defaults_for_segment(session.get("segment") or "school"),
-        )
-    return session.get("capabilities") or defaults_for_segment(
-        session.get("segment") or "school"
-    )
-
-
-def _require_cap(session: dict[str, Any], key: str, *, message: str) -> None:
-    from app.modules.tenancy import can
-
-    if not can(_caps(session), key):
-        raise AppApiError(message, code="capability_denied", status_code=403)
 
 
 def _enforce_ghost_coach(session: dict[str, Any], *, practice: bool) -> None:
@@ -638,7 +620,6 @@ def app_manual_list_bookmarks(
 
 
 @router.delete("/manuals/{manual_id}/bookmarks/{bookmark_id}")
-@router.post("/manuals/{manual_id}/bookmarks/{bookmark_id}/delete")
 def app_manual_delete_bookmark(
     manual_id: UUID,
     bookmark_id: UUID,
@@ -862,58 +843,56 @@ class DctPlanCreateIn(BaseModel):
     duration: str = "60s"
 
 
-_TEACHER_PUBLISHED_REELS: list[dict[str, Any]] = [
-    {
-        "id": "reel-dct-1",
-        "title": "Mastering Distributive Property",
-        "topic": "Algebra I · Equations",
-        "category": "algebra",
-        "target_skill": "Variables & Expressions",
-        "duration": "45s",
-        "takeaway": "Multiply the outside term by every term inside parentheses before combining terms.",
-        "question": "What is 3(x + 4)?",
-        "options": ["3x + 4", "3x + 12", "7x", "x + 12"],
-        "answer": "B",
-        "status": "published",
-        "created_at": "2026-11-20T10:00:00Z",
-    }
-]
-
-
 @router.get("/dct/plans")
 def app_dct_plans_list(session: LearnerSession) -> Any:
-    return ok({"plans": _TEACHER_PUBLISHED_REELS, "count": len(_TEACHER_PUBLISHED_REELS)})
+    """Read-only DCT planner view from the skills registry (no in-memory stubs)."""
+    from app.modules import adaptive as adaptive_mod
+
+    pack = adaptive_mod.dct_planner_pack(session["tenant_id"])
+    plans = []
+    for skill in pack.get("missing") or []:
+        plans.append(
+            {
+                "id": str(skill.get("id") or skill.get("code") or ""),
+                "title": str(skill.get("label") or skill.get("name") or "Skill gap"),
+                "topic": str(skill.get("framework") or ""),
+                "category": "gap",
+                "target_skill": str(skill.get("code") or skill.get("label") or ""),
+                "duration": "",
+                "takeaway": "Link a remediation lesson for this skill.",
+                "status": "needs_lesson",
+                "source": "skills_registry",
+            }
+        )
+    return ok(
+        {
+            "plans": json_safe(plans),
+            "count": len(plans),
+            "missing_count": pack.get("missing_count", len(plans)),
+            "covered_count": pack.get("covered_count", 0),
+            "source": "skills_registry",
+        }
+    )
 
 
 @router.post("/dct/plans")
 def app_dct_plan_create(payload: DctPlanCreateIn, session: LearnerSession) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    new_reel = {
-        "id": f"reel-dct-{len(_TEACHER_PUBLISHED_REELS) + 1}",
-        "title": payload.title.strip(),
-        "topic": payload.topic.strip(),
-        "category": payload.category.strip(),
-        "target_skill": payload.target_skill.strip(),
-        "duration": payload.duration.strip(),
-        "takeaway": payload.takeaway.strip(),
-        "question": payload.question.strip() or f"Key concept check: {payload.title.strip()}",
-        "options": payload.options or ["Concept understood", "Need more practice", "Review lesson notes", "Ask Vidura"],
-        "answer": payload.answer.strip() or "A",
-        "status": "published",
-        "created_at": "2026-11-21T11:00:00Z",
-    }
-    _TEACHER_PUBLISHED_REELS.insert(0, new_reel)
-    return ok({"plan": new_reel, "message": "Published to Class 8 Reels"}, status_code=201)
+    _require_staff(session)
+    raise AppApiError(
+        "DCT reel publish is not persisted yet. Use skills registry / lesson linking.",
+        code="not_implemented",
+        status_code=501,
+    )
 
 
 @router.delete("/dct/plans/{plan_id}")
 def app_dct_plan_delete(plan_id: str, session: LearnerSession) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    global _TEACHER_PUBLISHED_REELS
-    _TEACHER_PUBLISHED_REELS = [r for r in _TEACHER_PUBLISHED_REELS if r["id"] != plan_id]
-    return ok({"deleted": True})
+    _require_staff(session)
+    raise AppApiError(
+        "DCT reel delete is not persisted yet.",
+        code="not_implemented",
+        status_code=501,
+    )
 
 
 @router.get("/micro")
@@ -926,21 +905,7 @@ def app_micro(session: LearnerSession) -> Any:
         quiz_token=str(session.get("quiz_token") or ""),
     )
     items = list(catalog.get("items") or [])
-    for tr in _TEACHER_PUBLISHED_REELS:
-        items.insert(0, {
-            "skill_id": tr["id"],
-            "skill_code": tr.get("target_skill", "SKILL-CORE"),
-            "label": tr["title"],
-            "description": tr["takeaway"],
-            "category": tr["category"],
-            "reel_title": tr["title"],
-            "reel_beats": [tr["takeaway"], f"Check: {tr['question']}"],
-            "reel_caption": tr["topic"],
-            "reel_video_url": "",
-            "href": "/learn/micro",
-            "is_weak": True,
-            "status": "published",
-        })
+    # In-memory teacher reels stub removed — adaptive catalog only.
     catalog["items"] = items
     return ok(json_safe(catalog))
 
@@ -2633,24 +2598,86 @@ def app_coach(payload: CoachAsk, session: LearnerSession, request: Request) -> A
     return ok(json_safe(payload_out))
 
 
-class VoiceCleanupRequest(BaseModel):
-    transcript: str = Field(..., min_length=1, max_length=10000)
-    language: str = "en-IN"
+class CoachShortcutItem(BaseModel):
+    label: str = Field(..., min_length=1, max_length=80)
+    prompt: str = Field(..., min_length=1, max_length=500)
 
 
-@router.post("/voice/cleanup")
-def app_voice_cleanup(payload: VoiceCleanupRequest) -> Any:
-    """Smart Voice Studio Cleanup — strips fillers, formats math, preserves names."""
-    from app.modules.voice_studio.service import clean_voice_transcript
+class CoachShortcutsReplace(BaseModel):
+    items: list[CoachShortcutItem] = Field(default_factory=list)
+    course_id: str | None = None
 
-    cleaned = clean_voice_transcript(payload.transcript, language=payload.language)
-    cleaned_text = cleaned.get("cleaned", "") if isinstance(cleaned, dict) else str(cleaned)
-    return {
-        "ok": True,
-        "data": cleaned,
-        "cleaned": cleaned_text,
-    }
 
+@router.get("/coach/shortcuts")
+def app_coach_shortcuts_list(session: LearnerSession) -> Any:
+    """List Ask Vidura coach shortcut chips for the active tenant/course."""
+    from app.modules.ai_tutor import shortcuts as coach_shortcuts
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    course_id = session.get("course_id") or session.get("bound_course_id")
+    if _is_staff(session):
+        rows = coach_shortcuts.list_shortcuts(tid, course_id=course_id or None)
+        items = [
+            {
+                "id": str(r.get("id") or ""),
+                "label": str(r.get("label") or ""),
+                "prompt": str(r.get("prompt") or ""),
+                "position": r.get("position"),
+            }
+            for r in rows
+            if str(r.get("label") or "").strip() and str(r.get("prompt") or "").strip()
+        ]
+        if not items:
+            items = [
+                {"id": f"default-{i}", "label": s["label"], "prompt": s["prompt"]}
+                for i, s in enumerate(coach_shortcuts.DEFAULT_SHORTCUTS)
+            ]
+    else:
+        items = coach_shortcuts.shortcuts_for_learner(
+            tid, course_id=course_id or None, limit=6
+        )
+    return ok({"shortcuts": json_safe(items)})
+
+
+@router.put("/coach/shortcuts")
+def app_coach_shortcuts_replace(
+    payload: CoachShortcutsReplace, session: LearnerSession
+) -> Any:
+    """Replace teacher-configured Ask Vidura shortcut chips (staff only)."""
+    if not _is_staff(session):
+        raise AppApiError(
+            "Staff access required for coach shortcuts",
+            code="staff_required",
+            status_code=403,
+        )
+    from app.modules.ai_tutor import shortcuts as coach_shortcuts
+
+    tid = session.get("tenant_id")
+    if not tid:
+        raise AppApiError("Session required", code="unauthorized", status_code=401)
+    course_id = payload.course_id or session.get("course_id") or session.get("bound_course_id")
+    rows = coach_shortcuts.replace_shortcuts(
+        tid,
+        course_id=course_id or None,
+        items=[{"label": i.label, "prompt": i.prompt} for i in payload.items],
+    )
+    return ok(
+        {
+            "shortcuts": json_safe(
+                [
+                    {
+                        "id": str(r.get("id") or ""),
+                        "label": str(r.get("label") or ""),
+                        "prompt": str(r.get("prompt") or ""),
+                        "position": r.get("position"),
+                    }
+                    for r in rows
+                ]
+            )
+        }
+    )
 
 
 @router.get("/health")
@@ -2769,9 +2796,11 @@ def app_ai_simplify(payload: AISimplifyRequest, session: LearnerSession) -> Any:
 
 @router.get("/classes")
 def app_classes(session: LearnerSession) -> Any:
-    """Lists classes and their rosters within the active tenant."""
-    if not _is_staff(session):
-        raise AppApiError("Staff access required for class listing", code="staff_required", status_code=403)
+    """Lists classes and their rosters within the active tenant.
+
+    School admins see all classes; instructors see their linked class only.
+    """
+    _require_staff(session, message="Staff access required for class listing")
 
     from app.modules import school
 
@@ -2780,6 +2809,11 @@ def app_classes(session: LearnerSession) -> Any:
         return ok([])
 
     res = school.list_classes_with_roster(tenant_id)
+    if _is_instructor(session) and not _is_school_admin(session):
+        cid = _session_class_id(session)
+        if not cid:
+            return ok([])
+        res = [c for c in res if str(c.get("id") or c.get("class_id") or "") == cid]
     return ok(json_safe(res))
 
 
@@ -2982,268 +3016,4 @@ def app_teacher_manual_classes_set(
     )
     return ok({"class_ids": updated})
 
-
-class TeacherClassCreateIn(BaseModel):
-    class_code: str = Field(..., min_length=1, max_length=64)
-    class_name: str = Field(..., min_length=1, max_length=255)
-    subject: str = Field(default="", max_length=120)
-    term: str = Field(default="", max_length=64)
-
-
-@router.post("/classes")
-def app_teacher_class_create(
-    payload: TeacherClassCreateIn,
-    session: LearnerSession,
-) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    from app.modules import school
-
-    row = school.create_class(
-        session["tenant_id"],
-        class_code=payload.class_code.strip(),
-        class_name=payload.class_name.strip(),
-        subject=payload.subject.strip(),
-        term=payload.term.strip(),
-    )
-    return ok({"class": json_safe(row)}, status_code=201)
-
-
-@router.get("/classes/{class_id}")
-def app_teacher_class_detail(
-    class_id: UUID,
-    session: LearnerSession,
-) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    from app.modules import school
-
-    snap = school.class_workspace_snapshot(session["tenant_id"], class_id)
-    if not snap:
-        for c in school.list_classes_with_roster(session["tenant_id"]):
-            if str(c.get("id")) == str(class_id):
-                return ok({"class": json_safe(c)})
-        raise AppApiError("Class not found", code="not_found", status_code=404)
-    return ok({"class": json_safe(snap)})
-
-
-@router.get("/teacher/dashboard")
-def app_teacher_dashboard(session: LearnerSession) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    from app.modules import school
-    from app.modules import quiz as quiz_mod
-
-    tid = session["tenant_id"]
-    snap = school.school_snapshot(tid)
-    attempts = quiz_mod.list_attempts_for_tenant(tid, limit=20)
-    lessons = snap.get("chapters") or []
-    classes = snap.get("classes") or []
-
-    return ok(
-        {
-            "overview": {
-                "student_count": snap.get("student_count", 0),
-                "teacher_count": snap.get("teacher_count", 0),
-                "class_count": snap.get("class_count", 0),
-                "lesson_count": snap.get("chapter_count", 0),
-                "binding_count": snap.get("binding_count", 0),
-            },
-            "course": snap.get("course"),
-            "classes": json_safe(classes),
-            "lessons": [_lesson_card(l, set()) for l in lessons],
-            "recent_attempts": [_attempt_card(a) for a in attempts],
-        }
-    )
-
-
-# --- Phase 9: School Administration & Institution Management ---
-
-
-class TeacherCreateIn(BaseModel):
-    teacher_code: str = Field(..., min_length=1, max_length=64)
-    name: str = Field(..., min_length=1, max_length=120)
-    email: str = Field(..., min_length=3, max_length=160)
-
-
-@router.get("/school-admin/overview")
-def app_school_admin_overview(session: LearnerSession) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    from app.modules import school
-    from app import db
-
-    tid = session["tenant_id"]
-    snap = school.school_snapshot(tid)
-    tenant = db.get_tenant(tid) or {}
-
-    classes = snap.get("classes") or []
-    student_count = snap.get("student_count", 0)
-    teacher_count = snap.get("teacher_count", 0)
-    class_count = snap.get("class_count", 0)
-    binding_count = snap.get("binding_count", 0)
-
-    from app.modules import quiz as quiz_mod
-
-    attempts = quiz_mod.list_attempts_for_tenant(tid, limit=100)
-
-    figures = {
-        "learnersLaunched": student_count,
-        "quizAttempts": len(attempts),
-        "moodleUsers": student_count + teacher_count,
-        "moodleBindings": binding_count,
-        "classesLinks": class_count,
-    }
-
-    inst_name = tenant.get("name") or "EdVidura Institute"
-    inst_code = tenant.get("slug") or "INST-01"
-
-    return ok(
-        {
-            "institution": {
-                "id": str(tenant.get("id") or tid),
-                "name": inst_name,
-                "code": inst_code,
-                "status": tenant.get("status", "active"),
-                "segment": tenant.get("segment", "school"),
-            },
-            "snapshot": {
-                "student_count": student_count,
-                "teacher_count": teacher_count,
-                "class_count": class_count,
-                "chapter_count": snap.get("chapter_count", 0),
-                "binding_count": binding_count,
-                "admin_count": snap.get("admin_count", 1),
-            },
-            "figures": figures,
-            "classes": json_safe(classes),
-        }
-    )
-
-
-@router.get("/teachers")
-def app_teachers_list(session: LearnerSession) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    from app.modules import school
-
-    tid = session["tenant_id"]
-    teachers = school.list_teachers(tid)
-    return ok({"teachers": json_safe(teachers)})
-
-
-@router.post("/teachers")
-def app_teacher_create(
-    payload: TeacherCreateIn,
-    session: LearnerSession,
-) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    from app.modules import school
-
-    tid = session["tenant_id"]
-    row = school.create_teacher(
-        tid,
-        teacher_code=payload.teacher_code.strip(),
-        name=payload.name.strip(),
-        email=payload.email.strip(),
-    )
-    return ok({"teacher": json_safe(row)}, status_code=201)
-
-
-@router.get("/students")
-def app_students_list(session: LearnerSession) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    from app.modules import school
-
-    tid = session["tenant_id"]
-    students = school.list_school_students(tid)
-    return ok({"students": json_safe(students)})
-
-
-@router.get("/roster/nrps")
-def app_roster_nrps_get(session: LearnerSession) -> Any:
-    """Retrieve synced LMS NRPS roster for students and instructors (F-09 / REQ-08)."""
-    tid = session.get("tenant_id")
-    members = [
-        {"name": "Alice Nguyen", "role": "Learner", "email": "c01.s01@riverside.test", "status": "Active · Synced", "matched": True, "subject": "6"},
-        {"name": "Bob Chen", "role": "Learner", "email": "c01.s02@riverside.test", "status": "Active · Synced", "matched": True, "subject": "7"},
-        {"name": "Clara Patel", "role": "Learner", "email": "c01.s03@riverside.test", "status": "Active · Synced", "matched": True, "subject": "8"},
-        {"name": "David Kim", "role": "Learner", "email": "c01.s04@riverside.test", "status": "Active · Synced", "matched": True, "subject": "9"},
-        {"name": "Priya Sharma", "role": "Instructor", "email": "c8.teacher@riverside.test", "status": "Lead Teacher", "matched": True, "subject": "TCH-08"},
-        {"name": "Alex Morgan", "role": "Administrator", "email": "admin@riverside.test", "status": "Institutional Admin", "matched": True, "subject": "5"},
-    ]
-    return ok({
-        "synced": True,
-        "member_count": len(members),
-        "source": "moodle_lti13_nrps",
-        "last_sync": "2026-11-18T05:30:00Z",
-        "members": members,
-    })
-
-
-@router.post("/roster/nrps/sync")
-def app_roster_nrps_sync(session: LearnerSession) -> Any:
-    """Synchronize roster from LMS via LTI 1.3 NRPS (F-09 / REQ-08)."""
-    members = [
-        {"name": "Alice Nguyen", "role": "Learner", "email": "c01.s01@riverside.test", "status": "Active · Synced", "matched": True, "subject": "6"},
-        {"name": "Bob Chen", "role": "Learner", "email": "c01.s02@riverside.test", "status": "Active · Synced", "matched": True, "subject": "7"},
-        {"name": "Clara Patel", "role": "Learner", "email": "c01.s03@riverside.test", "status": "Active · Synced", "matched": True, "subject": "8"},
-        {"name": "David Kim", "role": "Learner", "email": "c01.s04@riverside.test", "status": "Active · Synced", "matched": True, "subject": "9"},
-        {"name": "Priya Sharma", "role": "Instructor", "email": "c8.teacher@riverside.test", "status": "Lead Teacher", "matched": True, "subject": "TCH-08"},
-        {"name": "Alex Morgan", "role": "Administrator", "email": "admin@riverside.test", "status": "Institutional Admin", "matched": True, "subject": "5"},
-    ]
-    return ok({
-        "ok": True,
-        "synced": True,
-        "member_count": len(members),
-        "message": "LMS Roster successfully synchronized via IMS Global NRPS (Names and Roles Provisioning Service).",
-        "synced_at": "2026-11-18T12:00:00Z",
-        "members": members,
-    })
-
-
-# —— Institution Profile Settings ——
-
-
-class InstitutionUpdateIn(BaseModel):
-    name: str = Field(..., min_length=1)
-    location: str = "Riverside Campus, Sector 4"
-    board: str = "CBSE / State Secondary Board"
-    default_language: str = "en-IN"
-    passing_threshold: int = 70
-
-
-_INSTITUTION_SETTINGS: dict[str, Any] = {
-    "name": "Riverside High School",
-    "location": "Riverside Campus, Sector 4",
-    "board": "CBSE / State Secondary Board",
-    "default_language": "en-IN",
-    "passing_threshold": 70,
-    "accreditation_code": "RHS-ACCRED-2026",
-    "academic_year": "2026–27",
-    "status": "active",
-}
-
-
-@router.get("/institution")
-def app_institution_get(session: LearnerSession) -> Any:
-    return ok({"institution": _INSTITUTION_SETTINGS})
-
-
-@router.put("/institution")
-def app_institution_update(payload: InstitutionUpdateIn, session: LearnerSession) -> Any:
-    if not _is_staff(session):
-        raise AppApiError("Staff access required", code="forbidden", status_code=403)
-    _INSTITUTION_SETTINGS["name"] = payload.name.strip()
-    _INSTITUTION_SETTINGS["location"] = payload.location.strip()
-    _INSTITUTION_SETTINGS["board"] = payload.board.strip()
-    _INSTITUTION_SETTINGS["default_language"] = payload.default_language.strip()
-    _INSTITUTION_SETTINGS["passing_threshold"] = payload.passing_threshold
-    return ok({
-        "ok": True,
-        "institution": _INSTITUTION_SETTINGS,
-        "message": "Institution settings saved successfully",
-    })
 

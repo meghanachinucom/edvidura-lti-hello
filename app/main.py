@@ -1,102 +1,69 @@
 """EdVidura LTI Hello — FastAPI multi-tenant Moodle LTI 1.3 spike."""
 from __future__ import annotations
 
+import logging
+from contextlib import asynccontextmanager
 from uuid import UUID
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
     JSONResponse,
     PlainTextResponse,
     RedirectResponse,
+    Response,
 )
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-from pylti1p3.exception import LtiException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
-from app.api.admin_tenants import router as admin_tenants_router
-from app.api.ai import router as ai_api_router
-from app.api.analytics import router as analytics_api_router
 from app.api.app_client import AppApiError
-from app.api.app_client import router as app_client_router
 from app.api.app_client.envelope import fail as app_fail
-from app.api.events import router as events_api_router
-from app.api.etims_webhook import router as etims_webhook_router
-from app.modules.linked_data.routes import router as linked_data_router
-from app.api.institution import router as institution_router
-from app.api.skills import router as skills_api_router
-from app.api.sme_public import router as sme_public_router
-from app.api.student import router as student_router
-from app.api.tla import router as tla_api_router
-from app.api.xapi import router as xapi_api_router
-from app.launch_cache import LAUNCH_CACHE
+from app.api.app_client.handlers import (
+    http_exception_handler,
+    request_validation_handler,
+    unhandled_exception_handler,
+)
+from app.api.router_registry import register_routers
 from app.logconfig import configure_logging
 from app.logging_middleware import StructuredLoggingMiddleware
-from app.lti_fastapi import (
-    FastAPIMessageLaunch,
-    FastAPIOIDCLogin,
-    FastAPIRequest,
-    make_launch_data_storage,
-)
-from app.dev_routes import router as dev_router
-from app.onboard_routes import router as onboard_router
-from app.sales_routes import router as sales_router
-from app.auth_routes import router as auth_router
-from app.ops_routes import router as ops_router
-from app.deep_link_routes import router as deep_link_router
-from app.lti_register_routes import router as lti_register_router
-from app.quiz_routes import SESSION_KEY as QUIZ_SESSION_KEY
-from app.quiz_routes import router as quiz_router
-from app.quiz_routes import store_quiz_context
-from app.shell_routes import router as shell_router
-from app.modules.mastery_tutor import router as mastery_tutor_router
-from app.modules.interactive_books import router as interactive_books_router
-from app.modules.learning_graph import router as learning_graph_router
-from app.modules.voice_studio import router as voice_studio_router
-from app.modules.agents.engine import router as agents_engine_router
-from app.modules.grader.service import router as grader_service_router
-from app.modules.adaptive.pathways import router as adaptive_pathways_router
-from app.modules.events.firehose import router as events_firehose_router
-from app.modules.tenancy.blueprint import router as tenancy_blueprint_router
-from app.modules.quiz.algorithmic import router as quiz_algorithmic_router
-from app.modules.skills.benchmark import router as skills_benchmark_router
-from app.modules.compliance.engine import router as compliance_engine_router
-from app.modules.peer_review.service import router as peer_review_router
-from app.modules.video.service import router as video_service_router
-from app.modules.credentials.minter import router as credentials_minter_router
-from app.modules.credits.broker import router as credits_broker_router
-from app.modules.i18n.gateway import router as i18n_gateway_router
-from app.modules.sync.crdt import router as sync_crdt_router
-from app.modules.proctoring.service import router as proctoring_service_router
-from app.modules.coach.quiz_minter import router as coach_quiz_minter_router
-from app.modules.interactive_books.synthesizer import router as interactive_books_synth_router
-from app.modules.coach.topic_bot import router as coach_topic_bot_router
-from app.modules.workforce.transfer import router as workforce_transfer_router
-from app.modules.workforce.apprenticeship import router as workforce_apprenticeship_router
-from app.modules.live_session import router as live_session_router
+from app.openapi_docs import install_custom_openapi, openapi_docs_enabled
 from app.settings import get_settings
-from app.security_boot import assert_safe_for_environment, require_dev_tools
+from app.security_boot import (
+    assert_safe_for_environment,
+    require_dev_tools,
+    security_posture_warnings,
+)
 from app.monitoring import init_monitoring
 from app.rate_limit import RateLimitMiddleware
+from app.csrf_guard import CsrfOriginGuardMiddleware
+from app.request_limits import BodySizeLimitMiddleware
 from app.security_headers import SecurityHeadersMiddleware
-from app.tenant_context import TenantContext, use_tenant_context
-from app.tenancy import (
-    TENANT_A_ID,
-    TENANT_B_ID,
-    build_tool_conf_from_db,
-    display_name_from_launch,
-    resolve_platform,
-)
-from app.tenancy_isolation import prove_launch_events_isolation
 
 configure_logging()
 init_monitoring()
+logger = logging.getLogger("edvidura.boot")
 
 _boot = get_settings()
 assert_safe_for_environment(_boot)
+for _warning in security_posture_warnings(_boot):
+    logger.warning("security posture: %s", _warning)
+_docs_on = openapi_docs_enabled(_boot)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    try:
+        from app.auto_bootstrap import ensure_cloud_database_bootstrapped
+
+        ensure_cloud_database_bootstrapped()
+    except Exception:
+        logger.exception("database bootstrap failed")
+    yield
+
 
 app = FastAPI(
     title="EdVidura",
@@ -105,19 +72,12 @@ app = FastAPI(
         "App API for web + mobile: /api/v1/app (see docs/MOBILE_API.md)."
     ),
     version="0.8.0",
-    docs_url=None if _boot.is_production_like else "/docs",
-    redoc_url=None if _boot.is_production_like else "/redoc",
-    openapi_url=None if _boot.is_production_like else "/openapi.json",
+    lifespan=_lifespan,
+    docs_url="/docs" if _docs_on else None,
+    redoc_url="/redoc" if _docs_on else None,
+    openapi_url="/openapi.json" if _docs_on else None,
 )
-
-
-@app.on_event("startup")
-def _bootstrap_db():
-    try:
-        from app.auto_bootstrap import ensure_cloud_database_bootstrapped
-        ensure_cloud_database_bootstrapped()
-    except Exception:
-        pass
+install_custom_openapi(app)
 
 
 @app.exception_handler(AppApiError)
@@ -130,56 +90,19 @@ async def _app_api_error_handler(_request: Request, exc: AppApiError):
     )
 
 
-app.include_router(app_client_router)
-app.include_router(admin_tenants_router)
-app.include_router(auth_router)
-app.include_router(ops_router)
-app.include_router(onboard_router)
-app.include_router(sales_router)
-app.include_router(dev_router)
-app.include_router(deep_link_router)
-app.include_router(lti_register_router)
-app.include_router(shell_router)
-app.include_router(institution_router)
-app.include_router(student_router)
-app.include_router(xapi_api_router)
-app.include_router(analytics_api_router)
-app.include_router(skills_api_router)
-app.include_router(tla_api_router)
-app.include_router(events_api_router)
-app.include_router(ai_api_router)
-app.include_router(sme_public_router)
-app.include_router(etims_webhook_router)
-app.include_router(linked_data_router)
-app.include_router(quiz_router)
-app.include_router(mastery_tutor_router)
-app.include_router(interactive_books_router)
-app.include_router(learning_graph_router)
-app.include_router(voice_studio_router)
-app.include_router(agents_engine_router)
-app.include_router(grader_service_router)
-app.include_router(adaptive_pathways_router)
-app.include_router(events_firehose_router)
-app.include_router(tenancy_blueprint_router)
-app.include_router(quiz_algorithmic_router)
-app.include_router(skills_benchmark_router)
-app.include_router(compliance_engine_router)
-app.include_router(peer_review_router)
-app.include_router(video_service_router)
-app.include_router(credentials_minter_router)
-app.include_router(credits_broker_router)
-app.include_router(i18n_gateway_router)
-app.include_router(sync_crdt_router)
-app.include_router(proctoring_service_router)
-app.include_router(coach_quiz_minter_router)
-app.include_router(interactive_books_synth_router)
-app.include_router(coach_topic_bot_router)
-app.include_router(workforce_transfer_router)
-app.include_router(workforce_apprenticeship_router)
-app.include_router(live_session_router)
+app.add_exception_handler(RequestValidationError, request_validation_handler)
+app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
+register_routers(app)
 
 _STATIC = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=str(_STATIC)), name="static")
+
+_STUDIO_BOOKS = Path(__file__).resolve().parents[1] / "papermorph-src" / "site"
+if _STUDIO_BOOKS.is_dir():
+    app.mount("/studio-books", StaticFiles(directory=str(_STUDIO_BOOKS)), name="studio_books")
 
 _SPA_DIST = Path(__file__).resolve().parents[1] / "frontend-react" / "dist"
 if (_SPA_DIST / "index.html").is_file():
@@ -208,6 +131,9 @@ def product_marketing():
     path = _STATIC / "marketing" / "index.html"
     return FileResponse(path, media_type="text/html; charset=utf-8")
 
+# Innermost first: body cap -> origin guard -> rate limit -> headers -> logging -> session.
+app.add_middleware(BodySizeLimitMiddleware)
+app.add_middleware(CsrfOriginGuardMiddleware)
 app.add_middleware(
     RateLimitMiddleware,
     enabled=_boot.rate_limit_enabled,
@@ -241,6 +167,16 @@ if not _boot.is_production_like:
     )
 
 
+@app.middleware("http")
+async def _spa_prefers_over_legacy_html(request: Request, call_next):
+    """Serve React index for SPA page paths so Jinja /teacher/* no longer wins."""
+    if request.method == "GET" and prefer_spa_over_legacy_html(request.url.path):
+        return FileResponse(
+            _SPA_DIST / "index.html", media_type="text/html; charset=utf-8"
+        )
+    return await call_next(request)
+
+
 @app.get("/health")
 def health(detail: int = 0):
     """Public probe: lean JSON. Rich fields only outside production/staging."""
@@ -255,10 +191,18 @@ def health(detail: int = 0):
     except Exception:  # noqa: BLE001
         cache_backend = "error"
     try:
-        platforms = len(db.fetch_all_active_platforms())
-        db_ok = True
+        db_ok = db.ping()
     except Exception as exc:  # noqa: BLE001
+        db_ok = False
         db_error = str(exc)
+
+    # Never honor ?detail=1 in production/staging — avoid env/integration leaks.
+    show_detail = not _boot.is_production_like
+    if show_detail and db_ok:
+        try:
+            platforms = len(db.fetch_all_active_platforms())
+        except Exception as exc:  # noqa: BLE001
+            db_error = db_error or str(exc)
 
     lean = {
         "ok": db_ok,
@@ -266,8 +210,6 @@ def health(detail: int = 0):
         "version": app.version,
         "db_ok": db_ok,
     }
-    # Never honor ?detail=1 in production/staging — avoid env/integration leaks.
-    show_detail = not _boot.is_production_like
     if not show_detail:
         return lean
 
@@ -297,8 +239,72 @@ def health(detail: int = 0):
     return out
 
 
+@app.get("/ready")
+def ready():
+    """Readiness probe: 503 until the database answers (for proxies/load balancers)."""
+    try:
+        db_ok = bool(db.ping())
+    except Exception:  # noqa: BLE001
+        db_ok = False
+    return JSONResponse({"ok": db_ok, "db_ok": db_ok}, status_code=200 if db_ok else 503)
+
+
 def _spa_ready() -> bool:
     return (_SPA_DIST / "index.html").is_file()
+
+
+def _legacy_html_shell_enabled() -> bool:
+    """Opt-in Jinja teacher/learn/admin pages. Default off when SPA dist is present."""
+    import os
+
+    return os.getenv("LEGACY_HTML_SHELL", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+# Non-HTML FastAPI handlers that share an SPA client root (must not be overridden).
+_SPA_BACKEND_ONLY_SUFFIXES = (".json", ".csv", ".md", ".pdf")
+_SPA_BACKEND_ONLY_MARKERS = (
+    "/epub-files/",
+    "/discussions",
+    "/learn/coach/shortcuts",
+    # GET must answer 405 (logout is POST-only); the SPA has no such page.
+    "/ops/logout",
+)
+
+
+def _spa_backend_only_path(path: str) -> bool:
+    p = (path or "").split("?", 1)[0].lower()
+    if any(p.endswith(suf) for suf in _SPA_BACKEND_ONLY_SUFFIXES):
+        return True
+    if any(marker in p for marker in _SPA_BACKEND_ONLY_MARKERS):
+        return True
+    # Sandboxed EPUB wrapper and signed session-less reader must stay server-rendered.
+    if p.startswith(("/manuals/", "/read/manuals/")) and p.rstrip("/") not in ("/manuals", "/read/manuals"):
+        return True
+    return False
+
+
+def prefer_spa_over_legacy_html(path: str) -> bool:
+    """When SPA is built, browser page GETs should hit React — not Jinja shell routes.
+
+    Legacy HTML remains available with ``LEGACY_HTML_SHELL=1``. Export/JSON/epub
+    paths under the same prefixes stay on FastAPI.
+    """
+    if not _spa_ready() or _legacy_html_shell_enabled():
+        return False
+    full = (path or "").lstrip("/")
+    root = full.split("/", 1)[0] if full else ""
+    if root not in _SPA_CLIENT_ROOTS:
+        return False
+    if full.startswith(("api/", "lti/", "static/", "assets/")):
+        return False
+    if _spa_backend_only_path("/" + full):
+        return False
+    return True
 
 
 def _landing_page(request: Request) -> HTMLResponse:
@@ -323,7 +329,21 @@ def _landing_page(request: Request) -> HTMLResponse:
 
 @app.get("/demo")
 def public_classroom_demo():
-    """Shareable prototype — same filled CampusHub screens as local Vite / AI Studio."""
+    """Optional marketing landing → SPA. Off by default on production-like/demo.
+
+    Enable only with ``DEMO_PUBLIC_LANDING=1``. Seed/KPI fallbacks remain off in
+    production builds (``VITE_SEED_FALLBACKS=false``).
+    """
+    import os
+
+    landing_on = os.getenv("DEMO_PUBLIC_LANDING", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if _boot.is_production_like and not landing_on:
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
     if _spa_ready():
         return RedirectResponse("/app/?demo=1", status_code=302)
     origin = (_boot.frontend_origin or "http://127.0.0.1:3000").rstrip("/")
@@ -372,6 +392,9 @@ def home(request: Request):
 
 @app.get("/.well-known/jwks.json")
 def jwks():
+    from pylti1p3.exception import LtiException
+    from app.tenancy import build_tool_conf_from_db
+
     try:
         tool_conf = build_tool_conf_from_db(require_platforms=False)
         return JSONResponse(tool_conf.get_jwks())
@@ -383,6 +406,8 @@ def jwks():
 def tenancy_cross_check(request: Request):
     """Dev-only: prove Tenant A cannot see Tenant B launch_events under RLS."""
     require_dev_tools(request)
+    from app.tenancy_isolation import prove_launch_events_isolation
+
     try:
         result = prove_launch_events_isolation()
         if not result["ok"]:
@@ -492,8 +517,14 @@ def _deployment_from_params(params: dict) -> str | None:
     )
 
 
-@app.api_route("/lti/login", methods=["GET", "POST"])
+@app.get("/lti/login")
+@app.post("/lti/login")
 async def lti_login(request: Request):
+    from pylti1p3.exception import LtiException
+    from app.launch_cache import LAUNCH_CACHE
+    from app.lti_fastapi import FastAPIOIDCLogin, FastAPIRequest, make_launch_data_storage
+    from app.tenancy import build_tool_conf_from_db, resolve_platform
+
     try:
         params = await _collect_params(request)
         settings = get_settings()
@@ -520,8 +551,25 @@ async def lti_login(request: Request):
         return PlainTextResponse(f"LTI login error: {exc}", status_code=500)
 
 
-@app.api_route("/lti/launch", methods=["GET", "POST"])
+@app.get("/lti/launch")
+@app.post("/lti/launch")
 async def lti_launch(request: Request):
+    from pylti1p3.exception import LtiException
+    from app.launch_cache import LAUNCH_CACHE
+    from app.lti_fastapi import (
+        FastAPIMessageLaunch,
+        FastAPIRequest,
+        make_launch_data_storage,
+    )
+    from app.quiz_routes import SESSION_KEY as QUIZ_SESSION_KEY
+    from app.quiz_routes import store_quiz_context
+    from app.tenancy import (
+        build_tool_conf_from_db,
+        display_name_from_launch,
+        resolve_platform,
+    )
+    from app.tenant_context import TenantContext, use_tenant_context
+
     try:
         params = await _collect_params(request)
         tool_conf = build_tool_conf_from_db(require_platforms=True)
@@ -807,6 +855,8 @@ async def lti_launch(request: Request):
 def list_launches(tenant_slug: str, request: Request):
     """Dev helper: list launch_events visible under the named tenant's RLS context."""
     require_dev_tools(request)
+    from app.tenancy import TENANT_A_ID, TENANT_B_ID
+
     tenant_map = {
         "tenant-a": TENANT_A_ID,
         "a": TENANT_A_ID,
@@ -856,17 +906,28 @@ _SPA_CLIENT_ROOTS = {
     "login",
     "ops",
     "receipts",
+    "blocks",
+    "practice-journey",
+    "xr-store",
+    # Design-system / access prototype routes (still linked from review tooling).
+    "__prototype",
 }
 
 
 @app.get("/{full_path:path}", response_class=HTMLResponse)
 async def spa_fallback(request: Request, full_path: str):
-    """Serve React SPA index.html for client-side TanStack routes on direct browser refresh."""
+    """Serve React SPA index.html for client-side TanStack routes on direct browser refresh.
+
+    Specific FastAPI routes (including Jinja ``/quiz`` and ``/quiz/result/{uuid}``,
+    and everything under ``/api/...``) are registered earlier and win. Do **not**
+    blanket-exclude ``quiz/`` here — that broke SPA hard-refresh for client quiz
+    paths that are not handled by a more specific backend route.
+    """
     root_segment = full_path.split("/")[0] if full_path else ""
     if (
         _spa_ready()
         and root_segment in _SPA_CLIENT_ROOTS
-        and not full_path.startswith(("api/", "lti/", "static/", "assets/", "quiz/"))
+        and not full_path.startswith(("api/", "lti/", "static/", "assets/"))
     ):
         return FileResponse(_SPA_DIST / "index.html", media_type="text/html; charset=utf-8")
     return JSONResponse({"detail": "Not Found"}, status_code=404)

@@ -8,6 +8,7 @@ import { StatusBanner } from "@/components/shared/StatusBanner";
 import { SessionExpired } from "@/components/shared/SessionExpired";
 import { deepLinkOptions } from "@/data/institute";
 import { mockState, isSessionExpired } from "@/data/mockState";
+import { demoOnly } from "@/components/shared/DemoOnlyNotice";
 
 // SH-05 Deep link picker. Minimal header (wordmark only), no full nav, so it sits outside the shell.
 export const Route = createFileRoute("/lti/deep-link")({
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/lti/deep-link")({
       { property: "og:description", content: t("SH-05.lead") },
     ],
   }),
-  component: DeepLink,
+  component: demoOnly(DeepLink),
 });
 
 const s = (k: string) => t(`SH-05.${k}`);

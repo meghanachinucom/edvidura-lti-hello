@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CheckCircle2,
@@ -9,6 +9,7 @@ import {
   RefreshCw,
   AlertTriangle,
   Search,
+  X,
 } from "lucide-react";
 import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
@@ -16,13 +17,17 @@ import { PillTabs, type PillTab } from "@/components/shared/PillTabs";
 import { DataTable, type Column } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatusBanner } from "@/components/shared/StatusBanner";
+import { useFocusTrap } from "@/components/shared/useFocusTrap";
 import { VoiceInputButton } from "@/components/shared/VoiceControls";
 import { smeSources, smeDefaults, type SourceDoc } from "@/data/smeSources";
 import { ebooks } from "@/data/ebooks";
 import { ebookChapters } from "@/data/ebookContent";
 import { lessons } from "@/data/lessons";
 import { mockState } from "@/data/mockState";
+import { seedFallbackEnabled } from "@/lib/seedFallback";
 import { api } from "@/lib/api";
+import { DemoOnlyNotice } from "@/components/shared/DemoOnlyNotice";
+import { DESIGN_PRESETS } from "@/lib/designSystem";
 
 // TC-15 Source documents, SME Document Search, AuditPro, and Air-Gap Pack Hub.
 export const Route = createFileRoute("/_shell/teacher/sme")({
@@ -55,7 +60,7 @@ function Page() {
 
   // Sources state
   const [active, setActive] = useState<SourceDoc[]>(
-    mockState.teacher.sme === "empty" ? [] : smeSources,
+    seedFallbackEnabled() && mockState.teacher.sme !== "empty" ? smeSources : [],
   );
   const [archived, setArchived] = useState<SourceDoc[]>([]);
   const [saving, setSaving] = useState<null | "manual" | "lesson" | "boot">(null);
@@ -69,6 +74,8 @@ function Page() {
 
   // Inspect Chunks state
   const [inspectDoc, setInspectDoc] = useState<SourceDoc | null>(null);
+  const inspectDrawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(inspectDrawerRef, Boolean(inspectDoc), () => setInspectDoc(null));
 
   // Search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -202,52 +209,53 @@ function Page() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-content space-y-6 px-4 py-8">
+    <div className={DESIGN_PRESETS.pageContainer}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading
-          text="Reference Sources & Knowledge Base"
-          context="Authoritative SME documents, verified vector chunks, AI tutor grounding data, and tamper-proof audit trails."
+          text="Source documents"
+          context="SME sources for tutor grounding, document search, and audit review."
         />
         <PillTabs items={tabItems} active={activeTab} label="SME Navigation" />
       </div>
 
-      {/* 4-KPI Summary Header */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-border border-l-4 border-l-secondary bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Indexed Documents
+      <div className={DESIGN_PRESETS.kpiGrid}>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Active sources
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">6 Documents</p>
-          <span className="text-xs text-ink-muted">CBSE & State Guidelines</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-emerald-500 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Verified Chunks
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{active.length}</p>
+          <span className="text-xs text-ink-muted">In the knowledge base</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Archived
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-800">48 Chunks</p>
-          <span className="text-xs text-ink-muted">Available for AI Grounding</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-teal-600 bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Linked Skills
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">{archived.length}</p>
+          <span className="text-xs text-ink-muted">Retired documents</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Search results
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-teal-800">
-            12 Linked Skills
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            {searchResults.length}
           </p>
-          <span className="text-xs text-ink-muted">Mapped to Class 8 Units</span>
-        </div>
-        <div className="rounded-2xl border border-border border-l-4 border-l-accent bg-surface p-4 shadow-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-            Voice Search Ready
+          <span className="text-xs text-ink-muted">From last query</span>
+        </article>
+        <article className={DESIGN_PRESETS.kpiCard}>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Manual options
           </span>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-accent truncate">
-            12 Languages
+          <p className="mt-1 font-heading text-2xl font-extrabold text-ink">
+            {manualOptions.length}
           </p>
-          <span className="text-xs text-ink-muted">Multilingual Vector Embeddings</span>
-        </div>
+          <span className="text-xs text-ink-muted">eBook / chapter links</span>
+        </article>
       </div>
 
-      {activeTab === "sources" && (
+      {/* Source registry is simulated (no SME sources API yet). */}
+      {activeTab === "sources" && !seedFallbackEnabled() && <DemoOnlyNotice />}
+      {activeTab === "sources" && seedFallbackEnabled() && (
         <>
           <div>
             <p className="mt-2 max-w-reading text-ink">{s("lead")}</p>
@@ -360,13 +368,18 @@ function Page() {
               </div>
               <h4 className="font-heading text-sm font-bold text-ink">Upload Reference Document</h4>
               <p className="text-xs text-ink-muted">
-                Drag & drop CBSE curricula, trade manuals, or PDF technical orders to automatically chunk & index.
+                Drag & drop CBSE curricula, trade manuals, or PDF technical orders to automatically
+                chunk & index.
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setActive((prev) => [
-                    { id: `src-${Date.now()}`, title: "Class 8 Mathematics Syllabus & NEP Guidelines (2026–27)", type: "manual" },
+                    {
+                      id: `src-${Date.now()}`,
+                      title: "Class 8 Mathematics Syllabus & NEP Guidelines (2026–27)",
+                      type: "manual",
+                    },
                     ...prev,
                   ]);
                 }}
@@ -628,7 +641,7 @@ function Page() {
                       </p>
                     </div>
                     <span className="font-mono text-xs text-secondary bg-secondary/10 px-2 py-1 rounded">
-                      {entry.hash ? `SEAL:${entry.hash.substring(0, 16)}...` : "VERIFIED_SEAL"}
+                      {entry.hash ? `SEAL:${entry.hash.substring(0, 16)}...` : "UNSEALED"}
                     </span>
                   </div>
                 ))}
@@ -649,14 +662,14 @@ function Page() {
                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                   Items Analyzed
                 </span>
-                <p className="mt-2 text-2xl font-bold text-ink">{iqReport?.total_items ?? 48}</p>
+                <p className="mt-2 text-2xl font-bold text-ink">{iqReport?.total_items ?? "—"}</p>
               </div>
               <div className="rounded-surface border border-border p-4 bg-surface">
                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                   Flagged for Review
                 </span>
                 <p className="mt-2 text-2xl font-bold text-secondary">
-                  {iqReport?.flagged_count ?? 2}
+                  {iqReport?.flagged_count ?? "—"}
                 </p>
               </div>
               <div className="rounded-surface border border-border p-4 bg-surface">
@@ -664,7 +677,7 @@ function Page() {
                   Mean Discrimination
                 </span>
                 <p className="mt-2 text-2xl font-bold text-success">
-                  {iqReport?.mean_discrimination ?? "0.42 (Optimal)"}
+                  {iqReport?.mean_discrimination ?? "—"}
                 </p>
               </div>
             </div>
@@ -694,6 +707,10 @@ function Page() {
             </p>
             {airgapLoading && !airgapData ? (
               <p className="mt-4 text-sm text-ink-muted">Checking air-gap readiness...</p>
+            ) : !airgapData?.ready && !seedFallbackEnabled() ? (
+              <p className="mt-4 text-sm text-ink-muted">
+                Air-gap readiness has not been confirmed by the server.
+              </p>
             ) : (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center gap-3 p-4 rounded-surface border border-success/30 bg-success/5">
@@ -739,34 +756,50 @@ function Page() {
       {/* Inspect Chunks Slide-Over Drawer */}
       {inspectDoc && (
         <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+          <button
+            type="button"
+            className="fixed inset-0 bg-ink/40"
             onClick={() => setInspectDoc(null)}
-            aria-hidden="true"
+            aria-label="Close chunk inspector"
           />
-          <div className="relative z-10 w-full max-w-lg bg-surface border-l border-border h-full shadow-2xl flex flex-col p-6 space-y-5 overflow-y-auto">
+          <div
+            ref={inspectDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sme-inspect-title"
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-lg bg-surface border-l border-border h-full shadow-xl flex flex-col p-6 space-y-5 overflow-y-auto outline-none"
+          >
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>
                 <span className="text-xs uppercase font-bold tracking-wider text-secondary">
                   Vector Knowledge Chunks
                 </span>
-                <h3 className="text-base font-heading font-extrabold text-ink line-clamp-1">
+                <h3
+                  id="sme-inspect-title"
+                  className="text-base font-heading font-extrabold text-ink line-clamp-1"
+                >
                   {inspectDoc.title}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectDoc(null)}
-                className="text-ink-muted hover:text-ink text-xl font-bold p-1 rounded-lg"
+                className="rounded-control p-1 text-ink-muted hover:text-ink"
+                aria-label="Close"
               >
-                &times;
+                <X size={18} aria-hidden />
               </button>
             </div>
 
             <div className="space-y-4">
               <div className="flex items-center justify-between text-xs text-ink-muted bg-surface-sunken p-3 rounded-xl border border-border">
-                <span>Total Indexed Chunks: <strong>8</strong></span>
-                <span>Embedding Model: <strong>multilingual-e5-small</strong></span>
+                <span>
+                  Total Indexed Chunks: <strong>8</strong>
+                </span>
+                <span>
+                  Embedding Model: <strong>multilingual-e5-small</strong>
+                </span>
               </div>
 
               {[
@@ -789,7 +822,10 @@ function Page() {
                   text: "Safety clearance procedures require zero-voltage verification across three-phase conductors prior to earthing switches being engaged in maintenance regimes.",
                 },
               ].map((c) => (
-                <div key={c.id} className="rounded-xl border border-border bg-page-bg p-4 space-y-2 text-xs">
+                <div
+                  key={c.id}
+                  className="rounded-xl border border-border bg-page-bg p-4 space-y-2 text-xs"
+                >
                   <div className="flex items-center justify-between font-mono">
                     <span className="font-bold text-secondary">{c.id}</span>
                     <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">

@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-CVMtlAXi.js";import{r as t}from"./i18n-BkKD23eI.js";var n=e();function r(){return(0,n.jsx)(`span`,{className:`inline-flex shrink-0 items-center rounded-full border border-dashed border-border-control px-2 py-0.5 text-sm font-medium text-ink`,children:t(`shared.draftUntilSaved`)})}export{r as t};

@@ -42,7 +42,15 @@ async def etims_document_refresh(
     raw = await request.body()
     sig = x_edvidura_signature or x_etims_signature
     settings = get_settings()
-    if (settings.etims_webhook_secret or "").strip():
+    secret_set = bool((settings.etims_webhook_secret or "").strip())
+    if settings.is_production_like and not secret_set:
+        # Unsigned inbound document pushes would let anyone publish manual
+        # versions into a tenant. Refuse until ETIMS_WEBHOOK_SECRET is set.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ETIMS webhook is not configured",
+        )
+    if secret_set:
         if not verify_etims_signature(raw, sig):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,

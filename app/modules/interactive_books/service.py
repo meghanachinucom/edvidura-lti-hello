@@ -2,21 +2,38 @@
 
 Manages beat compilation, audio narration synchronizer,
 in-picture interactive concept checks, and SCORM/EPUB packaging.
-100% native EdVidura branding.
+
+Process-local beats are keyed by ``(tenant_id, manual_id)``, gated by
+``require_ephemeral_bf``, and seeded only when ``demo_seeds_enabled()``.
 """
 from __future__ import annotations
 
 import io
 import json
 import zipfile
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional  # noqa: F401 — Any used in compile tx
 
-from app.db import connect
+from app.api.app_client.errors import AppApiError
+from app.api.enterprise_auth import (
+    DEMO_SUITE_TENANT,
+    demo_seeds_enabled,
+    require_ephemeral_bf,
+    resource_key,
+)
+from app.modules import enterprise_persist as persist
 from app.modules.xapi.service import record_statement
 
-# In-memory beats store for offline fallback / seeded books
-_MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
+# UUID aliases used by demo/four-engines fixtures → canonical manual ids
+_ALIAS_MAP: Dict[str, str] = {
+    "11111111-2222-3333-4444-555555555551": "de7900fd-488b-4740-bf7e-7a11b3475cd6",
+    "11111111-2222-3333-4444-555555555552": "science-class8-physics",
+    "11111111-2222-3333-4444-555555555553": "railways-safety-ops",
+    "11111111-2222-3333-4444-555555555554": "vocational-automotive-mfg",
+    "11111111-2222-3333-4444-555555555555": "niti-ethics-values",
+}
+
+# Demo beat templates — never inserted at import time
+_DEMO_BEAT_TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
     "de7900fd-488b-4740-bf7e-7a11b3475cd6": [
         {
             "id": "beat-alg-0",
@@ -24,7 +41,11 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
             "chapter_index": 0,
             "beat_index": 0,
             "title": "The Equal Sign as a Balanced Scale",
-            "narration_text": "An equation states that two mathematical expressions represent the exact same quantity. Picture a balanced physical scale: whatever you do to one side, you must do to the other to keep it balanced.",
+            "narration_text": (
+                "An equation states that two mathematical expressions represent "
+                "the exact same quantity. Picture a balanced physical scale: "
+                "whatever you do to one side, you must do to the other to keep it balanced."
+            ),
             "narration_translations": {
                 "hi": "एक समीकरण यह बताता है कि दो गणितीय भाव बिल्कुल समान मात्रा का प्रतिनिधित्व करते हैं। एक संतुलित तराजू की कल्पना करें।",
                 "te": "ఒక సమీకరణం రెండు గణిత సమాసాలు సరిగ్గా ఒకే విలువను సూచిస్తాయని చెబుతుంది. సమతుల్య త్రాసును ఊహించుకోండి.",
@@ -47,7 +68,10 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
                     "To double the answer",
                 ],
                 "correct_index": 1,
-                "explanation": "Applying operations equally to both sides ensures the mathematical statement remains true.",
+                "explanation": (
+                    "Applying operations equally to both sides ensures the "
+                    "mathematical statement remains true."
+                ),
             },
         },
         {
@@ -56,7 +80,11 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
             "chapter_index": 0,
             "beat_index": 1,
             "title": "Undoing Constant Addition",
-            "narration_text": "In 2x + 5 = 15, our first objective is to isolate the variable term 2x. Because 5 is added, we use the inverse operation: subtract 5 from both sides, yielding 2x = 10.",
+            "narration_text": (
+                "In 2x + 5 = 15, our first objective is to isolate the variable "
+                "term 2x. Because 5 is added, we use the inverse operation: "
+                "subtract 5 from both sides, yielding 2x = 10."
+            ),
             "narration_translations": {
                 "hi": "2x + 5 = 15 में, हमारा पहला लक्ष्य 2x पद को अलग करना है। 5 घटाने पर हमें 2x = 10 मिलता है।",
                 "te": "2x + 5 = 15 లో, మొదటి లక్ష్యం 2x పదాన్ని వేరుచేయడం. రెండు వైపులా 5 తీసివేస్తే 2x = 10 అవుతుంది.",
@@ -82,7 +110,10 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
             "chapter_index": 0,
             "beat_index": 2,
             "title": "Dividing by the Coefficient",
-            "narration_text": "Now we have 2x = 10. The coefficient 2 is multiplying x. We divide both sides by 2 to isolate x completely: x = 10 / 2 = 5.",
+            "narration_text": (
+                "Now we have 2x = 10. The coefficient 2 is multiplying x. "
+                "We divide both sides by 2 to isolate x completely: x = 10 / 2 = 5."
+            ),
             "narration_translations": {
                 "hi": "अब हमारे पास 2x = 10 है। 2 से दोनों पक्षों को भाग देने पर: x = 5।",
                 "te": "ఇప్పుడు 2x = 10 ఉంది. రెండు వైపులా 2 తో భాగిస్తే: x = 5 అవుతుంది.",
@@ -109,7 +140,11 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
             "chapter_index": 0,
             "beat_index": 0,
             "title": "The Three Wire Color Code",
-            "narration_text": "Standard domestic electrical circuits utilize three dedicated conductors: Live, Neutral, and Earth. The earth wire ensures safety by routing fault current into the ground.",
+            "narration_text": (
+                "Standard domestic electrical circuits utilize three dedicated "
+                "conductors: Live, Neutral, and Earth. The earth wire ensures "
+                "safety by routing fault current into the ground."
+            ),
             "narration_translations": {
                 "hi": "घरेलू विद्युत सर्किट में तीन तार होते हैं: लाइव, न्यूट्रल और अर्थ।",
                 "te": "గృహ విద్యుత్ వలయాల్లో మూడు తీగలు ఉంటాయి: లైవ్, న్యూట్రల్ మరియు ఎర్త్.",
@@ -133,7 +168,10 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
                     "To store electricity",
                 ],
                 "correct_index": 1,
-                "explanation": "The earth wire diverts fault currents to earth, tripping the circuit breaker safely.",
+                "explanation": (
+                    "The earth wire diverts fault currents to earth, "
+                    "tripping the circuit breaker safely."
+                ),
             },
         }
     ],
@@ -144,7 +182,10 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
             "chapter_index": 0,
             "beat_index": 0,
             "title": "Automatic Block Signalling System",
-            "narration_text": "Indian Railways operates on automatic block signalling systems to maintain safe headways between consecutive trains.",
+            "narration_text": (
+                "Indian Railways operates on automatic block signalling systems "
+                "to maintain safe headways between consecutive trains."
+            ),
             "narration_translations": {
                 "hi": "भारतीय रेल में स्वचालित ब्लॉक सिग्नलिंग प्रणाली का उपयोग किया जाता है।",
                 "te": "భారతీయ రైల్వేలలో ఆటోమేటిక్ బ్లాక్ సిగ్నలింగ్ వ్యవస్థ ఉపయోగించబడుతుంది.",
@@ -175,7 +216,10 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
             "chapter_index": 0,
             "beat_index": 0,
             "title": "Password Hygiene & MFA Protection",
-            "narration_text": "Strong credentials and Multi-Factor Authentication prevent credential theft across academic systems.",
+            "narration_text": (
+                "Strong credentials and Multi-Factor Authentication prevent "
+                "credential theft across academic systems."
+            ),
             "narration_translations": {
                 "hi": "मजबूत पासवर्ड और मल्टी-फैक्टर प्रमाणीकरण पहली रक्षा पंक्ति हैं।",
                 "te": "బలమైన పాస్‌వర్డ్‌లు మరియు మల్టీ-ఫాక్టర్ ప్రామాణీకరణ రక్షణ కల్పిస్తాయి.",
@@ -206,7 +250,10 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
             "chapter_index": 0,
             "beat_index": 0,
             "title": "Vidura Niti: Truth, Duty & Compassion",
-            "narration_text": "Ancient Indian ethical discourse emphasizes perseverance, intellectual honesty, and treating peers with dignity.",
+            "narration_text": (
+                "Ancient Indian ethical discourse emphasizes perseverance, "
+                "intellectual honesty, and treating peers with dignity."
+            ),
             "narration_translations": {
                 "hi": "विदुर नीति सत्य, कर्तव्यनिष्ठा और करुणा पर जोर देती है।",
                 "te": "విదుర నీతి సత్యం, ధర్మం మరియు కరుణను ప్రతిపాదించింది.",
@@ -232,89 +279,197 @@ _MEM_BEATS: Dict[str, List[Dict[str, Any]]] = {
     ],
 }
 
+# tenant_id, manual_id -> beats
+_MEM_BEATS: Dict[tuple[str, str], List[Dict[str, Any]]] = {}
+_seeds_loaded = False
 
-def get_book_beats(manual_id: str, chapter_index: int = 0, lang: str = "en") -> List[Dict[str, Any]]:
-    """Return synchronized chapter beats, diagram specs, and language-matched narration."""
-    beats = _MEM_BEATS.get(manual_id)
+
+def _ensure_seeds() -> None:
+    global _seeds_loaded
+    if _seeds_loaded:
+        return
+    _seeds_loaded = True
+    if not demo_seeds_enabled():
+        return
+    for mid, beats in _DEMO_BEAT_TEMPLATES.items():
+        _MEM_BEATS[resource_key(DEMO_SUITE_TENANT, mid)] = [dict(b) for b in beats]
+    for alias, canonical in _ALIAS_MAP.items():
+        src = _DEMO_BEAT_TEMPLATES.get(canonical)
+        if src:
+            _MEM_BEATS[resource_key(DEMO_SUITE_TENANT, alias)] = [dict(b) for b in src]
+
+
+def _resolve_manual_key(tenant_id: str, manual_id: str) -> tuple[str, str]:
+    """Return composite key; try alias only within the same tenant."""
+    key = resource_key(tenant_id, manual_id)
+    if key in _MEM_BEATS:
+        return key
+    alt = _ALIAS_MAP.get(manual_id)
+    if alt:
+        alt_key = resource_key(tenant_id, alt)
+        if alt_key in _MEM_BEATS:
+            return alt_key
+    return key
+
+
+def _row_to_beat(r: Dict[str, Any]) -> Dict[str, Any]:
+    inline = persist.as_json(r.get("inline_check_json")) or {}
+    if isinstance(inline, dict) and "correct" in inline and "correct_index" not in inline:
+        inline = dict(inline)
+        inline["correct_index"] = inline.get("correct")
+    return {
+        "id": str(r["id"]),
+        "manual_id": r["manual_id"],
+        "chapter_index": int(r["chapter_index"]),
+        "beat_index": int(r["beat_index"]),
+        "title": r["title"],
+        "narration_text": r["narration_text"],
+        "narration_translations": persist.as_json(r.get("narration_translations_json"))
+        or {},
+        "visual_diagram": persist.as_json(r.get("visual_diagram_spec")) or {},
+        "inline_check": inline,
+        "duration_sec": int(r.get("duration_sec") or 30),
+    }
+
+
+def _load_beats_from_db(
+    tenant_id: str, manual_id: str, chapter_index: int
+) -> List[Dict[str, Any]]:
+    rows = persist.fetchall(
+        tenant_id,
+        """
+        SELECT id, manual_id, chapter_index, beat_index, title, narration_text,
+               narration_translations_json, visual_diagram_spec,
+               inline_check_json, duration_sec
+        FROM book_chapter_beats
+        WHERE manual_id = %s AND chapter_index = %s
+        ORDER BY beat_index ASC
+        """,
+        (manual_id, chapter_index),
+        feature="interactive manuals",
+    )
+    return [_row_to_beat(r) for r in rows]
+
+
+def _ensure_durable_demo_beats(tenant_id: str, manual_id: str, chapter_index: int) -> None:
+    """Seed demo templates into DB for the demo suite tenant only."""
+    if not demo_seeds_enabled() or tenant_id != DEMO_SUITE_TENANT:
+        return
+    canonical = _ALIAS_MAP.get(manual_id, manual_id)
+    templates = _DEMO_BEAT_TEMPLATES.get(canonical) or _DEMO_BEAT_TEMPLATES.get(manual_id)
+    if not templates:
+        return
+    existing = _load_beats_from_db(tenant_id, manual_id, chapter_index)
+    if existing:
+        return
+    for b in templates:
+        if int(b.get("chapter_index", 0)) != chapter_index:
+            continue
+        persist.execute(
+            tenant_id,
+            """
+            INSERT INTO book_chapter_beats (
+                tenant_id, manual_id, chapter_index, beat_index, title,
+                narration_text, narration_translations_json, visual_diagram_spec,
+                inline_check_json, duration_sec
+            ) VALUES (
+                %s::uuid, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s
+            )
+            ON CONFLICT (tenant_id, manual_id, chapter_index, beat_index) DO NOTHING
+            """,
+            (
+                tenant_id,
+                manual_id,
+                chapter_index,
+                b["beat_index"],
+                b["title"],
+                b["narration_text"],
+                persist.dumps(b.get("narration_translations") or {}),
+                persist.dumps(b.get("visual_diagram") or {}),
+                persist.dumps(b.get("inline_check") or {}),
+                b.get("duration_sec", 30),
+            ),
+            feature="interactive manuals",
+        )
+
+
+def _not_found(manual_id: str) -> None:
+    raise AppApiError(
+        "Manual beats not found",
+        code="not_found",
+        status_code=404,
+    )
+
+
+def get_book_beats(
+    manual_id: str,
+    tenant_id: str,
+    chapter_index: int = 0,
+    lang: str = "en",
+) -> List[Dict[str, Any]]:
+    """Return synchronized chapter beats for the authenticated tenant only."""
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        raise AppApiError(
+            "Session tenant required",
+            code="unauthorized",
+            status_code=401,
+        )
+
+    if persist.use_durable(feature="interactive manuals"):
+        _ensure_durable_demo_beats(tid, manual_id, chapter_index)
+        beats = _load_beats_from_db(tid, manual_id, chapter_index)
+        alt = _ALIAS_MAP.get(manual_id)
+        if not beats and alt:
+            _ensure_durable_demo_beats(tid, alt, chapter_index)
+            beats = _load_beats_from_db(tid, alt, chapter_index)
+    else:
+        require_ephemeral_bf("interactive manuals")
+        _ensure_seeds()
+        key = _resolve_manual_key(tid, manual_id)
+        beats = list(_MEM_BEATS.get(key) or [])
+
     if not beats:
-        alias_map = {
-            "11111111-2222-3333-4444-555555555551": "de7900fd-488b-4740-bf7e-7a11b3475cd6",
-            "11111111-2222-3333-4444-555555555552": "science-class8-physics",
-            "11111111-2222-3333-4444-555555555553": "railways-safety-ops",
-            "11111111-2222-3333-4444-555555555554": "vocational-automotive-mfg",
-            "11111111-2222-3333-4444-555555555555": "niti-ethics-values",
-        }
-        alt_id = alias_map.get(manual_id)
-        if alt_id:
-            beats = _MEM_BEATS.get(alt_id)
-    if not beats:
-        beats = list(_MEM_BEATS.values())[0] if _MEM_BEATS else []
+        _not_found(manual_id)
 
-    # Try DB
-    try:
-        with connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT id, manual_id, chapter_index, beat_index, title, narration_text,
-                           narration_translations_json, visual_diagram_spec, inline_check_json, duration_sec
-                    FROM book_chapter_beats
-                    WHERE manual_id = %s AND chapter_index = %s
-                    ORDER BY beat_index ASC
-                    """,
-                    (manual_id, chapter_index),
-                )
-                rows = cur.fetchall()
-                if rows:
-                    beats = []
-                    for r in rows:
-                        beats.append({
-                            "id": str(r["id"]),
-                            "manual_id": r["manual_id"],
-                            "chapter_index": r["chapter_index"],
-                            "beat_index": r["beat_index"],
-                            "title": r["title"],
-                            "narration_text": r["narration_text"],
-                            "narration_translations": r["narration_translations_json"] or {},
-                            "visual_diagram": r["visual_diagram_spec"] or {},
-                            "inline_check": r["inline_check_json"] or {},
-                            "duration_sec": r["duration_sec"],
-                        })
-    except Exception:
-        pass
-
-    # Filter/enrich for language
-    results = []
+    results: List[Dict[str, Any]] = []
+    lang_code = lang.split("-")[0] if "-" in lang else lang
     for b in beats:
         b_copy = dict(b)
-        translations = b_copy.get("narration_translations", {})
-        # Language matched narration if requested
-        lang_code = lang.split("-")[0] if "-" in lang else lang
+        translations = b_copy.get("narration_translations", {}) or {}
         if lang_code in translations:
             b_copy["active_narration"] = translations[lang_code]
         else:
             b_copy["active_narration"] = b_copy.get("narration_text", "")
         results.append(b_copy)
-
     return results
 
 
 def compile_beats_from_content(
     manual_id: str,
+    tenant_id: str,
     title: str,
     raw_text: str,
     chapter_index: int = 0,
 ) -> Dict[str, Any]:
-    """Auto-generate structured visual beats and inline checks from raw textbook text."""
-    paragraphs = [p.strip() for p in raw_text.split("\n\n") if p.strip()]
-    generated_beats = []
+    """Auto-generate structured visual beats; stored under (tenant, manual_id)."""
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        raise AppApiError(
+            "Session tenant required",
+            code="unauthorized",
+            status_code=401,
+        )
 
+    paragraphs = [p.strip() for p in raw_text.split("\n\n") if p.strip()]
+    generated_beats: List[Dict[str, Any]] = []
     for idx, p in enumerate(paragraphs[:3]):
         beat_id = f"gen-{manual_id[:8]}-{chapter_index}-{idx}"
         first_sentence = p.split(".")[0]
         beat = {
             "id": beat_id,
             "manual_id": manual_id,
+            "tenant_id": tid,
             "chapter_index": chapter_index,
             "beat_index": idx,
             "title": f"Beat {idx + 1}: {first_sentence[:45]}...",
@@ -343,42 +498,60 @@ def compile_beats_from_content(
         }
         generated_beats.append(beat)
 
-    _MEM_BEATS[manual_id] = generated_beats
+    if persist.use_durable(feature="interactive manuals"):
 
-    # Try saving to DB
-    try:
-        with connect() as conn:
-            with conn.cursor() as cur:
-                for b in generated_beats:
-                    cur.execute(
-                        """
-                        INSERT INTO book_chapter_beats (
-                            tenant_id, manual_id, chapter_index, beat_index, title,
-                            narration_text, narration_translations_json, visual_diagram_spec,
-                            inline_check_json, duration_sec
-                        ) VALUES (
-                            (SELECT id FROM tenants WHERE slug = 'riverside' LIMIT 1),
-                            %s, %s, %s, %s, %s, %s, %s, %s, %s
-                        )
-                        """,
-                        (
-                            manual_id,
-                            chapter_index,
-                            b["beat_index"],
-                            b["title"],
-                            b["narration_text"],
-                            json.dumps(b["narration_translations"]),
-                            json.dumps(b["visual_diagram"]),
-                            json.dumps(b["inline_check"]),
-                            b["duration_sec"],
-                        ),
+        def _tx(conn: Any) -> List[Dict[str, Any]]:
+            out: List[Dict[str, Any]] = []
+            for b in generated_beats:
+                row = conn.execute(
+                    """
+                    INSERT INTO book_chapter_beats (
+                        tenant_id, manual_id, chapter_index, beat_index, title,
+                        narration_text, narration_translations_json, visual_diagram_spec,
+                        inline_check_json, duration_sec
+                    ) VALUES (
+                        %s::uuid, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s
                     )
-    except Exception:
-        pass
+                    ON CONFLICT (tenant_id, manual_id, chapter_index, beat_index)
+                    DO UPDATE SET
+                        title = EXCLUDED.title,
+                        narration_text = EXCLUDED.narration_text,
+                        narration_translations_json = EXCLUDED.narration_translations_json,
+                        visual_diagram_spec = EXCLUDED.visual_diagram_spec,
+                        inline_check_json = EXCLUDED.inline_check_json,
+                        duration_sec = EXCLUDED.duration_sec
+                    RETURNING id, manual_id, chapter_index, beat_index, title, narration_text,
+                              narration_translations_json, visual_diagram_spec,
+                              inline_check_json, duration_sec
+                    """,
+                    (
+                        tid,
+                        manual_id,
+                        chapter_index,
+                        b["beat_index"],
+                        b["title"],
+                        b["narration_text"],
+                        persist.dumps(b["narration_translations"]),
+                        persist.dumps(b["visual_diagram"]),
+                        persist.dumps(b["inline_check"]),
+                        b["duration_sec"],
+                    ),
+                ).fetchone()
+                out.append(_row_to_beat(dict(row)))
+            return out
+
+        generated_beats = persist.run_in_tenant_tx(
+            tid, _tx, feature="interactive manuals"
+        )
+    else:
+        require_ephemeral_bf("interactive manuals")
+        _ensure_seeds()
+        _MEM_BEATS[resource_key(tid, manual_id)] = generated_beats
 
     return {
         "ok": True,
         "manual_id": manual_id,
+        "tenant_id": tid,
         "compiled_beats_count": len(generated_beats),
         "beats": generated_beats,
     }
@@ -386,32 +559,50 @@ def compile_beats_from_content(
 
 def grade_beat_check(
     manual_id: str,
+    tenant_id: str,
     beat_id: str,
     selected_option: int,
-    subject: str = "6",
+    subject: str,
 ) -> Dict[str, Any]:
-    """Grade learner's in-picture quick check, unlock next beat, log xAPI statement."""
-    beats = _MEM_BEATS.get(manual_id, [])
+    """Grade learner's in-picture quick check for a tenant-scoped beat."""
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        raise AppApiError(
+            "Session tenant required",
+            code="unauthorized",
+            status_code=401,
+        )
+    sub = str(subject or "").strip()
+    if not sub:
+        raise AppApiError(
+            "Session subject required",
+            code="unauthorized",
+            status_code=401,
+        )
+
+    beats = get_book_beats(manual_id=manual_id, tenant_id=tid, chapter_index=0)
     target_beat = next((b for b in beats if b.get("id") == beat_id), None)
+    if not target_beat:
+        raise AppApiError(
+            "Beat not found",
+            code="not_found",
+            status_code=404,
+        )
 
-    if not target_beat and beats:
-        target_beat = beats[0]
-
-    inline_chk = target_beat.get("inline_check", {}) if target_beat else {}
+    inline_chk = target_beat.get("inline_check", {}) or {}
     correct_idx = inline_chk.get("correct_index", inline_chk.get("correct", 1))
-    is_correct = (selected_option == correct_idx)
+    is_correct = selected_option == correct_idx
 
-    # Log xAPI statement
     try:
         record_statement(
-            actor_id=subject,
-            actor_name="Alice Nguyen",
+            actor_id=sub,
+            actor_name=sub,
             verb="answered" if is_correct else "attempted",
             object_id=f"urn:edvidura:book:{manual_id}:beat:{beat_id}",
             object_name=target_beat.get("title", "Interactive Chapter Quick-Check"),
             score=100.0 if is_correct else 0.0,
             success=is_correct,
-            tenant_slug="riverside",
+            tenant_slug=None,
         )
     except Exception:
         pass
@@ -421,19 +612,26 @@ def grade_beat_check(
         "beat_id": beat_id,
         "is_correct": is_correct,
         "correct_index": correct_idx,
-        "feedback": "Correct! Excellent grasp of the concept." if is_correct else "Not quite. Review the visual diagram and try again.",
-        "explanation": inline_chk.get("explanation", "Active recall reinforces key textbook concepts."),
+        "feedback": (
+            "Correct! Excellent grasp of the concept."
+            if is_correct
+            else "Not quite. Review the visual diagram and try again."
+        ),
+        "explanation": inline_chk.get(
+            "explanation", "Active recall reinforces key textbook concepts."
+        ),
         "next_beat_unlocked": True,
     }
 
 
-def export_scorm_package(manual_id: str, title: str = "Interactive Textbook") -> bytes:
-    """Generate a clean SCORM 1.2 zip bundle for LMS import."""
-    beats = get_book_beats(manual_id=manual_id)
+def export_scorm_package(
+    manual_id: str, tenant_id: str, title: str = "Interactive Textbook"
+) -> bytes:
+    """Generate a SCORM 1.2 zip from tenant-scoped beats only."""
+    beats = get_book_beats(manual_id=manual_id, tenant_id=tenant_id)
     buf = io.BytesIO()
 
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        # imsmanifest.xml
         manifest = f"""<?xml version="1.0" standalone="no" ?>
 <manifest identifier="edvidura_scorm_{manual_id}" version="1.0"
           xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
@@ -458,8 +656,6 @@ def export_scorm_package(manual_id: str, title: str = "Interactive Textbook") ->
 </manifest>"""
         z.writestr("imsmanifest.xml", manifest)
 
-        # index.html
-        beats_json = json.dumps(beats, indent=2)
         html = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -479,7 +675,6 @@ def export_scorm_package(manual_id: str, title: str = "Interactive Textbook") ->
     {"".join(f'<div class="beat"><h2>{b.get("title")}</h2><p>{b.get("narration_text")}</p></div>' for b in beats)}
   </div>
   <script>
-    // SCORM 1.2 LMS API connector stub
     window.addEventListener('load', function() {{
       var api = window.parent.API || window.API;
       if (api) {{
@@ -498,10 +693,12 @@ def export_scorm_package(manual_id: str, title: str = "Interactive Textbook") ->
     return buf.getvalue()
 
 
-def export_epub_html_package(manual_id: str, title: str = "Interactive Textbook") -> str:
-    """Generate standalone semantic HTML5 / EPUB3 readable edition."""
-    beats = get_book_beats(manual_id=manual_id)
-    html = f"""<!DOCTYPE html>
+def export_epub_html_package(
+    manual_id: str, tenant_id: str, title: str = "Interactive Textbook"
+) -> str:
+    """Generate standalone HTML from tenant-scoped beats only."""
+    beats = get_book_beats(manual_id=manual_id, tenant_id=tenant_id)
+    return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -529,4 +726,3 @@ def export_epub_html_package(manual_id: str, title: str = "Interactive Textbook"
   </main>
 </body>
 </html>"""
-    return html

@@ -5,12 +5,21 @@ enforcing tight scope grounding with 100% native EdVidura branding.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app.api.enterprise_auth import (
+    AuthenticatedSession,
+    require_self_or_staff,
+    session_tenant_id,
+)
+
 router = APIRouter(prefix="/api/v1/coach/topic", tags=["Chapter-Scoped Doubt Tutor"])
 
+# Immutable chapter scope catalog — no learner PII / no mutable tenant store.
+# Ungated in production (static curriculum text only).
 _CHAPTER_CONTEXTS: Dict[str, Dict[str, Any]] = {
     "ch-linear-balance": {
         "chapter_id": "ch-linear-balance",
@@ -43,7 +52,10 @@ class ChapterAskRequest(BaseModel):
     user_id: Optional[str] = "6"
 
 @router.get("/{chapter_id}/init")
-def init_chapter_tutor(chapter_id: str) -> Dict[str, Any]:
+def init_chapter_tutor(
+    chapter_id: str, session: AuthenticatedSession
+) -> Dict[str, Any]:
+    session_tenant_id(session)
     ctx = _CHAPTER_CONTEXTS.get(chapter_id) or _CHAPTER_CONTEXTS["default"]
     return {
         "ok": True,
@@ -51,11 +63,23 @@ def init_chapter_tutor(chapter_id: str) -> Dict[str, Any]:
         "chapter_title": ctx["chapter_title"],
         "scope_summary": ctx["scope_summary"],
         "starter_prompts": ctx["starter_prompts"],
-        "tutor_greeting": f"Hello! I am your focused study assistant for {ctx['chapter_title']}. Ask me any question strictly related to this chapter's concepts, formulas, and proofs."
+        "tutor_greeting": (
+            f"Hello! I am your focused study assistant for {ctx['chapter_title']}. "
+            "Ask me any question strictly related to this chapter's concepts, "
+            "formulas, and proofs."
+        ),
     }
 
+
 @router.post("/{chapter_id}/ask")
-def ask_chapter_tutor(chapter_id: str, payload: ChapterAskRequest) -> Dict[str, Any]:
+def ask_chapter_tutor(
+    chapter_id: str,
+    payload: ChapterAskRequest,
+    session: AuthenticatedSession,
+) -> Dict[str, Any]:
+    session_tenant_id(session)
+    # Bind identity; response does not store user_id (static catalog Q&A).
+    require_self_or_staff(session, payload.user_id)
     ctx = _CHAPTER_CONTEXTS.get(chapter_id) or _CHAPTER_CONTEXTS["default"]
     q_lower = payload.student_question.lower()
     

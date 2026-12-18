@@ -49,7 +49,7 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "template_type": "card-grid",
         "icon": "Library",
         "data_endpoint": "/api/v1/app/manuals",
-        "mutation_endpoint": "/api/v1/app/manuals",
+        "mutation_endpoint": None,
         "kpis": [
             {"label": "Digital Textbooks", "value": "5 Volumes"},
             {"label": "Accessibility Rating", "value": "WCAG 2.1 AA"},
@@ -57,7 +57,6 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         ],
         "actions": [
             {"id": "open_library", "label": "Browse Digital Library", "route": "/manuals"},
-            {"id": "export_epub", "label": "Export EPUB3 Bundle", "endpoint": "/api/v1/app/manuals"},
         ],
     },
     {
@@ -94,7 +93,7 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "template_type": "knowledge-graph",
         "icon": "ListChecks",
         "data_endpoint": "/api/v1/ld/graph",
-        "mutation_endpoint": "/api/v1/app/personalized/generate",
+        "mutation_endpoint": None,
         "kpis": [
             {"label": "Graph Nodes", "value": "8 Competency Nodes"},
             {"label": "Competency Mapping", "value": "Aligned to Syllabus"},
@@ -143,7 +142,7 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "template_type": "interactive-studio",
         "icon": "Library",
         "data_endpoint": "/api/v1/app/deep-link/items",
-        "mutation_endpoint": "/api/v1/app/manuals/upload",
+        "mutation_endpoint": None,
         "kpis": [
             {"label": "Authoring Mode", "value": "WYSIWYG & Document Upload"},
             {"label": "Deep Link Items", "value": "6 LMS Pickable Items"},
@@ -187,8 +186,8 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "description": "RAG-powered knowledge retrieval engine over institutional course materials with voice search in 12 languages.",
         "template_type": "data-table",
         "icon": "ShieldCheck",
-        "data_endpoint": "/api/v1/app/sme/sources",
-        "mutation_endpoint": "/api/v1/app/sme/search",
+        "data_endpoint": None,
+        "mutation_endpoint": None,
         "kpis": [
             {"label": "Indexed Chunks", "value": "Course Reference Texts"},
             {"label": "Voice Querying", "value": "Enabled"},
@@ -371,7 +370,7 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "description": "Dynamic numerical question generator evaluating randomized parameters via safe AST syntax evaluation with configurable tolerance.",
         "template_type": "interactive-studio",
         "icon": "ClipboardList",
-        "data_endpoint": "/api/v1/quiz/algorithmic/mint",
+        "data_endpoint": None,
         "mutation_endpoint": "/api/v1/quiz/algorithmic/evaluate",
         "kpis": [
             {"label": "Generator Model", "value": "Pure Python Safe AST"},
@@ -437,7 +436,7 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "description": "Double-blind student peer evaluation with instructor benchmark calibration, anonymized submissions, and rubric alignment score.",
         "template_type": "interactive-studio",
         "icon": "Users",
-        "data_endpoint": "/api/v1/peer-review/assign",
+        "data_endpoint": None,
         "mutation_endpoint": "/api/v1/peer-review/submit-grade",
         "kpis": [
             {"label": "Review Format", "value": "Double-Blind Anonymous"},
@@ -525,7 +524,7 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "description": "High-performance terminology translation engine caching academic concept translations across Hindi, Telugu, Tamil, and Kannada.",
         "template_type": "interactive-studio",
         "icon": "MessageCircle",
-        "data_endpoint": "/api/v1/i18n/translate",
+        "data_endpoint": None,
         "mutation_endpoint": "/api/v1/i18n/translate",
         "kpis": [
             {"label": "Supported Languages", "value": "12 Indian Locales"},
@@ -547,7 +546,8 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "description": "Conflict-free revision sync protocol allowing learners to submit notes, quiz responses, and lesson progress without continuous connectivity.",
         "template_type": "data-table",
         "icon": "BookOpen",
-        "data_endpoint": "/api/v1/sync/pull?doc_id=doc-notes-c08-01&since_rev=0",
+        # pull is POST-only; workspace catalog always GETs data_endpoint
+        "data_endpoint": None,
         "mutation_endpoint": "/api/v1/sync/push",
         "kpis": [
             {"label": "Sync Model", "value": "Append-Only Conflict-Free Ledger"},
@@ -591,7 +591,7 @@ BUILTIN_FEATURES: List[Dict[str, Any]] = [
         "description": "On-demand quiz generator synthesizing a 3-question diagnostic comprehension check directly from the active tutoring dialog.",
         "template_type": "interactive-studio",
         "icon": "MessageCircle",
-        "data_endpoint": "/api/v1/coach/mint-quiz",
+        "data_endpoint": None,
         "mutation_endpoint": "/api/v1/coach/submit-minted-quiz",
         "kpis": [
             {"label": "Questions", "value": "3 Targeted Conceptual Checks"},
