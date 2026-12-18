@@ -11699,7 +11699,7 @@
           "Auth"
         ],
         "summary": "Demo Launch",
-        "description": "Dev-only persona bootstrap (Riverside RHS-C08).\n\nDisabled in production/staging unless ``DEMO_LAUNCH_ENABLED=1``.\nRedirect carries a short-lived exchange ``code`` only — never a long-lived\n``token`` query param (SPA exchanges via POST /api/v1/auth/exchange).\n\n**Roles:** public. Student = learner; Teacher = instructor; Admin = school admin.",
+        "description": "Synthetic learner/instructor bootstrap only.\n\nDisabled in production-like envs unless ``DEMO_LAUNCH_ENABLED=1``.\nPrivileged personas (school-admin) are **never** available on GET — use POST\nwith ``DEMO_ACCESS_CODE`` in the JSON body.\n\n**Roles:** public. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "demo_launch_api_v1_auth_demo_launch_get",
         "parameters": [
           {
@@ -11747,6 +11747,48 @@
           "public"
         ],
         "security": []
+      },
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Demo Launch Post",
+        "description": "Privileged school-admin demo requires POST + DEMO_ACCESS_CODE secret.\n\nLearner/instructor may also POST without a code (same as GET). Access codes\nmust never appear in query strings, logs, or responses.\n\n**Roles:** public. Student = learner; Teacher = instructor; Admin = school admin.",
+        "operationId": "demo_launch_post_api_v1_auth_demo_launch_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoLaunchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-edvidura-roles": [
+          "public"
+        ],
+        "security": []
       }
     },
     "/api/v1/auth/logout": {
@@ -11755,7 +11797,7 @@
           "Auth"
         ],
         "summary": "Auth Logout Api",
-        "description": "Clear LTI and ops session cookies.\n\n**Roles:** public. Student = learner; Teacher = instructor; Admin = school admin.",
+        "description": "Revoke the presented learner token(s) server-side and clear session cookies.\n\n**Roles:** public. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "auth_logout_api_api_v1_auth_logout_post",
         "responses": {
           "200": {
@@ -11929,9 +11971,31 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "6",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Subject"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -12013,9 +12077,31 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "6",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Subject"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -12091,15 +12177,33 @@
         "summary": "Run Diagnostic",
         "description": "Provide placement questions or evaluate answers to calibrate starting mastery level.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "run_diagnostic_api_v1_app_tutor_diagnostic_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DiagnosticRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -12162,8 +12266,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/api/v1/app/tutor/turn": {
@@ -12174,15 +12277,33 @@
         "summary": "Tutor Turn",
         "description": "Stateful single question turn controller with 3-step hint ladder.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "tutor_turn_api_v1_app_tutor_turn_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TurnRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -12245,8 +12366,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/api/v1/app/manuals/{manual_id}/beats": {
@@ -12255,7 +12375,6 @@
           "Manuals"
         ],
         "summary": "Get Beats",
-        "description": "Return synchronized beats, animated diagram specs, and language-matched narration.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "get_beats_api_v1_app_manuals__manual_id__beats_get",
         "parameters": [
           {
@@ -12285,6 +12404,22 @@
               "type": "string",
               "default": "en",
               "title": "Lang"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -12345,6 +12480,7 @@
           "teacher",
           "admin"
         ],
+        "description": "**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "security": [
           {
             "BearerAuth": []
@@ -12358,7 +12494,6 @@
           "Manuals"
         ],
         "summary": "Compile Beats",
-        "description": "Compile uploaded text or chapter into structured interactive beats.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "compile_beats_api_v1_app_manuals__manual_id__compile_beats_post",
         "parameters": [
           {
@@ -12368,6 +12503,22 @@
             "schema": {
               "type": "string",
               "title": "Manual Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -12438,6 +12589,7 @@
           "teacher",
           "admin"
         ],
+        "description": "**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "security": [
           {
             "BearerAuth": []
@@ -12451,7 +12603,6 @@
           "Manuals"
         ],
         "summary": "Grade Beat",
-        "description": "Grade in-picture concept check, unlock next beat, log xAPI statement.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "grade_beat_api_v1_app_manuals__manual_id__beats__beat_id__check_post",
         "parameters": [
           {
@@ -12470,6 +12621,22 @@
             "schema": {
               "type": "string",
               "title": "Beat Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -12540,6 +12707,7 @@
           "teacher",
           "admin"
         ],
+        "description": "**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "security": [
           {
             "BearerAuth": []
@@ -12553,7 +12721,6 @@
           "Manuals"
         ],
         "summary": "Export Scorm",
-        "description": "Download SCORM 1.2 zip bundle.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "export_scorm_api_v1_app_manuals__manual_id__export_scorm_get",
         "parameters": [
           {
@@ -12574,6 +12741,22 @@
               "default": "EdVidura Interactive Course",
               "title": "Title"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -12631,6 +12814,7 @@
           "teacher",
           "admin"
         ],
+        "description": "**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "security": [
           {
             "BearerAuth": []
@@ -12644,7 +12828,6 @@
           "Manuals"
         ],
         "summary": "Export Epub",
-        "description": "Download standalone HTML5 / EPUB3 readable edition.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "export_epub_api_v1_app_manuals__manual_id__export_epub_get",
         "parameters": [
           {
@@ -12665,6 +12848,22 @@
               "default": "EdVidura Digital Textbook",
               "title": "Title"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -12722,6 +12921,7 @@
           "teacher",
           "admin"
         ],
+        "description": "**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "security": [
           {
             "BearerAuth": []
@@ -13021,6 +13221,210 @@
         ]
       }
     },
+    "/api/v1/app/learner/evidence": {
+      "post": {
+        "tags": [
+          "Skills"
+        ],
+        "summary": "Ingest Learner Evidence",
+        "description": "Record learner evidence (self or staff-in-tenant); idempotent on natural key.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
+        "operationId": "ingest_learner_evidence_api_v1_app_learner_evidence_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceIngestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Ingest Learner Evidence Api V1 App Learner Evidence Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized — missing/invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — role or tenant policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-edvidura-roles": [
+          "student",
+          "teacher",
+          "admin"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Skills"
+        ],
+        "summary": "List Learner Evidence",
+        "operationId": "list_learner_evidence_api_v1_app_learner_evidence_get",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response List Learner Evidence Api V1 App Learner Evidence Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized — missing/invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — role or tenant policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-edvidura-roles": [
+          "student",
+          "teacher",
+          "admin"
+        ],
+        "description": "**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/app/ple/difference-plan": {
       "get": {
         "tags": [
@@ -13035,9 +13439,31 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "6",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Subject"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -13119,9 +13545,31 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "6",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Subject"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -13197,6 +13645,24 @@
         "summary": "Get Curriculum Coverage",
         "description": "Curriculum Coverage Check matrix for instructors.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "get_curriculum_coverage_api_v1_app_curriculum_coverage_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -13204,6 +13670,16 @@
               "application/json": {
                 "schema": {
                   "title": "Response Get Curriculum Coverage Api V1 App Curriculum Coverage Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -13237,16 +13713,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppErrorEnvelope"
-                }
-              }
-            }
           }
         },
         "x-edvidura-roles": [
@@ -13258,8 +13724,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/api/v1/app/sme/link-competency": {
@@ -13270,15 +13735,33 @@
         "summary": "Link Sme Competency",
         "description": "Link an SME uploaded document to a curriculum skill.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "link_sme_competency_api_v1_app_sme_link_competency_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LinkDocRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -13341,8 +13824,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/api/v1/app/voice/languages": {
@@ -13353,6 +13835,24 @@
         "summary": "List Languages",
         "description": "Return all 12 supported Indian locales with native script labels.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "list_languages_api_v1_app_voice_languages_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -13360,6 +13860,16 @@
               "application/json": {
                 "schema": {
                   "title": "Response List Languages Api V1 App Voice Languages Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -13393,16 +13903,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppErrorEnvelope"
-                }
-              }
-            }
           }
         },
         "x-edvidura-roles": [
@@ -13414,8 +13914,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/api/v1/app/voice/cleanup": {
@@ -13426,15 +13925,33 @@
         "summary": "Cleanup Voice",
         "description": "Strip fillers, format equations (e.g. '2x + 5 = 15'), and apply course glossary.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "cleanup_voice_api_v1_app_voice_cleanup_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VoiceCleanupRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -13497,8 +14014,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/api/v1/app/voice/edit-selection": {
@@ -13509,15 +14025,33 @@
         "summary": "Edit Selection",
         "description": "Transform highlighted text via spoken voice instructions (simplify, translate, bullets).\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "edit_selection_api_v1_app_voice_edit_selection_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VoiceEditSelectionRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -13580,8 +14114,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/api/v1/app/voice/preferences": {
@@ -13590,7 +14123,7 @@
           "Voice"
         ],
         "summary": "Get Preferences",
-        "description": "Return learner voice and speech preferences.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
+        "description": "Return learner voice and speech preferences (self or staff-in-tenant).\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "get_preferences_api_v1_app_voice_preferences_get",
         "parameters": [
           {
@@ -13598,9 +14131,31 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "6",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Subject"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -13672,8 +14227,26 @@
           "Voice"
         ],
         "summary": "Update Preferences",
-        "description": "Save learner voice and speech preferences.\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
+        "description": "Save learner voice preferences (self or staff-in-tenant).\n\n**Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.",
         "operationId": "update_preferences_api_v1_app_voice_preferences_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -13745,8 +14318,7 @@
           {
             "BearerAuth": []
           }
-        ],
-        "parameters": []
+        ]
       }
     },
     "/health": {
@@ -13828,7 +14400,6 @@
           },
           "source_chunks": {
             "items": {
-              "additionalProperties": true,
               "type": "object"
             },
             "type": "array",
@@ -14110,7 +14681,6 @@
           "upload": {
             "type": "string",
             "format": "binary",
-            "contentMediaType": "application/octet-stream",
             "title": "Upload"
           }
         },
@@ -14358,6 +14928,39 @@
         ],
         "title": "DctPlanCreateIn"
       },
+      "DemoLaunchBody": {
+        "properties": {
+          "persona": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Persona"
+          },
+          "access_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Code"
+          },
+          "next": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Next",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "persona"
+        ],
+        "title": "DemoLaunchBody"
+      },
       "DiagnosticRequest": {
         "properties": {
           "skill_id": {
@@ -14394,8 +14997,7 @@
                 "type": "null"
               }
             ],
-            "title": "Subject",
-            "default": "6"
+            "title": "Subject"
           }
         },
         "type": "object",
@@ -14476,6 +15078,50 @@
         ],
         "title": "EssayGradeIn"
       },
+      "EvidenceIngestRequest": {
+        "properties": {
+          "competency_uri": {
+            "type": "string",
+            "title": "Competency Uri"
+          },
+          "evidence_source": {
+            "type": "string",
+            "title": "Evidence Source"
+          },
+          "source_uri": {
+            "type": "string",
+            "title": "Source Uri"
+          },
+          "score_pct": {
+            "type": "integer",
+            "title": "Score Pct",
+            "default": 100
+          },
+          "mastery_level": {
+            "type": "integer",
+            "title": "Mastery Level",
+            "default": 1
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competency_uri",
+          "evidence_source",
+          "source_uri"
+        ],
+        "title": "EvidenceIngestRequest"
+      },
       "ExchangeRequest": {
         "properties": {
           "code": {
@@ -14510,7 +15156,6 @@
           "json_body": {
             "anyOf": [
               {
-                "additionalProperties": true,
                 "type": "object"
               },
               {
@@ -14726,7 +15371,6 @@
       "LabSaveIn": {
         "properties": {
           "pack": {
-            "additionalProperties": true,
             "type": "object",
             "title": "Pack"
           },
@@ -15022,7 +15666,6 @@
           },
           "finding_overrides": {
             "items": {
-              "additionalProperties": true,
               "type": "object"
             },
             "type": "array",
@@ -15130,7 +15773,6 @@
             "default": false
           },
           "attempt_meta": {
-            "additionalProperties": true,
             "type": "object",
             "title": "Attempt Meta"
           }
@@ -15489,8 +16131,7 @@
                 "type": "null"
               }
             ],
-            "title": "Subject",
-            "default": "6"
+            "title": "Subject"
           }
         },
         "type": "object",
@@ -15519,13 +16160,6 @@
           "type": {
             "type": "string",
             "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
           }
         },
         "type": "object",
@@ -15629,8 +16263,7 @@
                 "type": "null"
               }
             ],
-            "title": "Subject",
-            "default": "6"
+            "title": "Subject"
           }
         },
         "type": "object",
