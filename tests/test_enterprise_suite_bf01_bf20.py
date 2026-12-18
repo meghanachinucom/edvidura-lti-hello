@@ -17,6 +17,16 @@ def _enterprise_auth(monkeypatch):
 
 
 def test_bf01_intelligent_intervention_agents():
+    # Durable mode starts with an empty table; don't depend on earlier runs.
+    for name, metric, op, threshold in (
+        ("bf01 low quiz score", "quiz_score", "<", 60),
+        ("bf01 inactivity", "days_inactive", ">=", 3),
+    ):
+        created = client.post("/api/v1/agents/rules", json={
+            "rule_name": name, "metric": metric, "operator": op, "threshold": threshold,
+        })
+        assert created.status_code == 200, created.text
+
     res = client.get("/api/v1/agents/status")
     assert res.status_code == 200
     data = res.json()

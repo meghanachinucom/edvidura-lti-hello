@@ -158,7 +158,15 @@ def test_create_tenant_and_platform(client: TestClient):
     assert str(resolved.tenant_id) == tenant["id"]
 
 
-def test_onboard_page_renders(client: TestClient):
+def test_onboard_page_renders(client: TestClient, monkeypatch):
+    from app.main import _spa_ready
+
+    if _spa_ready():
+        # React owns /onboard when the SPA is built; Jinja page is opt-in.
+        spa = client.get("/onboard")
+        assert spa.status_code == 200
+        assert '<div id="root"></div>' in spa.text
+        monkeypatch.setenv("LEGACY_HTML_SHELL", "1")
     r = client.get("/onboard")
     assert r.status_code == 200
     assert "Connect your school" in r.text

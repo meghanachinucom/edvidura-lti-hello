@@ -492,7 +492,7 @@ def test_other_static_assets_remain_public(upload_env):
         ("staging", "staging"),
         ("development", "development"),
         ("dev", "development"),
-        ("demo", "development"),
+        ("demo", "demo"),  # Safe Demo: its own production-like environment
         ("", "development"),
         ("prodution", "production"),  # typo must fail closed
         ("live", "production"),

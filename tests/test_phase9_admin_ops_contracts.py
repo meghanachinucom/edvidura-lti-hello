@@ -389,6 +389,9 @@ def test_html_operator_csrf_and_session_lifecycle(client: TestClient):
     # Confirm operator session is still active on dashboard
     dash_res = client.get("/ops/dashboard", follow_redirects=False)
     assert dash_res.status_code == 200
+    # With the SPA built, /ops/dashboard is the React shell; the session is
+    # enforced by the ops data API behind it.
+    assert client.get("/api/v1/ops/overview").status_code == 200
 
     # 4. Untrusted origin on HTML retry-lrs -> 403 CSRF rejection
     bad_retry = client.post(
@@ -426,10 +429,16 @@ def test_html_operator_csrf_and_session_lifecycle(client: TestClient):
     assert good_logout.status_code == 303
     assert good_logout.headers["location"] == "/ops/login"
 
-    # 8. Subsequent dashboard access after HTML logout redirects to /ops/login (303)
+    # 8. After HTML logout the operator session is gone
+    from app.main import _spa_ready
+
+    assert client.get("/api/v1/ops/overview").status_code == 401
     post_dash = client.get("/ops/dashboard", follow_redirects=False)
-    assert post_dash.status_code == 303
-    assert post_dash.headers["location"] == "/ops/login"
+    if _spa_ready():
+        assert '<div id="root"></div>' in post_dash.text
+    else:
+        assert post_dash.status_code == 303
+        assert post_dash.headers["location"] == "/ops/login"
 
 
 def test_operator_csrf_rigorous_edge_cases(client: TestClient):

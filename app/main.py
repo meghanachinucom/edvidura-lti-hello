@@ -271,6 +271,8 @@ _SPA_BACKEND_ONLY_MARKERS = (
     "/epub-files/",
     "/discussions",
     "/learn/coach/shortcuts",
+    # GET must answer 405 (logout is POST-only); the SPA has no such page.
+    "/ops/logout",
 )
 
 
