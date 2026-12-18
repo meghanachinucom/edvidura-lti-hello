@@ -465,6 +465,23 @@ function Page() {
                   }
                   return pickReply(q, turns.length)?.answer || "";
                 }}
+                onRecordTurn={(question, answer, citations) => {
+                  setTurns((prev) => [
+                    ...prev,
+                    {
+                      id: prev.length,
+                      question,
+                      reply: {
+                        id: `live-${Date.now()}-${prev.length}`,
+                        question,
+                        answer,
+                        checkYourself: "",
+                        sources:
+                          citations && citations.length > 0 ? citations : ["Ask Vidura Live"],
+                      },
+                    },
+                  ]);
+                }}
               />
             </div>
           )}

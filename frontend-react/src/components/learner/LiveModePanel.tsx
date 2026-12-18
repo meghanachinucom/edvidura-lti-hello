@@ -21,6 +21,7 @@ export interface LiveTranscriptItem {
   id: string;
   role: "user" | "assistant" | "system";
   text: string;
+  timestamp?: string;
   status?: "interrupted" | "abstained";
 }
 
@@ -50,6 +51,7 @@ interface LiveModePanelProps {
   topic: string;
   onClose: () => void;
   onAskTutor?: (question: string) => Promise<string>;
+  onRecordTurn?: (question: string, answer: string, citations?: string[]) => void;
 }
 
 function capTwoSentences(text: string): string {
@@ -83,7 +85,7 @@ function stopMediaStream(stream: MediaStream | null | undefined) {
   }
 }
 
-export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps) {
+export function LiveModePanel({ topic, onClose, onAskTutor, onRecordTurn }: LiveModePanelProps) {
   const { bcp47 } = useLocale();
 
   const [liveState, setLiveState] = useState<LiveState>("paused");
@@ -115,6 +117,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
   const fallbackModeRef = useRef(false);
   const speakingFallbackRef = useRef(false);
   const echoResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingUserTurnRef = useRef<string>("");
   const mutedRef = useRef(false);
   const endedRef = useRef(false);
   const bcp47Ref = useRef(bcp47);
@@ -125,10 +128,18 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     bcp47Ref.current = bcp47;
   }, [bcp47]);
 
-  const appendItem = useCallback((item: Omit<LiveTranscriptItem, "id">) => {
+  const appendItem = useCallback((item: Omit<LiveTranscriptItem, "id" | "timestamp">) => {
+    const timestamp = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
     setTranscript((prev) => [
       ...prev,
-      { ...item, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` },
+      {
+        ...item,
+        timestamp,
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      },
     ]);
   }, []);
 
@@ -372,9 +383,10 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       if (endedRef.current) return;
 
       appendItem({ role: "assistant", text: replyText });
+      onRecordTurn?.(q, replyText);
       speakBrowserReply(replyText, bcp47Ref.current);
     },
-    [appendItem, onAskTutor, speakBrowserReply, stopPlayback],
+    [appendItem, onAskTutor, onRecordTurn, speakBrowserReply, stopPlayback],
   );
 
   const startBrowserVoiceLoop = useCallback(() => {
@@ -433,9 +445,20 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
 
       rec.onerror = (ev: any) => {
         const errCode = String(ev?.error || "");
+        if (errCode === "no-speech" || errCode === "aborted") {
+          return;
+        }
         if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+          setPermissionNote("Microphone speech recognition is blocked in browser settings.");
+        } else if (errCode === "audio-capture") {
+          setPermissionNote("No active microphone input detected.");
+        } else if (errCode === "network") {
           setPermissionNote(
-            "Microphone permission was blocked in browser or OS settings. You can still type below.",
+            "Browser speech recognition service is unavailable right now. You can type below.",
+          );
+        } else if (errCode) {
+          setPermissionNote(
+            `Speech recognition error (${errCode}). You can type below to continue.`,
           );
         }
       };
@@ -450,7 +473,16 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
           try {
             rec.start();
           } catch {
-            // ignore restart race
+            echoResumeTimerRef.current = setTimeout(() => {
+              if (
+                fallbackModeRef.current &&
+                !mutedRef.current &&
+                !endedRef.current &&
+                !speakingFallbackRef.current
+              ) {
+                startBrowserVoiceLoopRef.current();
+              }
+            }, 100);
           }
         }
       };
@@ -614,6 +646,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
               event?: string;
               text?: string;
               message?: string;
+              citations?: string[];
               audio_b64?: string;
               mime_type?: string;
             };
@@ -632,11 +665,20 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
                 audio.play().catch(() => {});
               }
             } else if (evName === "transcript_user" && msg.text) {
+              pendingUserTurnRef.current = msg.text;
               appendItem({ role: "user", text: msg.text });
             } else if (evName === "transcript_assistant" && msg.text) {
               appendItem({ role: "assistant", text: msg.text });
+              if (pendingUserTurnRef.current) {
+                onRecordTurn?.(pendingUserTurnRef.current, msg.text, msg.citations);
+                pendingUserTurnRef.current = "";
+              }
             } else if (evName === "abstained" && msg.text) {
               appendItem({ role: "assistant", text: msg.text, status: "abstained" });
+              if (pendingUserTurnRef.current) {
+                onRecordTurn?.(pendingUserTurnRef.current, msg.text, msg.citations);
+                pendingUserTurnRef.current = "";
+              }
             } else if (evName === "interrupted") {
               stopPlayback();
               setLiveState("listening");
@@ -1175,16 +1217,21 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
                       : "mr-auto max-w-[90%] bg-surface border border-border text-ink"
               }`}
             >
-              <div className="flex items-center gap-1.5 font-bold text-secondary mb-0.5">
-                {item.role === "assistant" && <Sparkles size={12} aria-hidden />}
-                {item.role === "assistant" && <Volume2 size={12} aria-hidden />}
-                <span>
-                  {item.role === "user"
-                    ? "You"
-                    : item.role === "system"
-                      ? "Live Status"
-                      : "Vidura Live"}
-                </span>
+              <div className="flex items-center justify-between gap-2 font-bold text-secondary mb-0.5">
+                <div className="flex items-center gap-1.5">
+                  {item.role === "assistant" && <Sparkles size={12} aria-hidden />}
+                  {item.role === "assistant" && <Volume2 size={12} aria-hidden />}
+                  <span>
+                    {item.role === "user"
+                      ? "You"
+                      : item.role === "system"
+                        ? "Live Status"
+                        : "Ask Vidura"}
+                  </span>
+                </div>
+                {item.timestamp && (
+                  <span className="text-[10px] font-normal text-ink-muted">{item.timestamp}</span>
+                )}
               </div>
               <p>{item.text}</p>
             </div>

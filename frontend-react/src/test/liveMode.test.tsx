@@ -109,12 +109,42 @@ describe("Ask Vidura LiveModePanel", () => {
 
     const onClose = vi.fn();
     const onAskTutor = vi.fn().mockResolvedValue("Subtract 5 from both sides. What is 2x?");
+    const onRecordTurn = vi.fn();
 
-    render(<LiveModePanel topic="Linear Equations" onClose={onClose} onAskTutor={onAskTutor} />);
+    render(
+      <LiveModePanel
+        topic="Linear Equations"
+        onClose={onClose}
+        onAskTutor={onAskTutor}
+        onRecordTurn={onRecordTurn}
+      />,
+    );
 
     await waitFor(() => {
       expect(screen.getByText(/Using browser voice mode/i)).toBeTruthy();
       expect(startMock).toHaveBeenCalledTimes(1);
+    });
+
+    // Simulate SpeechRecognition auto-restart after onend when active & unmuted
+    recInstance.onend?.();
+    expect(startMock).toHaveBeenCalledTimes(2);
+
+    // Simulate SpeechRecognition diagnostics (network / audio-capture / not-allowed)
+    recInstance.onerror?.({ error: "network" });
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Browser speech recognition service is unavailable right now/i),
+      ).toBeTruthy();
+    });
+    recInstance.onerror?.({ error: "audio-capture" });
+    await waitFor(() => {
+      expect(screen.getByText("No active microphone input detected.")).toBeTruthy();
+    });
+    recInstance.onerror?.({ error: "not-allowed" });
+    await waitFor(() => {
+      expect(
+        screen.getByText("Microphone speech recognition is blocked in browser settings."),
+      ).toBeTruthy();
     });
 
     // Simulate live interim speech text before final result
@@ -134,6 +164,10 @@ describe("Ask Vidura LiveModePanel", () => {
 
     await waitFor(() => {
       expect(onAskTutor).toHaveBeenCalledWith("Help me solve 2x + 5 = 15");
+      expect(onRecordTurn).toHaveBeenCalledWith(
+        "Help me solve 2x + 5 = 15",
+        "Subtract 5 from both sides. What is 2x?",
+      );
       expect(resumeMock).toHaveBeenCalled();
       expect(speakMock).toHaveBeenCalled();
       expect(screen.getByText("Subtract 5 from both sides. What is 2x?")).toBeTruthy();
@@ -145,7 +179,7 @@ describe("Ask Vidura LiveModePanel", () => {
     // Finish TTS playback -> waits ~150ms for speaker echo to clear, then resumes recognition
     lastUtterance?.onend?.();
     await waitFor(() => {
-      expect(startMock).toHaveBeenCalledTimes(2);
+      expect(startMock).toHaveBeenCalledTimes(3);
       expect(screen.getAllByText("Listening...").length).toBeGreaterThan(0);
     });
 
