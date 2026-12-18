@@ -76,6 +76,7 @@ from app.modules.interactive_books.synthesizer import router as interactive_book
 from app.modules.coach.topic_bot import router as coach_topic_bot_router
 from app.modules.workforce.transfer import router as workforce_transfer_router
 from app.modules.workforce.apprenticeship import router as workforce_apprenticeship_router
+from app.modules.live_session import router as live_session_router
 from app.settings import get_settings
 from app.security_boot import assert_safe_for_environment, require_dev_tools
 from app.monitoring import init_monitoring
@@ -175,6 +176,7 @@ app.include_router(interactive_books_synth_router)
 app.include_router(coach_topic_bot_router)
 app.include_router(workforce_transfer_router)
 app.include_router(workforce_apprenticeship_router)
+app.include_router(live_session_router)
 
 _STATIC = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=str(_STATIC)), name="static")

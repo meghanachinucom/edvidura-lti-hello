@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Lightbulb,
   Lock,
+  Radio,
   Sparkles,
   Target,
   ThumbsDown,
@@ -20,6 +21,7 @@ import { t, useLocale } from "@/i18n";
 import { AITrustNote } from "@/components/shared/AITrustNote";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { VoiceInputButton, VoiceListenButton } from "@/components/shared/VoiceControls";
+import { LiveModePanel } from "@/components/learner/LiveModePanel";
 import { coachExchanges, type CoachExchange } from "@/data/coach";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
@@ -137,6 +139,7 @@ function Page() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [liveModeOpen, setLiveModeOpen] = useState(false);
   const [activeHintLevel, setActiveHintLevel] = useState<number>(0);
   const [hintText, setHintText] = useState<string>("");
 
@@ -437,6 +440,11 @@ function Page() {
           aria-label={s("conversation")}
           className="xl:col-span-7 flex flex-col rounded-2xl border border-border bg-surface shadow-xs min-h-[560px]"
         >
+          {liveModeOpen && (
+            <div className="p-4 border-b border-border bg-page-bg/50">
+              <LiveModePanel topic={selectedTopic} onClose={() => setLiveModeOpen(false)} />
+            </div>
+          )}
           {/* Scrollable Chat Area */}
           <div ref={chatScrollRef} className="flex-1 min-h-[460px] max-h-[600px] overflow-y-auto p-5 sm:p-6 space-y-4">
             {turns.length === 0 && (
@@ -608,6 +616,19 @@ function Page() {
                   lang={bcp47}
                   cleanupMode={voiceCleanupMode}
                 />
+                <button
+                  type="button"
+                  onClick={() => setLiveModeOpen((open) => !open)}
+                  aria-pressed={liveModeOpen}
+                  className={`inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    liveModeOpen
+                      ? "border-secondary bg-secondary text-white"
+                      : "border-border bg-surface text-ink hover:bg-highlight"
+                  }`}
+                >
+                  <Radio aria-hidden size={14} />
+                  <span>Live Mode</span>
+                </button>
               </div>
 
               {/* Primary Send Button */}
