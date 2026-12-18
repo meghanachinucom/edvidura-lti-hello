@@ -1,0 +1,23 @@
+$kind: http-request
+description: Clears LTI/session cookies server-side. Postman test script also clears `access_token` / `bearerToken` variables. Client must discard the stored token.
+url: "{{base_url}}/api/v1/auth/logout"
+method: POST
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{access_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('Logout accepted', function () {
+        pm.expect(pm.response.code).to.be.oneOf([200, 204]);
+      });
+      ['access_token', 'bearerToken', 'exchange_code', 'refresh_token'].forEach(function (k) {
+        pm.collectionVariables.set(k, '');
+        pm.environment.set(k, '');
+      });
+    language: text/javascript
+order: 2000

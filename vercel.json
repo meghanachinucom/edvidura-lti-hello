@@ -1,5 +1,12 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm --dir frontend-react install --frozen-lockfile",
+  "buildCommand": "pnpm --dir frontend-react run build",
   "outputDirectory": "frontend-react/dist",
+  "git": {
+    "deploymentEnabled": false
+  },
   "headers": [
     {
       "source": "/(.*).html",
@@ -31,20 +38,54 @@
   ],
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index.py"
+      "source": "/api/:path*",
+      "destination": "https://edvidura-backend.invalid/api/:path*"
     },
     {
-      "source": "/lti/(.*)",
-      "destination": "/api/index.py"
+      "source": "/lti/:path*",
+      "destination": "https://edvidura-backend.invalid/lti/:path*"
+    },
+    {
+      "source": "/.well-known/:path*",
+      "destination": "https://edvidura-backend.invalid/.well-known/:path*"
     },
     {
       "source": "/health",
-      "destination": "/api/index.py"
+      "destination": "https://edvidura-backend.invalid/health"
     },
     {
-      "source": "/read/content/(.*)",
-      "destination": "/api/index.py"
+      "source": "/ready",
+      "destination": "https://edvidura-backend.invalid/ready"
+    },
+    {
+      "source": "/static/:path*",
+      "destination": "https://edvidura-backend.invalid/static/:path*"
+    },
+    {
+      "source": "/quiz/result/:attemptId/:file(ags\\.json|receipt\\.json)",
+      "destination": "https://edvidura-backend.invalid/quiz/result/:attemptId/:file"
+    },
+    {
+      "source": "/teacher/:file(analytics\\.csv|analytics\\.json|attempts\\.csv|time-capsule\\.json)",
+      "destination": "https://edvidura-backend.invalid/teacher/:file"
+    },
+    {
+      "source": "/school-admin/analytics/live.json",
+      "destination": "https://edvidura-backend.invalid/school-admin/analytics/live.json"
+    },
+    {
+      "source": "/read/manuals/:manualId/epub-files/:path*",
+      "destination": "https://edvidura-backend.invalid/read/manuals/:manualId/epub-files/:path*"
+    },
+    {
+      "source": "/read/manuals/:manualId",
+      "has": [
+        {
+          "type": "query",
+          "key": "sig"
+        }
+      ],
+      "destination": "https://edvidura-backend.invalid/read/manuals/:manualId"
     },
     {
       "source": "/((?!assets/).*)",

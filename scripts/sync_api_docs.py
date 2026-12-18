@@ -46,6 +46,7 @@ def main() -> int:
 
     _run("export_app_openapi.py")
     _run("generate_postman.py")
+    _run("generate_mobile_postman.py")
     validate_flags: list[str] = []
     if args.live:
         validate_flags.append("--live")

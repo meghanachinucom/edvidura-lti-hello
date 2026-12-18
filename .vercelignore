@@ -17,5 +17,10 @@ demos
 .github
 .env
 .env.local
+*.env
+*.key
+*.pem
+keys
+api
 package.json
 !frontend-react/dist/**

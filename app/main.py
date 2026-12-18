@@ -167,6 +167,16 @@ if not _boot.is_production_like:
     )
 
 
+@app.middleware("http")
+async def _spa_prefers_over_legacy_html(request: Request, call_next):
+    """Serve React index for SPA page paths so Jinja /teacher/* no longer wins."""
+    if request.method == "GET" and prefer_spa_over_legacy_html(request.url.path):
+        return FileResponse(
+            _SPA_DIST / "index.html", media_type="text/html; charset=utf-8"
+        )
+    return await call_next(request)
+
+
 @app.get("/health")
 def health(detail: int = 0):
     """Public probe: lean JSON. Rich fields only outside production/staging."""
@@ -229,8 +239,70 @@ def health(detail: int = 0):
     return out
 
 
+@app.get("/ready")
+def ready():
+    """Readiness probe: 503 until the database answers (for proxies/load balancers)."""
+    try:
+        db_ok = bool(db.ping())
+    except Exception:  # noqa: BLE001
+        db_ok = False
+    return JSONResponse({"ok": db_ok, "db_ok": db_ok}, status_code=200 if db_ok else 503)
+
+
 def _spa_ready() -> bool:
     return (_SPA_DIST / "index.html").is_file()
+
+
+def _legacy_html_shell_enabled() -> bool:
+    """Opt-in Jinja teacher/learn/admin pages. Default off when SPA dist is present."""
+    import os
+
+    return os.getenv("LEGACY_HTML_SHELL", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+# Non-HTML FastAPI handlers that share an SPA client root (must not be overridden).
+_SPA_BACKEND_ONLY_SUFFIXES = (".json", ".csv", ".md", ".pdf")
+_SPA_BACKEND_ONLY_MARKERS = (
+    "/epub-files/",
+    "/discussions",
+    "/learn/coach/shortcuts",
+)
+
+
+def _spa_backend_only_path(path: str) -> bool:
+    p = (path or "").split("?", 1)[0].lower()
+    if any(p.endswith(suf) for suf in _SPA_BACKEND_ONLY_SUFFIXES):
+        return True
+    if any(marker in p for marker in _SPA_BACKEND_ONLY_MARKERS):
+        return True
+    # Sandboxed EPUB wrapper and signed session-less reader must stay server-rendered.
+    if p.startswith(("/manuals/", "/read/manuals/")) and p.rstrip("/") not in ("/manuals", "/read/manuals"):
+        return True
+    return False
+
+
+def prefer_spa_over_legacy_html(path: str) -> bool:
+    """When SPA is built, browser page GETs should hit React — not Jinja shell routes.
+
+    Legacy HTML remains available with ``LEGACY_HTML_SHELL=1``. Export/JSON/epub
+    paths under the same prefixes stay on FastAPI.
+    """
+    if not _spa_ready() or _legacy_html_shell_enabled():
+        return False
+    full = (path or "").lstrip("/")
+    root = full.split("/", 1)[0] if full else ""
+    if root not in _SPA_CLIENT_ROOTS:
+        return False
+    if full.startswith(("api/", "lti/", "static/", "assets/")):
+        return False
+    if _spa_backend_only_path("/" + full):
+        return False
+    return True
 
 
 def _landing_page(request: Request) -> HTMLResponse:

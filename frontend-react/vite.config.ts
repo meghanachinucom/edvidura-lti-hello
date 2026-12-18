@@ -4,6 +4,14 @@ import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import path from "node:path";
 
+// Dev-server proxy target only (Node-side, never bundled — no VITE_ prefix).
+// Local: http://127.0.0.1:8000 · Safe Demo: EDVIDURA_API_TARGET=https://<demo-host>
+const apiTarget = (process.env["EDVIDURA_API_TARGET"] || "http://127.0.0.1:8000").replace(
+  /\/+$/,
+  "",
+);
+const backendProxy = { target: apiTarget, changeOrigin: true, secure: true };
+
 export default defineConfig({
   plugins: [
     TanStackRouterVite({
@@ -29,22 +37,12 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
-      },
-      "/lti": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
-      },
-      "/moodle": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
-      },
-      "/studio-books": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
-      },
+      "/api": backendProxy,
+      "/lti": backendProxy,
+      "/moodle": backendProxy,
+      "/studio-books": backendProxy,
+      "/health": backendProxy,
+      "/admin": backendProxy,
     },
   },
 });

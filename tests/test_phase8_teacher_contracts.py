@@ -222,6 +222,19 @@ def test_teacher_dashboard_endpoint(client):
     assert l_res.status_code == 403
 
 
+def test_teacher_dashboard_serializes_db_uuids(client, monkeypatch):
+    course_id = uuid4()
+    real_snapshot = school_mod.school_snapshot
+    monkeypatch.setattr(
+        school_mod,
+        "school_snapshot",
+        lambda tid: {**real_snapshot(tid), "course": {"id": course_id, "title": "Electrician Course"}},
+    )
+    res = client.get("/api/v1/app/teacher/dashboard", headers=_instructor_headers())
+    assert res.status_code == 200
+    assert res.json()["data"]["course"]["id"] == str(course_id)
+
+
 def test_classes_list_and_detail(client):
     headers = _instructor_headers()
     # 1. List classes

@@ -77,7 +77,8 @@ export function VerifiableCredentialCard({
 
   const handleCopyLink = () => {
     if (!credential) return;
-    const link = `https://edvidura-deployment.vercel.app/receipts/verify?id=${credential.credential_id}`;
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const link = `${origin}/receipts/verify?id=${encodeURIComponent(credential.credential_id)}`;
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(link).catch(() => {});
     }

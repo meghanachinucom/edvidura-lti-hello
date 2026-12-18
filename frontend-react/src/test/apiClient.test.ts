@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, apiUrl, API_BASE_URL, AUTH_EXPIRED_EVENT } from "@/lib/api";
 import { setBearerToken, getBearerToken } from "@/components/shell/RoleContext";
 import { adaptLesson, adaptQuiz, adaptClassSummary } from "@/lib/adapters";
 
@@ -53,6 +53,37 @@ describe("EdVidura API Client & Adapters", () => {
 
     await expect(api.get("/api/v1/app/session")).rejects.toThrow("Launch token expired");
     expect(getBearerToken()).toBeNull();
+  });
+
+  it("resolves backend paths same-origin when VITE_API_BASE_URL is unset", () => {
+    expect(API_BASE_URL).toBe("");
+    expect(apiUrl("/api/v1/app/session")).toBe("/api/v1/app/session");
+    expect(apiUrl("api/v1/app/home")).toBe("/api/v1/app/home");
+    expect(apiUrl("https://example.test/x")).toBe("https://example.test/x");
+  });
+
+  it("signals session expiry only when a held bearer token is rejected", async () => {
+    const listener = vi.fn();
+    window.addEventListener(AUTH_EXPIRED_EVENT, listener);
+    const unauthorized = () =>
+      Promise.resolve({
+        ok: false,
+        status: 401,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: () =>
+          Promise.resolve({ ok: false, data: null, error: { code: "auth_required", message: "x" } }),
+      });
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(unauthorized));
+    try {
+      await expect(api.get("/api/v1/app/session")).rejects.toBeInstanceOf(ApiError);
+      expect(listener).not.toHaveBeenCalled();
+
+      setBearerToken("expired-token");
+      await expect(api.get("/api/v1/app/session")).rejects.toBeInstanceOf(ApiError);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, listener);
+    }
   });
 
   it("unwraps AppEnvelope data successfully on HTTP 200", async () => {

@@ -102,19 +102,21 @@ def app_teacher_dashboard(session: LearnerSession) -> Any:
                 }
 
     return ok(
-        {
-            "overview": {
-                "student_count": snap.get("student_count", 0),
-                "teacher_count": snap.get("teacher_count", 0),
-                "class_count": len(classes) if classes else snap.get("class_count", 0),
-                "lesson_count": snap.get("chapter_count", 0),
-                "binding_count": snap.get("binding_count", 0),
-            },
-            "course": snap.get("course"),
-            "classes": json_safe(classes),
-            "lessons": [_lesson_card(l, set()) for l in lessons],
-            "recent_attempts": [_attempt_card(a) for a in attempts],
-        }
+        json_safe(
+            {
+                "overview": {
+                    "student_count": snap.get("student_count", 0),
+                    "teacher_count": snap.get("teacher_count", 0),
+                    "class_count": len(classes) if classes else snap.get("class_count", 0),
+                    "lesson_count": snap.get("chapter_count", 0),
+                    "binding_count": snap.get("binding_count", 0),
+                },
+                "course": snap.get("course"),
+                "classes": classes,
+                "lessons": [_lesson_card(l, set()) for l in lessons],
+                "recent_attempts": [_attempt_card(a) for a in attempts],
+            }
+        )
     )
 
 

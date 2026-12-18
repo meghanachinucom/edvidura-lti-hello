@@ -1,0 +1,16 @@
+$kind: http-request
+description: No Bearer → `auth_required`.
+url: "{{base_url}}/api/v1/app/session"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Unauthorized', function () { pm.expect(pm.response.code).to.eql(401); });
+      const b = pm.response.json();
+      pm.test('Envelope error', function () { pm.expect(b.ok).to.eql(false); pm.expect(b.error.code).to.be.a('string'); });
+    language: text/javascript
+order: 1000

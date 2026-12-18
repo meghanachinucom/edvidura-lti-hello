@@ -958,10 +958,11 @@ function DeepLinkPickerModal({ onCancel }: { onCancel: () => void }) {
       }
     } catch {
       // Fallback preview
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
       setPreview({
-        jwksUrl: "https://edvidura-deployment.vercel.app/.well-known/jwks.json",
+        jwksUrl: `${origin}/.well-known/jwks.json`,
         jwtClaims: {
-          iss: "https://edvidura-deployment.vercel.app",
+          iss: origin,
           aud: "https://moodle.example/platform",
           message_type: "LtiDeepLinkingResponse",
           content_items: [{ title: item?.title, type: "ltiResourceLink" }],
