@@ -159,4 +159,56 @@ describe("Ask Vidura LiveModePanel", () => {
       expect(screen.getByText(/Microphone access was denied or unavailable/i)).toBeTruthy();
     });
   });
+
+  it("retries with { video: true } on OverconstrainedError and shows specific camera error causes", async () => {
+    const camTrackStop = vi.fn();
+    const getUserMedia = vi
+      .fn()
+      // 1. Initial mic call
+      .mockResolvedValueOnce({
+        getTracks: () => [],
+        getAudioTracks: () => [],
+        getVideoTracks: () => [],
+      })
+      // 2. First camera attempt -> OverconstrainedError
+      .mockRejectedValueOnce(Object.assign(new Error("Constraint"), { name: "OverconstrainedError" }))
+      // 3. Automatic fallback { video: true } -> succeeds
+      .mockResolvedValueOnce({
+        getTracks: () => [{ stop: camTrackStop }],
+        getAudioTracks: () => [],
+        getVideoTracks: () => [],
+      })
+      // 4. Subsequent camera attempt -> NotFoundError
+      .mockRejectedValueOnce(Object.assign(new Error("No device"), { name: "NotFoundError" }));
+
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia },
+      configurable: true,
+    });
+
+    vi.spyOn(api, "get").mockResolvedValueOnce({ enabled: true, locale: "en-IN" });
+    vi.spyOn(api, "post").mockResolvedValueOnce({
+      session_id: "live-cam1",
+      ws_path: "/api/v1/app/live/ws/live-cam1",
+    });
+
+    render(<LiveModePanel topic="Linear Equations" onClose={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("Listening...");
+    });
+
+    // Click Camera -> OverconstrainedError triggers fallback { video: true }
+    fireEvent.click(screen.getByRole("button", { name: /^camera$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Camera Preview")).toBeTruthy();
+    });
+    expect(getUserMedia).toHaveBeenCalledWith({ video: true });
+
+    // Stop Camera, then click Camera again -> NotFoundError shows specific message
+    fireEvent.click(screen.getByRole("button", { name: /stop camera/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^camera$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("No camera device was detected on this computer.")).toBeTruthy();
+    });
+  });
 });

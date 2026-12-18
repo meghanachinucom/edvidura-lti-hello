@@ -160,7 +160,13 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
           `/api/v1/app/live/config?locale=${encodeURIComponent(bcp47)}`,
         );
         if (cancelled) return;
-        if (!cfg || cfg.enabled === false) {
+        if (!cfg || typeof cfg !== "object" || typeof cfg.enabled !== "boolean") {
+          setOfflineMessage(
+            "Live voice server is currently unreachable. Please use regular text or voice chat.",
+          );
+          return;
+        }
+        if (cfg.enabled === false) {
           setOfflineMessage(
             "Ask Vidura Live is not enabled on this server. You can continue using text or voice chat.",
           );
@@ -178,6 +184,12 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
           topic,
         });
         if (cancelled) return;
+        if (!sess || typeof sess !== "object" || typeof sess.ws_path !== "string") {
+          setOfflineMessage(
+            "Live voice server is currently unreachable. Please use regular text or voice chat.",
+          );
+          return;
+        }
 
         if (navigator.mediaDevices?.getUserMedia) {
           try {
@@ -384,17 +396,44 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+        });
+      } catch (firstErr) {
+        const firstName =
+          firstErr instanceof Error || (typeof firstErr === "object" && firstErr !== null)
+            ? String((firstErr as { name?: unknown }).name || "")
+            : "";
+        if (firstName === "OverconstrainedError" || firstName === "ConstraintNotSatisfiedError") {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        } else {
+          throw firstErr;
+        }
+      }
       videoStreamRef.current = stream;
       setCameraOn(true);
       setPermissionNote(null);
       startSnapshotLoop(stream);
-    } catch {
-      setPermissionNote(
-        "Camera permission was denied or unavailable. Continuing with voice-only mode.",
-      );
+    } catch (err) {
+      const errName =
+        err instanceof Error || (typeof err === "object" && err !== null)
+          ? String((err as { name?: unknown }).name || "")
+          : "";
+      if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+        setPermissionNote("Camera permission was blocked in browser or OS settings.");
+      } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+        setPermissionNote("No camera device was detected on this computer.");
+      } else if (errName === "NotReadableError" || errName === "TrackStartError") {
+        setPermissionNote("Camera is already in use by another app.");
+      } else {
+        setPermissionNote(
+          errName
+            ? `Camera unavailable (${errName}). Continuing with voice-only mode.`
+            : "Camera unavailable. Continuing with voice-only mode.",
+        );
+      }
     }
   };
 
