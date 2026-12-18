@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Lightbulb,
   Lock,
+  Radio,
   Sparkles,
   Target,
   ThumbsDown,
@@ -22,6 +23,7 @@ import { DESIGN_PRESETS } from "@/lib/designSystem";
 import { AITrustNote } from "@/components/shared/AITrustNote";
 import { ErrorAlert } from "@/components/shared/ErrorAlert";
 import { VoiceInputButton, VoiceListenButton } from "@/components/shared/VoiceControls";
+import { LiveModePanel } from "@/components/learner/LiveModePanel";
 import { coachExchanges, type CoachExchange } from "@/data/coach";
 import { mockState } from "@/data/mockState";
 import { api } from "@/lib/api";
@@ -140,6 +142,7 @@ function Page() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [liveModeOpen, setLiveModeOpen] = useState(false);
   const [activeHintLevel, setActiveHintLevel] = useState<number>(0);
   const [hintText, setHintText] = useState<string>("");
 
@@ -442,6 +445,51 @@ function Page() {
           aria-label={s("conversation")}
           className="xl:col-span-7 flex flex-col rounded-2xl border border-border bg-surface shadow-xs min-h-[560px]"
         >
+          {liveModeOpen && (
+            <div className="p-4 border-b border-border bg-page-bg/50">
+              <LiveModePanel
+                topic={selectedTopic}
+                onClose={() => setLiveModeOpen(false)}
+                onAskTutor={async (q) => {
+                  try {
+                    const resp = await api.post<{
+                      answer?: string;
+                      text?: string;
+                      reply?: string;
+                    }>("/api/v1/app/coach", {
+                      question: q,
+                      reply_language: bcp47,
+                      mode: tutorMode === "guided" ? "socratic" : "direct",
+                      current_level:
+                        skillTree.find((item) => item.id === "solve-linear")?.mastery_level || 2,
+                    });
+                    const answer = resp?.answer || resp?.text || resp?.reply;
+                    if (answer) return answer;
+                  } catch {
+                    // fall back to local curriculum reply
+                  }
+                  return seedFallbackEnabled() ? pickReply(q, turns.length)?.answer || "" : "";
+                }}
+                onRecordTurn={(question, answer, citations) => {
+                  setTurns((prev) => [
+                    ...prev,
+                    {
+                      id: prev.length,
+                      question,
+                      reply: {
+                        id: `live-${Date.now()}-${prev.length}`,
+                        question,
+                        answer,
+                        checkYourself: "",
+                        sources:
+                          citations && citations.length > 0 ? citations : ["Ask Vidura Live"],
+                      },
+                    },
+                  ]);
+                }}
+              />
+            </div>
+          )}
           {/* Scrollable Chat Area */}
           <div ref={chatScrollRef} className="flex-1 min-h-[460px] max-h-[600px] overflow-y-auto p-5 sm:p-6 space-y-4">
             {turns.length === 0 && (
@@ -613,6 +661,19 @@ function Page() {
                   lang={bcp47}
                   cleanupMode={voiceCleanupMode}
                 />
+                <button
+                  type="button"
+                  onClick={() => setLiveModeOpen((open) => !open)}
+                  aria-pressed={liveModeOpen}
+                  className={`inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    liveModeOpen
+                      ? "border-secondary bg-secondary text-white"
+                      : "border-border bg-surface text-ink hover:bg-highlight"
+                  }`}
+                >
+                  <Radio aria-hidden size={14} />
+                  <span>Live Mode</span>
+                </button>
               </div>
 
               {/* Primary Send Button */}

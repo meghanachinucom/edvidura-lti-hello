@@ -42,6 +42,7 @@ export default defineConfig({
       "/moodle": backendProxy,
       "/studio-books": backendProxy,
       "/health": backendProxy,
+      "/ready": backendProxy,
       "/admin": backendProxy,
     },
   },
