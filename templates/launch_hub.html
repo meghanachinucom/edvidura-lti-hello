@@ -1,147 +1,481 @@
 {% extends "base_shell.html" %}
 {% block content %}
+<div class="page-wrap">
 
-{% if is_school_admin %}
-<section class="hero-panel">
-  <p class="welcome-kicker">{{ tenant_name }}</p>
-  <h2 class="welcome-title">Hi{% if first_name %}, {{ first_name }}{% endif %}</h2>
-  <p class="welcome-lede">School directories for teachers, classes, and students.</p>
-  <div class="welcome-actions">
-    <a class="btn primary btn-lg" href="/school-admin/teachers?token={{ quiz_token }}">Manage teachers</a>
-    <a class="btn secondary" href="/school-admin/classes?token={{ quiz_token }}">View classes</a>
-  </div>
-</section>
-{% if school_snap %}
-<div class="rail-grid">
-  <div class="block-panel">
-    <h3>School snapshot</h3>
-    <ol class="chapter-timeline">
-      <li class="done">
-        <span class="tl-mark">{{ school_snap.teacher_count }}</span>
-        <span><span class="tl-title">Teachers</span><span class="tl-meta">Active this term</span></span>
-        <span class="pill teal">OK</span>
-      </li>
-      <li class="done">
-        <span class="tl-mark">{{ school_snap.class_count }}</span>
-        <span><span class="tl-title">Classes</span><span class="tl-meta">With LTI launch</span></span>
-        <span class="pill teal">OK</span>
-      </li>
-      <li class="now">
-        <span class="tl-mark">{{ school_snap.student_count }}</span>
-        <span><span class="tl-title">Students</span><span class="tl-meta">Enrolled across courses</span></span>
-        <span class="pill gold">Live</span>
-      </li>
-    </ol>
-  </div>
-  <div class="block-panel">
-    <h3>Today</h3>
-    <ul class="tip-list">
-      <li><strong>Add</strong> a teacher if Moodle enrolls them.</li>
-      <li><strong>Open</strong> Classes to check roster links.</li>
-    </ul>
-  </div>
-</div>
-{% endif %}
-
-{% elif is_instructor %}
-<section class="hero-panel">
-  <p class="welcome-kicker">{{ course }} · {{ tenant_name }}</p>
-  <h2 class="welcome-title">Hi{% if first_name %}, {{ first_name }}{% endif %}</h2>
-  <p class="welcome-lede">Review class results or upload content for this school.</p>
-  <div class="welcome-actions">
-    <a class="btn primary btn-lg" href="/teacher/attempts?token={{ quiz_token }}">View class results</a>
-    <a class="btn secondary" href="/teacher/content?token={{ quiz_token }}">Upload content</a>
-  </div>
-</section>
-<div class="rail-grid">
-  <div class="block-panel">
-    <h3>Teach</h3>
-    <ul class="tip-list">
-      <li><strong>Class results</strong> — see who attempted the quiz.</li>
-      <li><strong>Upload</strong> — add a lesson or question for this school.</li>
-    </ul>
-  </div>
-  <div class="block-panel">
-    <h3>School</h3>
-    {% if school_snap %}
-    <div class="score-big">{{ school_snap.student_count }}</div>
-    <div class="score-sub">Students across {{ school_snap.class_count }} classes</div>
-    {% else %}
-    <p class="soft-note">Open Class results to review attempts.</p>
+{# ════════════════════════════════════════════════════════
+   STUDENT VIEW — one calm composition (not a dashboard)
+   ════════════════════════════════════════════════════════ #}
+{% if not is_instructor and not is_school_admin %}
+  {% set _pct = progress.percent | default(progress.completion_pct) | default(0) if progress else 0 %}
+  {% set lessons = lessons | default(chapter_items) | default([]) %}
+  {% set ns = namespace(up_next=none) %}
+  {% for lesson in lessons %}
+    {% if ns.up_next is none and lesson.now %}
+      {% set ns.up_next = lesson %}
     {% endif %}
-  </div>
-</div>
+  {% endfor %}
+  {% if ns.up_next is none %}
+    {% for lesson in lessons %}
+      {% if ns.up_next is none and not lesson.done %}
+        {% set ns.up_next = lesson %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  {% set up_next = ns.up_next %}
 
-{% else %}
-<section class="hero-panel">
-  <p class="welcome-kicker">{{ course }} · {{ tenant_name }}</p>
-  <h2 class="welcome-title">Hi{% if first_name %}, {{ first_name }}{% endif %}</h2>
-  <p class="welcome-lede">
-    {% if progress and progress.all_lessons_done %}
-    Lessons done — quiz is next.
-    {% elif progress and progress.completed_count %}
-    Continue where you left off. One path: lessons, then quiz.
-    {% else %}
-    Start with lessons, then take the quiz.
+  <section class="student-home motion-hero">
+    <p class="student-home__kicker label-caps text-muted">{{ context_heading or "EdVidura" }}</p>
+    <h1 class="display-hero student-home__title">
+      Hi{% if first_name %}, <span class="text-primary">{{ first_name }}</span>{% else %} there{% endif %}
+    </h1>
+    <p class="body-lg text-muted student-home__lede">
+      {% if is_corporate %}
+        Watch training videos at your pace{% if caps.ask_vidura %} · ask Vidura anytime{% endif %}.
+      {% elif progress and class_snap %}
+        {{ progress.completed_count | default(0) }} of {{ class_snap.lesson_count }} lessons done
+        {% if _pct %}· {{ _pct }}%{% endif %}
+      {% else %}
+        Pick up where you left off.
+      {% endif %}
+    </p>
+
+    <div class="student-home__cta">
+      <a href="{{ continue_href or ('/lessons?token=' ~ quiz_token) }}" class="btn btn-primary">
+        <span class="material-symbols-outlined" style="font-size:16px">play_arrow</span>
+        {{ continue_label or continue_cta_label or "Continue learning" }}
+      </a>
+      {% if caps.ask_vidura %}
+      <a href="/learn/coach?token={{ quiz_token }}" class="btn btn-surface">
+        <span class="material-symbols-outlined" style="font-size:16px">psychology</span>
+        Ask Vidura
+      </a>
+      {% endif %}
+    </div>
+
+    {% if caps.lessons and up_next and not up_next.done %}
+    <a class="student-home__next" href="{{ up_next.href or ('/lessons/' ~ up_next.id ~ '?token=' ~ quiz_token) }}">
+      <span class="label-caps text-muted">Up next</span>
+      <span class="headline-sm">{{ up_next.title }}</span>
+      <span class="material-symbols-outlined student-home__next-ico" aria-hidden="true">arrow_forward</span>
+    </a>
     {% endif %}
-  </p>
-  <div class="continue-card">
-    <div>
-      <div class="continue-tag">Continue</div>
-      <div class="continue-name">{{ continue_label }}</div>
-      <div class="continue-meta">
-        {% if progress and progress.next_lesson %}
-        {{ progress.next_lesson.title }}
-        {% else %}
-        Your next step in this course
-        {% endif %}
+  </section>
+
+  <nav class="student-home__links" aria-label="Quick links">
+    {% if caps.lessons %}<a href="/lessons?token={{ quiz_token }}">Lessons</a>{% endif %}
+    {% if caps.quiz_graded %}<a href="/quiz?token={{ quiz_token }}">Quiz</a>{% endif %}
+    {% if caps.manuals %}<a href="/manuals?token={{ quiz_token }}">Manual</a>{% endif %}
+    {% if caps.study_plan %}<a href="/learn/gap?token={{ quiz_token }}">My plan</a>{% endif %}
+    {% if caps.video_library %}<a href="/learn/micro?token={{ quiz_token }}">{% if is_corporate %}Videos{% else %}Micro{% endif %}</a>{% endif %}
+    {% if (caps.quiz_graded or caps.quiz_practice) and last_result_id %}
+    <a href="/quiz/result/{{ last_result_id }}?token={{ quiz_token }}">Last result</a>
+    {% endif %}
+  </nav>
+
+{# ════════════════════════════════════════════════════════
+   TEACHER VIEW
+   ════════════════════════════════════════════════════════ #}
+{% elif is_instructor and not is_school_admin %}
+
+  {% if class_snap %}
+  {# ── Forest-ink hero ── #}
+  <section class="hero-band">
+    <div style="position:relative;z-index:1">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-xl)">
+        <div>
+          <div style="display:flex;align-items:center;gap:var(--sp-xs);flex-wrap:wrap;margin-bottom:var(--sp-xs)">
+            <span class="chip" style="background:rgba(255,255,255,.1);color:var(--tertiary-fixed);backdrop-filter:blur(8px)">
+              <span class="gem gem-primary" style="animation:ping 1.5s infinite"></span>
+              Instructor · {{ context_heading }}
+            </span>
+            <span class="chip" style="background:rgba(255,255,255,.1);color:var(--surface-container-highest)">
+              {{ tenant_name or "Riverside High" }}
+            </span>
+            <span class="chip" style="background:rgba(255,71,87,.25);color:#fff">Single Class Scope</span>
+          </div>
+          <h1 class="display-hero" style="color:var(--surface-container-lowest);margin-bottom:var(--sp-xs)">
+            Hi{% if first_name %}, {{ first_name }}{% else %} there{% endif %}
+          </h1>
+          <p class="body-md" style="color:var(--outline-variant);max-width:560px">
+            <span class="material-symbols-outlined" style="font-size:16px;color:var(--primary-fixed-dim)">verified_user</span>
+            Figures below are strictly for <strong style="color:var(--surface-container-lowest)">{{ context_heading }}</strong> only
+            ({{ class_snap.student_count }} students · {{ class_snap.lesson_count }} lessons).
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--sp-sm)">
+          <a href="/teacher/attempts?token={{ quiz_token }}" class="btn" style="background:var(--primary-container);color:var(--on-primary-container)">
+            Class results
+            <span class="material-symbols-outlined" style="font-size:16px">arrow_forward</span>
+          </a>
+          <a href="/teacher/analytics?token={{ quiz_token }}" class="btn btn-glass" style="background:rgba(255,255,255,.1);color:var(--surface-container-lowest);border-color:rgba(255,255,255,.2)">
+            <span class="material-symbols-outlined" style="font-size:16px">equalizer</span>
+            Analytics
+          </a>
+          <a href="/lessons?token={{ quiz_token }}" class="btn btn-glass" style="background:rgba(255,255,255,.1);color:var(--surface-container-lowest);border-color:rgba(255,255,255,.2)">
+            <span class="material-symbols-outlined" style="font-size:16px">visibility</span>
+            Preview
+          </a>
+        </div>
       </div>
     </div>
-    <a class="btn primary btn-lg" href="{{ continue_href }}">{{ continue_label }}</a>
-  </div>
-</section>
+  </section>
 
-<div class="rail-grid">
-  <div class="block-panel">
-    <h3>This chapter</h3>
-    {% if chapter_items %}
-    <ol class="chapter-timeline">
-      {% for L in chapter_items %}
-      <li class="{% if L.done %}done{% elif L.now %}now{% else %}open{% endif %}">
-        <span class="tl-mark">{% if L.done %}✓{% elif L.now %}→{% else %}·{% endif %}</span>
-        <span>
-          <span class="tl-title">{{ L.title }}</span>
-          <span class="tl-meta">{{ L.lesson_type | capitalize }}</span>
+  {# ── Class metrics ── #}
+  <div class="grid-4">
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Cohort Enrolled</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter">{{ class_snap.student_count }}</span>
+            <span class="body-sm text-muted">learners</span>
+          </div>
+        </div>
+        <span style="width:40px;height:40px;border-radius:50%;background:var(--surface-container);display:flex;align-items:center;justify-content:center;color:var(--primary)">
+          <span class="material-symbols-outlined">groups</span>
         </span>
-        {% if L.done %}<span class="pill teal">Done</span>
-        {% elif L.now %}<span class="pill gold">Now</span>
-        {% else %}<span class="pill">Open</span>{% endif %}
-      </li>
-      {% endfor %}
-    </ol>
-    {% else %}
-    <p class="soft-note">No lessons published yet for this school.</p>
-    {% endif %}
-  </div>
-  <div class="block-panel">
-    <h3>Last score</h3>
-    {% if last_score is not none %}
-    <div class="score-big">{{ last_score }} / {{ last_max }}</div>
-    <div class="score-sub">
-      {% if ags_available %}Can sync to Moodle{% else %}Saved in EdVidura{% endif %}
+      </div>
     </div>
-    {% else %}
-    <div class="score-big">—</div>
-    <div class="score-sub">No quiz attempt yet</div>
-    {% endif %}
-    <ul class="tip-list">
-      <li><strong>Path:</strong> Lessons → Quiz → My results</li>
-      {% if not ags_available %}
-      <li>Enable <em>Accept grades from the tool</em> in Moodle to sync scores.</li>
-      {% endif %}
-    </ul>
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Active Modules</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter" style="color:var(--secondary)">{{ class_snap.lesson_count }}</span>
+            <span class="body-sm text-muted">units live</span>
+          </div>
+        </div>
+        <span style="width:40px;height:40px;border-radius:50%;background:var(--surface-container);display:flex;align-items:center;justify-content:center;color:var(--secondary)">
+          <span class="material-symbols-outlined">menu_book</span>
+        </span>
+      </div>
+    </div>
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Drill Attempts</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter" style="color:var(--tertiary)">{{ class_snap.attempt_count }}</span>
+            <span class="body-sm text-muted">total</span>
+          </div>
+        </div>
+        <span style="width:40px;height:40px;border-radius:50%;background:var(--surface-container);display:flex;align-items:center;justify-content:center;color:var(--tertiary)">
+          <span class="material-symbols-outlined">bolt</span>
+        </span>
+      </div>
+    </div>
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Class Avg Score</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter">{{ class_snap.avg_percent | default("—") }}{% if class_snap.avg_percent %}%{% endif %}</span>
+          </div>
+        </div>
+        {# circular arc gauge #}
+        <div style="position:relative;width:44px;height:44px;flex-shrink:0">
+          <svg width="44" height="44" style="transform:rotate(-90deg)">
+            <circle cx="22" cy="22" r="18" fill="none" stroke="var(--surface-container-highest)" stroke-width="4"/>
+            <circle cx="22" cy="22" r="18" fill="none" stroke="var(--primary-container)" stroke-width="4"
+              stroke-dasharray="113"
+              stroke-dashoffset="{{ 113 - ((class_snap.avg_percent | default(0)) / 100 * 113) | int }}"
+              stroke-linecap="round"/>
+          </svg>
+          <span class="material-symbols-outlined" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--primary)">trending_up</span>
+        </div>
+      </div>
+      <div style="margin-top:var(--sp-sm);display:flex;align-items:center;gap:var(--sp-xs)">
+        <span class="chip chip-mint" style="font-size:10px">This class</span>
+        <span class="body-sm text-muted">scope only</span>
+      </div>
+    </div>
   </div>
-</div>
-{% endif %}
 
+  {# ── Split stage: attempts feed + roster ── #}
+  <div class="grid-12-7-5">
+
+    {# left — attempts #}
+    <section style="display:flex;flex-direction:column;gap:var(--sp-md)">
+      {# Section header bar #}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:var(--sp-md) var(--sp-lg);
+                  background:linear-gradient(105deg,rgba(52,211,153,.08) 0%,rgba(255,255,255,.6) 100%);
+                  border:1.5px solid rgba(52,211,153,.18);border-radius:var(--r-xl);
+                  backdrop-filter:blur(12px)">
+        <div style="display:flex;align-items:center;gap:var(--sp-sm)">
+          <span style="position:relative;display:flex;width:14px;height:14px;flex-shrink:0">
+            <span style="position:absolute;inset:0;border-radius:50%;background:var(--primary);animation:ping 1.5s infinite;opacity:.5"></span>
+            <span style="position:relative;border-radius:50%;width:14px;height:14px;background:var(--primary)"></span>
+          </span>
+          <div>
+            <h2 class="headline-md" style="line-height:1.1;font-size:18px">Recent attempts</h2>
+            <span class="body-sm text-muted">Filtered to {{ context_heading }}</span>
+          </div>
+        </div>
+        <a href="/teacher/attempts?token={{ quiz_token }}" class="btn btn-primary" style="font-size:12px;padding:6px 14px">
+          View all
+          <span class="material-symbols-outlined" style="font-size:14px">arrow_forward</span>
+        </a>
+      </div>
+
+      {# attempt items #}
+      {% set recent_attempts = recent_attempts | default([]) %}
+      {% if recent_attempts %}
+      {% for att in recent_attempts[:6] %}
+      <div class="attempt-item">
+        <div class="avatar" style="background:linear-gradient(135deg,rgba(52,211,153,.25),rgba(52,211,153,.07));color:var(--primary);font-weight:700;border:1.5px solid rgba(52,211,153,.2)">
+          {{ (att.learner_name or "?")[0].upper() }}
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:var(--sp-xs);flex-wrap:wrap">
+            <span class="headline-sm truncate" style="font-size:14px;font-weight:600">{{ att.learner_name or "Student" }}</span>
+            <span class="body-sm text-muted">· {{ att.time_ago or "" }}</span>
+          </div>
+          <p class="body-sm truncate" style="color:var(--on-surface);margin-top:2px;font-size:12px">{{ att.quiz_title or "Quiz attempt" }}</p>
+          <div style="display:flex;align-items:center;gap:var(--sp-xs);margin-top:4px;flex-wrap:wrap">
+            <span class="chip {% if att.score_pct and att.score_pct >= 70 %}chip-mint{% elif att.score_pct %}chip-sky{% else %}chip-secondary{% endif %}" style="font-size:10px">
+              {{ att.score_str or "—" }}
+            </span>
+            {% if att.synced %}
+            <span class="sync-stamp synced" style="font-size:10px">
+              <span class="material-symbols-outlined" style="font-size:11px">check_circle</span>Synced
+            </span>
+            {% else %}
+            <span class="sync-stamp pending" style="font-size:10px">Pending</span>
+            {% endif %}
+          </div>
+        </div>
+        <a href="/teacher/attempts?token={{ quiz_token }}" class="btn" style="font-size:11px;padding:5px 10px;background:rgba(52,211,153,.08);color:var(--primary);border:1px solid rgba(52,211,153,.2);flex-shrink:0">Review</a>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div style="padding:var(--sp-2xl);text-align:center;background:rgba(255,255,255,.7);border:1.5px dashed rgba(14,43,36,.1);border-radius:var(--r-2xl)">
+        <span class="material-symbols-outlined" style="font-size:48px;display:block;margin-bottom:var(--sp-md);color:var(--on-surface-variant);opacity:.5">pending_actions</span>
+        <p class="headline-sm" style="color:var(--on-surface);margin-bottom:4px">No attempts yet</p>
+        <p class="body-sm text-muted">When students take quizzes, results appear here in real time.</p>
+        <a href="/lessons?token={{ quiz_token }}" class="btn btn-primary" style="margin-top:var(--sp-lg);display:inline-flex">
+          <span class="material-symbols-outlined" style="font-size:15px">visibility</span>
+          Preview lessons
+        </a>
+      </div>
+      {% endif %}
+    </section>
+
+    {# right — roster #}
+    <aside style="display:flex;flex-direction:column;gap:var(--sp-md)">
+      <div style="background:linear-gradient(135deg,rgba(52,211,153,.06) 0%,rgba(255,255,255,.85) 100%);
+                  border:1.5px solid rgba(14,43,36,.07);border-top:2px solid rgba(52,211,153,.2);
+                  border-radius:var(--r-2xl);padding:var(--sp-lg);backdrop-filter:blur(16px)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--sp-md)">
+          <div style="display:flex;align-items:center;gap:var(--sp-sm)">
+            <span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,rgba(52,211,153,.2),rgba(52,211,153,.05));display:flex;align-items:center;justify-content:center;color:var(--primary)">
+              <span class="material-symbols-outlined" style="font-size:18px">groups</span>
+            </span>
+            <div>
+              <h3 class="headline-sm" style="font-size:16px;margin:0">{{ context_heading }} Roster</h3>
+              <span class="body-sm text-muted">{{ class_snap.student_count }} enrolled</span>
+            </div>
+          </div>
+          <span class="chip chip-mint" style="font-size:10px">
+            Class roster
+          </span>
+        </div>
+        {% set roster = class_snap.roster | default([]) %}
+        {% if roster %}
+        <div style="display:flex;flex-direction:column;gap:4px">
+          {% for s in roster %}
+          {% set h1 = (loop.index * 37) % 360 %}
+          {% set h2 = (loop.index * 37 + 40) % 360 %}
+          <div class="roster-item" data-delay="{{ loop.index0 * 0.04 }}"
+               onmouseover="this.style.background='rgba(52,211,153,.08)'" onmouseout="this.style.background='transparent'">
+            <div class="avatar avatar-sm avatar-dynamic" data-h1="{{ h1 }}" data-h2="{{ h2 }}">
+              {{ (s.name or "?")[0].upper() }}
+            </div>
+            <div style="min-width:0;flex:1">
+              <div class="headline-sm truncate" style="font-size:13px;font-weight:600">{{ s.name }}</div>
+              <div class="body-sm text-muted truncate" style="font-size:11px">{{ s.email or s.role or "Student" }}</div>
+            </div>
+            <span class="gem gem-primary" style="flex-shrink:0"></span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:var(--sp-lg)">
+          <span class="material-symbols-outlined" style="font-size:36px;display:block;margin-bottom:8px;color:var(--on-surface-variant);opacity:.5">person_search</span>
+          <p class="body-sm text-muted">Roster not synced yet.</p>
+          <p class="body-sm text-muted" style="font-size:11px">Check NRPS settings.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      {# Quick actions card #}
+      <div style="background:var(--inverse-surface);border-radius:var(--r-xl);padding:var(--sp-lg);display:flex;flex-direction:column;gap:var(--sp-sm)">
+        <span class="label-caps" style="color:var(--outline-variant);margin-bottom:4px">Quick actions</span>
+        <a href="/teacher/content?token={{ quiz_token }}" class="btn" style="background:rgba(52,211,153,.15);color:var(--primary-fixed);border:1px solid rgba(52,211,153,.25);justify-content:flex-start;font-size:13px">
+          <span class="material-symbols-outlined" style="font-size:15px">edit_note</span>
+          Manage lessons
+        </a>
+        <a href="/teacher/ai?token={{ quiz_token }}" class="btn" style="background:rgba(64,194,253,.1);color:var(--secondary-fixed);border:1px solid rgba(64,194,253,.2);justify-content:flex-start;font-size:13px">
+          <span class="material-symbols-outlined" style="font-size:15px">auto_awesome</span>
+          AI tools
+        </a>
+        <a href="/teacher/analytics?token={{ quiz_token }}" class="btn" style="background:rgba(190,242,100,.1);color:var(--tertiary-fixed);border:1px solid rgba(190,242,100,.2);justify-content:flex-start;font-size:13px">
+          <span class="material-symbols-outlined" style="font-size:15px">insights</span>
+          Deep analytics
+        </a>
+      </div>
+    </aside>
+  </div>
+
+  {% else %}
+  {# ── No class linked state ── #}
+  <section class="hero-band">
+    <div style="position:relative;z-index:1;text-align:center;padding:var(--sp-xl) 0">
+      <span class="material-symbols-outlined" style="font-size:56px;color:var(--outline-variant);display:block;margin-bottom:var(--sp-md)">link_off</span>
+      <h1 class="headline-xl" style="color:var(--surface-container-lowest);margin-bottom:var(--sp-sm)">No class is linked to this Moodle launch yet</h1>
+      <p class="body-lg" style="color:var(--outline-variant);margin-bottom:var(--sp-lg)">
+        Your Moodle context hasn't been bound to an EdVidura class.<br>
+        Contact your school admin or use the binding tool below.
+      </p>
+      <a href="/school-admin/classes?token={{ quiz_token }}" class="btn btn-primary">
+        <span class="material-symbols-outlined" style="font-size:16px">add_link</span>
+        Classes &amp; links
+      </a>
+    </div>
+  </section>
+  {% endif %}
+
+{# ════════════════════════════════════════════════════════
+   SCHOOL ADMIN VIEW
+   ════════════════════════════════════════════════════════ #}
+{% elif is_school_admin %}
+
+  {# ── Hero ── #}
+  <section class="frosted card-3xl" style="padding:var(--sp-2xl);position:relative;overflow:hidden">
+    <div class="motion-orb" style="position:absolute;right:-60px;top:-60px;width:360px;height:360px;background:rgba(255,71,87,.12);border-radius:50%;filter:blur(60px);pointer-events:none" aria-hidden="true"></div>
+    <div class="motion-orb motion-orb--late" style="position:absolute;left:30%;bottom:-40px;width:280px;height:280px;background:rgba(7,30,45,.08);border-radius:50%;filter:blur(50px);pointer-events:none" aria-hidden="true"></div>
+
+    <div style="position:relative;z-index:1">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-xl);margin-bottom:var(--sp-2xl)">
+        <div>
+          <div class="chip chip-primary" style="margin-bottom:var(--sp-sm)">
+            <span class="material-symbols-outlined" style="font-size:13px">account_balance</span>
+            Campus Administration · {{ tenant_name or "Riverside High" }}
+          </div>
+          <h1 class="display-hero" style="line-height:.95;margin-bottom:var(--sp-sm)">
+            Hi{% if first_name %}, {{ first_name }}{% else %} there{% endif %}
+          </h1>
+          <p class="body-lg text-muted" style="max-width:500px">
+            Unified governance across {{ class_count or 10 }} active classes, faculty allocation, student rosters, and real-time LMS synchronization.
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--sp-sm)">
+          <a href="/school-admin/classes?token={{ quiz_token }}" class="btn btn-primary">
+            Classes &amp; links
+            <span class="material-symbols-outlined" style="font-size:16px">arrow_forward</span>
+          </a>
+          <a href="/school-admin/teachers?token={{ quiz_token }}" class="btn btn-surface">Teachers</a>
+          <a href="/school-admin/students?token={{ quiz_token }}" class="btn btn-surface">Students</a>
+          <a href="/school-admin/analytics?token={{ quiz_token }}" class="btn btn-surface">Analytics</a>
+        </div>
+      </div>
+
+      {# Stat constellation #}
+      <div class="grid-4">
+        <div style="padding:var(--sp-lg);border-radius:var(--r-xl);background:rgba(255,240,243,.85);backdrop-filter:blur(8px)">
+          <span class="label-caps text-muted">Faculty Pool</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter">{{ teacher_count or "—" }}</span>
+            <span class="body-sm text-muted">teachers</span>
+          </div>
+        </div>
+        <div style="padding:var(--sp-lg);border-radius:var(--r-xl);background:rgba(255,240,243,.85);backdrop-filter:blur(8px)">
+          <span class="label-caps text-muted">Active Cohorts</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter" style="color:var(--secondary)">{{ class_count or "—" }}</span>
+            <span class="body-sm text-muted">classes</span>
+          </div>
+        </div>
+        <div style="padding:var(--sp-lg);border-radius:var(--r-xl);background:rgba(255,240,243,.85);backdrop-filter:blur(8px)">
+          <span class="label-caps text-muted">Total Learners</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter" style="color:var(--tertiary)">{{ student_count or "—" }}</span>
+            <span class="body-sm text-muted">students</span>
+          </div>
+        </div>
+        <div style="padding:var(--sp-lg);border-radius:var(--r-xl);background:rgba(255,240,243,.85);backdrop-filter:blur(8px)">
+          <span class="label-caps text-muted">Lessons Live</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter">{{ lesson_count or "—" }}</span>
+            <span class="body-sm text-muted">total</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ── Classes mosaic ── #}
+  {% set classes = classes | default([]) %}
+  {% set bindings = bindings | default([]) %}
+  {% if classes %}
+  <div>
+    <div class="section-head">
+      <div>
+        <h2 class="headline-lg">Classes Campus Mosaic</h2>
+        <p class="body-md text-muted" style="margin-top:4px">Active cohort registry, curriculum links, and Moodle status.</p>
+      </div>
+      <a href="/school-admin/classes?token={{ quiz_token }}" class="btn btn-glass" style="font-size:13px">All classes &amp; links</a>
+    </div>
+
+    <div class="grid-2" style="gap:var(--sp-md)">
+      {% for cls in classes[:10] %}
+      <div class="card" style="padding:var(--sp-lg);position:relative;overflow:hidden">
+        <div style="position:absolute;top:0;right:0;width:100px;height:100px;background:rgba(255,71,87,.08);border-radius:50%;filter:blur(30px);pointer-events:none"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-sm)">
+          <span class="chip chip-secondary">{{ cls.class_code }}</span>
+          {% set cls_bound = bindings | selectattr('class_id', 'equalto', cls.id) | list | length > 0 if bindings else false %}
+          {% if cls_bound %}
+          <span class="chip chip-primary">
+            <span class="gem gem-primary"></span>
+            Bound
+          </span>
+          {% else %}
+          <span class="chip" style="background:rgba(249,188,58,.15);color:#92400e;">
+            <span class="gem gem-warning" style="animation:ping 1.5s infinite"></span>
+            Needs link
+          </span>
+          {% endif %}
+        </div>
+        <h3 class="headline-md" style="margin-bottom:4px">{{ cls.subject or cls.class_name }}</h3>
+        <div style="background:var(--primary-container);border-radius:var(--r-lg);padding:var(--sp-sm);display:flex;align-items:center;justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:var(--sp-xs)">
+            <span class="material-symbols-outlined" style="font-size:18px;color:var(--primary)">school</span>
+            <div>
+              <div class="label-interactive" style="font-size:13px">{{ cls.teachers[0].name if cls.teachers else "—" }}</div>
+              <div class="body-sm text-muted" style="font-size:11px">{{ cls.students | length }} enrolled students</div>
+            </div>
+          </div>
+          <a href="/school-admin/classes?token={{ quiz_token }}" class="btn btn-surface" style="font-size:12px;padding:4px var(--sp-sm)">
+            <span class="material-symbols-outlined" style="font-size:14px">arrow_outward</span>
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+{% endif %}
+</div>
+<style>
+  .roster-item { display:flex; align-items:center; gap:var(--sp-sm); padding:8px var(--sp-sm); border-radius:var(--r-lg); transition:background .15s; animation:fadeSlideUp .25s ease both; }
+  .avatar-dynamic { font-weight:700; flex-shrink:0; }
+</style>
+<script>
+  document.querySelectorAll('[data-delay]').forEach(el => { el.style.animationDelay = el.dataset.delay + 's'; });
+  document.querySelectorAll('[data-h1]').forEach(el => {
+    const h1 = el.dataset.h1, h2 = el.dataset.h2;
+    el.style.background = `linear-gradient(135deg,hsl(${h1},60%,88%),hsl(${h2},50%,82%))`;
+    el.style.color = `hsl(${h1},50%,30%)`;
+  });
+</script>
 {% endblock %}

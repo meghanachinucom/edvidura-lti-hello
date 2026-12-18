@@ -55,16 +55,33 @@ CREATE POLICY launch_events_tenant_isolation ON launch_events
         tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
     );
 
--- App role must NOT be superuser / BYPASSRLS (Docker POSTGRES_USER is superuser)
+-- App role must NOT be superuser / BYPASSRLS (Docker POSTGRES_USER is superuser).
+-- LOCAL DOCKER ONLY: weak password is intentional for compose smoke tests.
+-- Cloud / demo / production MUST create the role via scripts/ensure_app_role.py
+-- with APP_ROLE_PASSWORD (fail closed) — never deploy with this placeholder.
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edvidura_app') THEN
-        CREATE ROLE edvidura_app LOGIN PASSWORD 'edvidura_app' NOSUPERUSER NOBYPASSRLS;
+        CREATE ROLE edvidura_app LOGIN PASSWORD 'edvidura_app'
+            NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+        RAISE NOTICE 'edvidura_app created with LOCAL-ONLY password; rotate before any shared deploy';
     END IF;
 END
 $$;
 
-GRANT CONNECT ON DATABASE edvidura TO edvidura_app;
+-- Use current_database() so Railway/managed Postgres (non-"edvidura" DB names) work.
+DO $$
+BEGIN
+  EXECUTE format(
+    'GRANT CONNECT ON DATABASE %I TO edvidura_app',
+    current_database()
+  );
+EXCEPTION
+  WHEN insufficient_privilege THEN
+    RAISE NOTICE 'skip GRANT CONNECT (insufficient privilege)';
+  WHEN undefined_object THEN
+    RAISE NOTICE 'skip GRANT CONNECT (role or database missing)';
+END $$;
 GRANT USAGE ON SCHEMA public TO edvidura_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO edvidura_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO edvidura_app;

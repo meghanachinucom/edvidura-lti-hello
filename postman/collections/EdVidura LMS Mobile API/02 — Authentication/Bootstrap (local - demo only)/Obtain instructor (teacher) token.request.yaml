@@ -1,0 +1,69 @@
+$kind: http-request
+description: |-
+  Obtain a short-lived exchange `code` for a synthetic **teacher** session, then automatically POST `/api/v1/auth/exchange` and store `access_token`.
+
+  **Not** username/password login. There is no refresh_token.
+  Blocked on production-like hosts unless `DEMO_LAUNCH_ENABLED=1`.
+  Never ship demo-launch into the App Store client.
+url: "{{base_url}}/api/v1/auth/demo-launch?persona=instructor"
+method: GET
+headers:
+  Accept: "*/*"
+queryParams:
+  - key: persona
+    value: instructor
+    description: Synthetic teacher (local/demo with DEMO_LAUNCH_ENABLED)
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      const loc = pm.response.headers.get('Location') || '';
+      const m = loc.match(/[?&]code=([^&]+)/);
+      if (!m) {
+        console.warn('No exchange code in Location; status=' + pm.response.code);
+        return;
+      }
+      const code = decodeURIComponent(m[1]);
+      pm.collectionVariables.set('exchange_code', code);
+      pm.environment.set('exchange_code', code);
+      pm.sendRequest({
+        url: (pm.environment.get('base_url') || pm.collectionVariables.get('base_url') || pm.collectionVariables.get('baseUrl')) + '/api/v1/auth/exchange',
+        method: 'POST',
+        header: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: { mode: 'raw', raw: JSON.stringify({ code }) }
+      }, function (err, res) {
+        if (err) { console.warn(err); return; }
+        let body = {};
+        try { body = res.json() || {}; } catch (e) { console.warn(e); return; }
+        const data = body.data || {};
+        const token = data.token || '';
+        if (!token) { console.warn('exchange missing token', body); return; }
+        const keys = ['access_token', 'bearerToken'];
+        keys.forEach(function (k) {
+          pm.collectionVariables.set(k, token);
+          pm.environment.set(k, token);
+        });
+        if (data.tenant_id) {
+          pm.collectionVariables.set('tenant_id', data.tenant_id);
+          pm.environment.set('tenant_id', data.tenant_id);
+        }
+        if (data.subject) {
+          pm.collectionVariables.set('user_id', data.subject);
+          pm.environment.set('user_id', data.subject);
+        }
+        if (data.class_id) {
+          pm.collectionVariables.set('class_id', data.class_id);
+          pm.environment.set('class_id', data.class_id);
+        }
+        if (data.course_id) {
+          pm.collectionVariables.set('course_id', data.course_id);
+          pm.environment.set('course_id', data.course_id);
+        }
+        console.log('Session token stored (access_token). refresh_token is not used by this API.');
+      });
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 2000

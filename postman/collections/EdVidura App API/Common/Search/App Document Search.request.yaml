@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Wave A — handbook / SME document search.
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/document-search"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: q
+    value: ""
+    disabled: true
+    description: ""
+  - key: limit
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

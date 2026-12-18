@@ -34,17 +34,90 @@ def client():
             pytest.fail("Postgres not reachable for admin API tests")
         pytest.skip("Postgres not reachable")
 
-    # Ensure last_launch_at exists on older local DBs
+    # Ensure columns exist on older local DBs
     try:
         with db.connect() as conn:
             with conn.transaction():
                 conn.execute(
                     "ALTER TABLE lti_platforms ADD COLUMN IF NOT EXISTS last_launch_at TIMESTAMPTZ"
                 )
+                conn.execute(
+                    "ALTER TABLE tenants ADD COLUMN IF NOT EXISTS enabled_blocks "
+                    "JSONB NOT NULL DEFAULT '[]'::jsonb"
+                )
     except Exception:  # noqa: BLE001
         pass
 
     return TestClient(app)
+
+
+def test_admin_blocks_catalog(client: TestClient):
+    headers = {"X-Admin-Key": "test-admin-key"}
+    r = client.get("/admin/blocks", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["blocks"]) >= 38
+    assert any(p["id"] == "classroom_starter_4" for p in body["presets"])
+
+
+def test_patch_tenant_blocks_preset(client: TestClient):
+    headers = {"X-Admin-Key": "test-admin-key"}
+    slug = f"blocks-{uuid4().hex[:8]}"
+    r = client.post(
+        "/admin/tenants",
+        headers=headers,
+        json={"slug": slug, "name": f"Blocks {slug}"},
+    )
+    assert r.status_code == 201, r.text
+    tid = r.json()["id"]
+
+    r2 = client.patch(
+        f"/admin/tenants/{tid}/blocks",
+        headers=headers,
+        json={"preset": "classroom_starter_4"},
+    )
+    assert r2.status_code == 200, r2.text
+    body = r2.json()
+    assert body["tenant"]["capabilities"]["quiz_graded"] is True
+    assert body["tenant"]["capabilities"]["ask_vidura"] is True
+    assert body["tenant"]["capabilities"]["lessons"] is False
+    assert "assessment_tool" in body["applied_blocks"]
+    assert "smp_chatbot" in body["tenant"]["enabled_blocks"]
+
+
+def test_patch_tenant_name(client: TestClient):
+    headers = {"X-Admin-Key": "test-admin-key"}
+    slug = f"rename-{uuid4().hex[:8]}"
+    r = client.post(
+        "/admin/tenants",
+        headers=headers,
+        json={"slug": slug, "name": "Old Name Co"},
+    )
+    assert r.status_code == 201, r.text
+    tid = r.json()["id"]
+    r2 = client.patch(
+        f"/admin/tenants/{tid}/name",
+        headers=headers,
+        json={"name": "New Client Brand"},
+    )
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["name"] == "New Client Brand"
+
+
+def test_sales_page_renders():
+    """HTML shell does not need Postgres."""
+    from app.main import app
+
+    with TestClient(app) as c:
+        r = c.get("/sales")
+        assert r.status_code == 200
+        assert "Client packs" in r.text
+        assert "Sell this pack" in r.text
+        r2 = c.get("/sales/one-pager")
+        assert r2.status_code == 200
+        assert "What you can sell now" in r2.text
+        assert "classroom_starter_4" in r2.text
+
 
 
 def test_admin_requires_key(client: TestClient):
@@ -85,12 +158,21 @@ def test_create_tenant_and_platform(client: TestClient):
     assert str(resolved.tenant_id) == tenant["id"]
 
 
-def test_onboard_page_renders(client: TestClient):
+def test_onboard_page_renders(client: TestClient, monkeypatch):
+    from app.main import _spa_ready
+
+    if _spa_ready():
+        # React owns /onboard when the SPA is built; Jinja page is opt-in.
+        spa = client.get("/onboard")
+        assert spa.status_code == 200
+        assert '<div id="root"></div>' in spa.text
+        monkeypatch.setenv("LEGACY_HTML_SHELL", "1")
     r = client.get("/onboard")
     assert r.status_code == 200
-    assert "Institution onboarding" in r.text
+    assert "Connect your school" in r.text
     assert "/lti/login" in r.text
     assert "Client ID" in r.text
+    assert "Create school" in r.text
 
 
 def test_onboard_tenant_rejects_bad_key(client: TestClient):

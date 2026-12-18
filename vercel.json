@@ -1,0 +1,95 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm --dir frontend-react install --frozen-lockfile",
+  "buildCommand": "pnpm --dir frontend-react run build",
+  "outputDirectory": "frontend-react/dist",
+  "git": {
+    "deploymentEnabled": false
+  },
+  "headers": [
+    {
+      "source": "/(.*).html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://edvidura-backend.invalid/api/:path*"
+    },
+    {
+      "source": "/lti/:path*",
+      "destination": "https://edvidura-backend.invalid/lti/:path*"
+    },
+    {
+      "source": "/.well-known/:path*",
+      "destination": "https://edvidura-backend.invalid/.well-known/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://edvidura-backend.invalid/health"
+    },
+    {
+      "source": "/ready",
+      "destination": "https://edvidura-backend.invalid/ready"
+    },
+    {
+      "source": "/static/:path*",
+      "destination": "https://edvidura-backend.invalid/static/:path*"
+    },
+    {
+      "source": "/quiz/result/:attemptId/:file(ags\\.json|receipt\\.json)",
+      "destination": "https://edvidura-backend.invalid/quiz/result/:attemptId/:file"
+    },
+    {
+      "source": "/teacher/:file(analytics\\.csv|analytics\\.json|attempts\\.csv|time-capsule\\.json)",
+      "destination": "https://edvidura-backend.invalid/teacher/:file"
+    },
+    {
+      "source": "/school-admin/analytics/live.json",
+      "destination": "https://edvidura-backend.invalid/school-admin/analytics/live.json"
+    },
+    {
+      "source": "/read/manuals/:manualId/epub-files/:path*",
+      "destination": "https://edvidura-backend.invalid/read/manuals/:manualId/epub-files/:path*"
+    },
+    {
+      "source": "/read/manuals/:manualId",
+      "has": [
+        {
+          "type": "query",
+          "key": "sig"
+        }
+      ],
+      "destination": "https://edvidura-backend.invalid/read/manuals/:manualId"
+    },
+    {
+      "source": "/((?!assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

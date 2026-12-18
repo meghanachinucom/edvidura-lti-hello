@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Generates remediation micro-lesson for a gap or weak skill.
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/ai/remediation"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "skill_label": "",
+      "skill_code": "",
+      "skill_description": "",
+      "course_title": "",
+      "source_excerpt": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

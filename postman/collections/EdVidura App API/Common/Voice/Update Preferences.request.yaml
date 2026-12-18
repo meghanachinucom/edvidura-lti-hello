@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Save learner voice and speech preferences.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/voice/preferences"
+method: PUT
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "preferred_language": "en-IN",
+      "cleanup_mode": "smart",
+      "tts_speed": 1.0,
+      "subject": "6"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 5000

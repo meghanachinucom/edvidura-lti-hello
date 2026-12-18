@@ -1,0 +1,224 @@
+{% extends "base_shell.html" %}
+{% block content %}
+<div class="micro-reels-page">
+  <div class="micro-reels-top">
+    <div>
+      <p class="micro-reels-kicker">Micro · Reels</p>
+      <h1 class="micro-reels-title">Swipe skills</h1>
+    </div>
+    <div class="micro-reels-top-actions">
+      <a class="btn btn-glass" href="/learn/gap?token={{ quiz_token }}">My plan</a>
+      <a class="btn btn-primary" href="/quiz?token={{ quiz_token }}&practice=1">Practice</a>
+    </div>
+  </div>
+
+  {% if catalog.lessons %}
+  <p class="micro-reels-hint body-sm text-muted">
+    {% if catalog.video_count %}
+    Watch · swipe up · {{ catalog.available_count }} reels
+    {% else %}
+    Skill cards ready · {{ catalog.available_count }} ·
+    {% if catalog.airgap %}
+    teacher clips publish locally (air-gap — no cloud demo videos)
+    {% else %}
+    ask your teacher to publish short clips
+    {% endif %}
+    {% endif %}
+  </p>
+
+  <div class="micro-reels-phone">
+    <div class="micro-reels" id="micro-reels" tabindex="0" aria-label="Micro-learning reels">
+      {% for item in catalog.lessons %}
+      <article class="micro-reel {% if item.priority %}is-priority{% endif %} {% if item.reel_video_url %}has-video{% endif %}"
+               data-index="{{ loop.index0 }}"
+               data-skill-id="{{ item.skill_id }}"
+               data-reel-title="{{ item.reel_title or item.label }}"
+               id="reel-{{ loop.index0 }}">
+        <div class="micro-reel-bg" aria-hidden="true"></div>
+        {% if item.reel_video_url %}
+        <video class="micro-reel-video"
+               src="{{ item.reel_video_url }}"
+               muted
+               loop
+               playsinline
+               preload="auto"
+               autoplay
+               title="{{ item.reel_title or item.label }}"></video>
+        <div class="micro-reel-video-shade" aria-hidden="true"></div>
+        {% endif %}
+        <div class="micro-reel-inner micro-reel-inner--video">
+          <div class="micro-reel-meta">
+            {% if item.priority %}<span class="chip chip-tertiary">Priority</span>{% endif %}
+            <span class="chip chip-sky">{{ item.skill_code }}</span>
+            <span class="micro-reel-count">{{ loop.index }} / {{ catalog.lessons|length }}</span>
+          </div>
+
+          <h2 class="micro-reel-headline">{{ item.reel_title or item.label }}</h2>
+          {% if item.reel_beats and item.reel_beats[0] %}
+          <p class="micro-reel-caption">{{ item.reel_beats[0] }}</p>
+          {% endif %}
+
+          <div class="micro-reel-cta">
+            <a class="btn btn-primary" href="{{ item.practice_href }}">Practice</a>
+            <a class="btn btn-glass" href="{{ item.href }}">Full lesson</a>
+            {% if item.reel_video_url %}
+            <button type="button" class="btn btn-glass micro-reel-mute" data-mute aria-label="Toggle sound">Sound</button>
+            {% endif %}
+          </div>
+          <p class="micro-reel-swipe-cue">Swipe up</p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="micro-reels-dots" id="micro-reels-dots" aria-hidden="true">
+    {% for item in catalog.lessons %}
+    <button type="button" class="micro-reels-dot {% if loop.first %}on{% endif %}"
+            data-go="{{ loop.index0 }}" aria-label="Go to reel {{ loop.index }}"></button>
+    {% endfor %}
+  </div>
+  {% else %}
+  <section class="frosted micro-reels-empty">
+    <span class="material-symbols-outlined" style="font-size:48px;opacity:.4;display:block;margin-bottom:var(--sp-sm)">videocam</span>
+    <p class="headline-sm" style="margin-bottom:8px">No reels yet</p>
+    <p class="body-sm text-muted" style="max-width:420px;margin:0 auto 16px">
+      {% if catalog.airgap %}
+      Air-gap mode has no cloud sample videos. Your teacher publishes skill clips
+      from Teach → Micro-learning (local upload).
+      {% else %}
+      Your teacher publishes short skill videos from the Micro-learning planner.
+      Until then, use your study plan or practice quiz.
+      {% endif %}
+    </p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <a class="btn btn-primary" href="/learn/gap?token={{ quiz_token }}">My plan</a>
+      <a class="btn btn-glass" href="/quiz?token={{ quiz_token }}&practice=1">Practice</a>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var root = document.getElementById('micro-reels');
+  if (!root) return;
+  var phone = root.closest('.micro-reels-phone');
+  var dots = document.querySelectorAll('#micro-reels-dots .micro-reels-dot');
+  var reels = root.querySelectorAll('.micro-reel');
+  var token = {{ quiz_token | tojson }};
+  var viewed = {};
+
+  function trackView(idx) {
+    var el = reels[idx];
+    if (!el) return;
+    var sid = el.getAttribute('data-skill-id') || '';
+    if (!sid || viewed[sid]) return;
+    viewed[sid] = true;
+    try {
+      fetch('/learn/micro/viewed?token=' + encodeURIComponent(token || ''), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          skill_id: sid,
+          title: el.getAttribute('data-reel-title') || 'Micro reel'
+        }),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function sizeReels() {
+    var h = root.clientHeight;
+    if (h < 120) return;
+    if (phone) phone.style.setProperty('--micro-reel-h', h + 'px');
+    reels.forEach(function (el) {
+      el.style.height = h + 'px';
+      el.style.minHeight = h + 'px';
+      el.style.maxHeight = h + 'px';
+    });
+  }
+
+  function videos() {
+    return root.querySelectorAll('video.micro-reel-video');
+  }
+
+  function playActive(idx) {
+    videos().forEach(function (v, i) {
+      try {
+        if (i === idx) {
+          v.muted = true;
+          var p = v.play();
+          if (p && p.catch) p.catch(function () {});
+        } else {
+          v.pause();
+          try { v.currentTime = 0; } catch (e) {}
+        }
+      } catch (e) {}
+    });
+  }
+
+  function setActive(idx) {
+    dots.forEach(function (d, i) {
+      d.classList.toggle('on', i === idx);
+    });
+    playActive(idx);
+    trackView(idx);
+  }
+
+  function currentIndex() {
+    var h = root.clientHeight || 1;
+    return Math.max(0, Math.min(Math.round(root.scrollTop / h), reels.length - 1));
+  }
+
+  root.addEventListener('scroll', function () {
+    setActive(currentIndex());
+  }, { passive: true });
+
+  dots.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var i = parseInt(btn.getAttribute('data-go') || '0', 10);
+      root.scrollTo({ top: i * root.clientHeight, behavior: 'smooth' });
+    });
+  });
+
+  root.querySelectorAll('[data-mute]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      var reel = btn.closest('.micro-reel');
+      var v = reel && reel.querySelector('video.micro-reel-video');
+      if (!v) return;
+      v.muted = !v.muted;
+      btn.textContent = v.muted ? 'Sound' : 'Mute';
+      if (!v.muted) {
+        var p = v.play();
+        if (p && p.catch) p.catch(function () {});
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!e.target.closest || !e.target.closest('.micro-reels-page')) return;
+    var h = root.clientHeight || 1;
+    var cur = currentIndex();
+    if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'j') {
+      e.preventDefault();
+      root.scrollTo({ top: Math.min(cur + 1, reels.length - 1) * h, behavior: 'smooth' });
+    }
+    if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'k') {
+      e.preventDefault();
+      root.scrollTo({ top: Math.max(cur - 1, 0) * h, behavior: 'smooth' });
+    }
+  });
+
+  sizeReels();
+  playActive(0);
+  window.addEventListener('resize', function () {
+    sizeReels();
+    playActive(currentIndex());
+  });
+})();
+</script>
+{% endblock %}

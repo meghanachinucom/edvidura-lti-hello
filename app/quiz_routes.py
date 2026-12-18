@@ -67,32 +67,35 @@ def _page(title: str, body: str, status_code: int = 200) -> HTMLResponse:
 
 
 def store_quiz_context(data: dict[str, Any], *, ttl_sec: int = 3600) -> str:
-    """Persist launch context (memory + DB so submit survives uvicorn --reload)."""
-    token = uuid4().hex
-    payload = {**dict(data), "quiz_token": token}
-    LAUNCH_CACHE.set(f"{QUIZ_CTX_PREFIX}{token}", payload, exp=ttl_sec)
-    try:
-        db.save_quiz_context(token, payload, ttl_sec=ttl_sec)
-    except Exception as exc:  # noqa: BLE001
-        print(f"Warning: could not persist quiz context: {exc}", flush=True)
-    return token
+    """Persist launch context — portable module + EdVidura cache adapter."""
+    from app.modules import quiz as quiz_mod
+
+    return quiz_mod.store_context(
+        data,
+        ttl_sec=ttl_sec,
+        cache_set=LAUNCH_CACHE.set,
+    )
 
 
 def load_quiz_context(token: str | None) -> dict[str, Any] | None:
-    if not token:
-        return None
-    data = LAUNCH_CACHE.get(f"{QUIZ_CTX_PREFIX}{token}")
-    if isinstance(data, dict):
-        return dict(data)
-    try:
-        data = db.get_quiz_context(token)
-    except Exception as exc:  # noqa: BLE001
-        print(f"Quiz context lookup failed: {exc}", flush=True)
-        return None
-    if isinstance(data, dict):
-        LAUNCH_CACHE.set(f"{QUIZ_CTX_PREFIX}{token}", data, exp=3600)
-        return dict(data)
-    return None
+    from app.modules import quiz as quiz_mod
+
+    return quiz_mod.load_context(
+        token,
+        cache_get=LAUNCH_CACHE.get,
+        cache_set=LAUNCH_CACHE.set,
+    )
+
+
+def revoke_quiz_context(token: str | None, *, trusted: bool = False) -> bool:
+    from app.modules import quiz as quiz_mod
+
+    return quiz_mod.revoke_context(
+        token,
+        cache_get=LAUNCH_CACHE.get,
+        cache_set=LAUNCH_CACHE.set,
+        trusted=trusted,
+    )
 
 
 def resolve_quiz_session(
@@ -100,12 +103,32 @@ def resolve_quiz_session(
 ) -> dict[str, Any] | None:
     # Prefer quiz token (tied to this launch) over cookie session, which can
     # be stale after a reload or a dropped Set-Cookie.
+    # Cookie never holds answer keys; full bank lives in quiz_token context.
+    from app.modules.quiz.service import cookie_safe_session
+
     cached = load_quiz_context(token)
     if cached and cached.get("tenant_id") and cached.get("subject"):
-        request.session[SESSION_KEY] = cached
+        request.session[SESSION_KEY] = cookie_safe_session(cached)
         return dict(cached)
     data = request.session.get(SESSION_KEY)
     if isinstance(data, dict) and data.get("tenant_id") and data.get("subject"):
+        from app.modules import quiz as quiz_mod
+
+        # A copied signed cookie must die with its token.
+        if quiz_mod.is_revoked(str(data.get("quiz_token") or "")):
+            request.session.pop(SESSION_KEY, None)
+            return None
+        # Upgrade cookie → server context so grading still has keys.
+        tok = (token or str(data.get("quiz_token") or "")).strip()
+        if tok:
+            cached2 = load_quiz_context(tok)
+            if (
+                cached2
+                and cached2.get("tenant_id")
+                and cached2.get("subject")
+            ):
+                request.session[SESSION_KEY] = cookie_safe_session(cached2)
+                return dict(cached2)
         return dict(data)
     return None
 
@@ -168,7 +191,7 @@ def _load_launch_data(launch_id: str) -> dict[str, Any] | None:
         return None
 
 
-def _restore_launch_from_id(
+def restore_launch_from_id(
     launch_id: str, launch_data: dict[str, Any] | None = None
 ) -> FastAPIMessageLaunch:
     data = launch_data if launch_data is not None else _load_launch_data(str(launch_id))
@@ -187,6 +210,10 @@ def _restore_launch_from_id(
         tool_conf,
         launch_data_storage=storage,
     )
+
+
+# Back-compat alias
+_restore_launch_from_id = restore_launch_from_id
 
 
 def _ags_background(
@@ -261,68 +288,113 @@ async def quiz_submit(
         return session
 
     try:
-        form = await request.form()
-        questions = questions_for_tenant(session.get("tenant_id"))
-        submitted = {q.id: str(form.get(q.id) or "") for q in questions}
-        score, detail = grade_answers(submitted, questions)
-        max_score = len(questions)
+        from app.modules import quiz as quiz_mod
 
-        # Save + redirect immediately; AGS runs in background so the browser never hangs
-        attempt = db.insert_quiz_attempt(
+        form = await request.form()
+        practice_mode = str(form.get("practice_mode") or "") == "1"
+        personalized_mode = str(form.get("personalized_mode") or "") == "1"
+        staff = bool(session.get("is_instructor") or session.get("is_school_admin"))
+        if not practice_mode and not staff:
+            from app.modules import lti_groups as groups_mod
+
+            access = groups_mod.activity_access(
+                session["tenant_id"],
+                str(session.get("subject") or ""),
+                "quiz",
+                "school-quiz",
+            )
+            if not access.get("allowed"):
+                return _page(
+                    "Not assigned",
+                    """
+                    <h1>Not assigned to your group</h1>
+                    <p class="sub">This graded quiz is assigned to another class group.</p>
+                    """,
+                    status_code=403,
+                )
+            quota = quiz_mod.attempt_quota(
+                session["tenant_id"],
+                str(session.get("subject") or ""),
+            )
+            if not quota.get("allowed"):
+                return _page(
+                    "Attempt limit",
+                    f"""
+                    <h1>Attempt limit reached</h1>
+                    <p class="sub">You have used {quota.get('used')} of {quota.get('limit')} graded attempts.</p>
+                    """,
+                    status_code=403,
+                )
+        personal_bank = session.get("personal_quiz_bank") if personalized_mode else None
+        graded = quiz_mod.grade_submitted_form(
+            tenant_id=session["tenant_id"],
+            subject=str(session.get("subject") or ""),
+            course_id=session.get("edvidura_course_id") or None,
+            form_keys=set(form.keys()),
+            get_answer=lambda qid: form.get(qid),
+            practice_mode=practice_mode,
+            personalized_mode=personalized_mode,
+            personal_bank=personal_bank if isinstance(personal_bank, dict) else None,
+            retry_from=str(form.get("retry_from") or ""),
+        )
+        score = int(graded["score"])
+        max_score = int(graded["max_score"])
+
+        # Domain: save + xAPI/outbox. HTTP: AGS background + redirect.
+        attempt = quiz_mod.record_graded_attempt(
             tenant_id=session["tenant_id"],
             subject=str(session["subject"]),
             learner_name=str(session.get("learner_name") or ""),
             course_label=str(session.get("course") or ""),
-            score=score,
-            max_score=max_score,
-            answers={"submitted": submitted, "detail": detail},
-            grade_sent=False,
-            grade_error="Grade passback queued…",
+            graded=graded,
         )
 
         try:
-            from app.modules.events import enqueue_quiz_attempt_submitted
-
-            enqueue_quiz_attempt_submitted(
-                tenant_id=session["tenant_id"],
+            from app.modules.learning_graph.service import record_learner_evidence
+            score_pct = int((score / max(1, max_score)) * 100)
+            record_learner_evidence(
+                tenant_id=str(session["tenant_id"]),
                 subject=str(session["subject"]),
-                attempt_id=attempt["id"],
-                score=score,
-                max_score=max_score,
-                course_label=str(session.get("course") or ""),
+                competency_uri="urn:edvidura:competency:variables",
+                evidence_source="quiz",
+                source_uri=f"urn:edvidura:quiz:{attempt.get('id', 'submit')}",
+                score_pct=score_pct,
+                mastery_level=3 if score_pct >= 80 else 2,
             )
-        except Exception as outbox_exc:  # noqa: BLE001
-            print(f"Outbox enqueue failed (attempt saved): {outbox_exc}", flush=True)
+        except Exception:
+            pass
 
-        launch_id = str(session.get("launch_id") or "")
-        launch_data = _load_launch_data(launch_id) if launch_id else None
-        background_tasks.add_task(
-            _ags_background,
-            launch_id=launch_id,
-            subject=str(session["subject"]),
-            score=score,
-            score_maximum=max_score,
-            tenant_id=str(session["tenant_id"]),
-            attempt_id=str(attempt["id"]),
-            ags_available=session.get("ags_available"),
-            launch_data=launch_data,
-        )
+        if not practice_mode:
+            launch_id = str(session.get("launch_id") or "")
+            if launch_id:
+                try:
+                    db.touch_launch_snapshot(
+                        launch_id, tenant_id=session.get("tenant_id")
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+            launch_data = _load_launch_data(launch_id) if launch_id else None
+            background_tasks.add_task(
+                _ags_background,
+                launch_id=launch_id,
+                subject=str(session["subject"]),
+                score=score,
+                score_maximum=max_score,
+                tenant_id=str(session["tenant_id"]),
+                attempt_id=str(attempt["id"]),
+                ags_available=session.get("ags_available"),
+                launch_data=launch_data,
+            )
 
         session["last_result_id"] = str(attempt["id"])
         if quiz_token:
             session["quiz_token"] = quiz_token
-            LAUNCH_CACHE.set(
-                f"{QUIZ_CTX_PREFIX}{quiz_token}",
+            quiz_mod.persist_context(
+                quiz_token,
                 {**session, "quiz_token": quiz_token},
-                exp=3600,
+                cache_set=LAUNCH_CACHE.set,
             )
-            try:
-                db.save_quiz_context(
-                    quiz_token, {**session, "quiz_token": quiz_token}, ttl_sec=3600
-                )
-            except Exception:  # noqa: BLE001
-                pass
-        request.session[SESSION_KEY] = session
+        request.session[SESSION_KEY] = quiz_mod.cookie_safe_session(session)
 
         token_q = f"?token={quiz_token}" if quiz_token else ""
         return RedirectResponse(

@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Wave C Live — Sim-to-Real Transfer Analytics (teachers).
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/workforce/sim-to-real"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: examples
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

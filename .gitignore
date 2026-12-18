@@ -12,6 +12,7 @@ config/lti_config.json
 keys/*.pem
 keys/*.key
 keys/*.json
+keys/*.env
 !keys/.gitkeep
 
 # OS / IDE
@@ -31,3 +32,52 @@ uvicorn*.log
 app/static/uploads/
 !app/static/uploads/.gitkeep
 
+# Local DB dumps
+backups/
+*.dump
+# Playwright LTI session export (cookies — do not commit)
+docs/management-proof/videos/storage_state.json
+docs/management-proof/videos/storage_state_teacher.json
+docs/management-proof/videos/by-feature/_audio/
+docs/management-proof/videos/by-feature/*.silent.mp4
+
+# Vite SPA (extracted zip FE)
+frontend/node_modules/
+frontend/dist/
+
+# Standalone 3D lab demo
+demos/3d-lab-studio/node_modules/
+demos/3d-lab-studio/dist/
+
+# Binaries and local tools
+bin/
+scratch/profile*
+scratch/*.json
+
+# Local packaging / scratch
+edvidura-lti-hello-starter.zip
+_bind.py
+moodle/_*.php
+moodle/_cj.txt
+scripts/_set_db_url.py
+scripts/_set_railway_app_vars.py
+
+# One-off design / meeting dumps (keep real docs in docs/*.md)
+docs/palette-preview*.html
+docs/session-20*.html
+docs/proof-sheet.csv
+docs/~$*
+remix-edvidura---academic-learning-&-lti-classroom.zip
+docs/edvidura---academic-learning-&-lti-classroom.zip
+app/static/css/*.backup.css
+scripts/_probe_app_api.py
+
+# Ephemeral Chrome test profiles
+scratch/chrome_profile_*/
+
+# Local verification tools and sensitive local artifacts
+scratch/
+.vercel
+.env*
+# Tracked fail-closed Vite production flags only (no secrets).
+!frontend-react/.env.production

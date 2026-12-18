@@ -1,0 +1,355 @@
+{% extends "base_shell.html" %}
+{% block content %}
+<div class="page-wrap">
+<section class="welcome">
+  <p class="welcome-kicker">Teach · AI</p>
+  <h2 class="welcome-title">AI tools</h2>
+  <p class="welcome-lede">
+    Four jobs — tutor settings, feedback assist, remediation, and ops insights — always teacher-reviewed before Moodle.
+  </p>
+</section>
+
+{% if ok_message %}
+<p class="banner ok">{{ ok_message | replace('+', ' ') }}</p>
+{% endif %}
+
+<section class="panel ai-roles" aria-label="AI roles">
+  <h2 class="ai-roles__title">What AI does here</h2>
+  <div class="ai-roles__grid">
+    <a class="ai-roles__card" href="/teacher/ai?token={{ quiz_token }}#quiz-settings">
+      <span class="material-symbols-outlined">school</span>
+      <strong>Tutor</strong>
+      <span>Student quiz level, complexity, full-book coverage, study-plan checks</span>
+    </a>
+    <a class="ai-roles__card" href="/teacher/coach/shortcuts?token={{ quiz_token }}">
+      <span class="material-symbols-outlined">prompt_suggestion</span>
+      <strong>Ask Vidura chips</strong>
+      <span>Welcome shortcuts students tap on Ask Vidura</span>
+    </a>
+    <a class="ai-roles__card" href="/teacher/coach/insights?token={{ quiz_token }}">
+      <span class="material-symbols-outlined">insights</span>
+      <strong>Coach insights</strong>
+      <span>Topics, refusals, thumbs, Jev skip counts</span>
+    </a>
+    <a class="ai-roles__card" href="/teacher/ai?token={{ quiz_token }}#grade-assist">
+      <span class="material-symbols-outlined">rate_review</span>
+      <strong>Feedback</strong>
+      <span>Grade suggestions you copy into Moodle — never auto-sent</span>
+    </a>
+    <a class="ai-roles__card" href="/teacher/dct?token={{ quiz_token }}">
+      <span class="material-symbols-outlined">auto_stories</span>
+      <strong>Remediation</strong>
+      <span>Micro-lessons and DCT paths for skills students lack</span>
+    </a>
+    <a class="ai-roles__card" href="/teacher/attempts?token={{ quiz_token }}">
+      <span class="material-symbols-outlined">insights</span>
+      <strong>Insights</strong>
+      <span>Class results — who lacks what from quiz, chatbot, and VR</span>
+    </a>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>AI access</h2>
+  <p class="meta">
+    Mode: <strong>{{ ai.provider }}</strong> · model <code>{{ ai.model }}</code>
+  </p>
+  {% if ai.openai_ready %}
+  <p class="banner-note ok">Remote LLM is connected ({{ ai.provider }}).</p>
+  {% else %}
+  <p class="banner-note info">{{ ai.how_to_enable }}</p>
+  <ol class="meta" style="line-height:1.7;padding-left:1.25rem">
+    <li>Cloud: <code>AI_ENABLED=1</code> + <code>OPENAI_API_KEY</code> ([keys](https://platform.openai.com/api-keys))</li>
+    <li>Local (E04): <code>LOCAL_AI_BASE_URL=http://127.0.0.1:11434/v1</code> + optional <code>AI_FORCE_LOCAL=1</code></li>
+    <li>Restart the EdVidura app. Heuristics still work without a remote LLM.</li>
+  </ol>
+  {% endif %}
+</section>
+
+<div class="teach-grid">
+  <section class="panel quiz-settings-panel" id="quiz-settings">
+    <h2>Student quiz customisation</h2>
+    <p class="meta">
+      Multi-model quiz generation (PDF/text parser + OpenAI or local LLM):
+      <strong>1) Level</strong> (Easy / Medium / Hard),
+      <strong>2) Complexity</strong> (Recall / Apply / Analyze),
+      <strong>3) Full-book coverage</strong> (every page/section — always on),
+      <strong>4) Study-plan validation</strong> (each student’s open gap plan + scores).
+      Tap a card to save. Auto matches each student from their performance.
+    </p>
+
+    <div class="quiz-settings-summary" aria-live="polite">
+      <div class="quiz-settings-summary__item">
+        <span class="quiz-settings-summary__k">Level</span>
+        <strong>
+          {% if quiz_difficulty == 'auto' %}Auto
+          {% elif quiz_difficulty == 'foundational' %}Easy
+          {% elif quiz_difficulty == 'challenge' %}Hard
+          {% else %}Medium{% endif %}
+        </strong>
+      </div>
+      <div class="quiz-settings-summary__item">
+        <span class="quiz-settings-summary__k">Complexity</span>
+        <strong>
+          {% if quiz_complexity == 'auto' %}Auto
+          {% elif quiz_complexity == 'recall' %}Recall
+          {% elif quiz_complexity == 'analyze' %}Analyze
+          {% else %}Apply{% endif %}
+        </strong>
+      </div>
+      <div class="quiz-settings-summary__item quiz-settings-summary__item--ok">
+        <span class="quiz-settings-summary__k">Coverage</span>
+        <strong>Full book</strong>
+      </div>
+    </div>
+
+    <form method="post" action="/teacher/ai/quiz-settings" class="teach-form" id="quiz-settings-form">
+      <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
+
+      <p class="quiz-settings-label">1 · How hard? (level)</p>
+      <div class="diff-pick" role="radiogroup" aria-label="Student quiz level">
+        <label class="diff-pick__card {% if quiz_difficulty == 'auto' %}is-on{% endif %}">
+          <input type="radio" name="quiz_difficulty" value="auto"
+                 {% if quiz_difficulty == 'auto' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">tune</span></span>
+          <span class="diff-pick__title">Auto</span>
+          <span class="diff-pick__hint">Per student from scores</span>
+        </label>
+        <label class="diff-pick__card {% if quiz_difficulty == 'foundational' %}is-on{% endif %}">
+          <input type="radio" name="quiz_difficulty" value="foundational"
+                 {% if quiz_difficulty == 'foundational' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">sentiment_satisfied</span></span>
+          <span class="diff-pick__title">Easy</span>
+          <span class="diff-pick__hint">Basic wording</span>
+        </label>
+        <label class="diff-pick__card {% if quiz_difficulty == 'core' %}is-on{% endif %}">
+          <input type="radio" name="quiz_difficulty" value="core"
+                 {% if quiz_difficulty == 'core' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">school</span></span>
+          <span class="diff-pick__title">Medium</span>
+          <span class="diff-pick__hint">Classroom default</span>
+        </label>
+        <label class="diff-pick__card {% if quiz_difficulty == 'challenge' %}is-on{% endif %}">
+          <input type="radio" name="quiz_difficulty" value="challenge"
+                 {% if quiz_difficulty == 'challenge' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">psychology</span></span>
+          <span class="diff-pick__title">Hard</span>
+          <span class="diff-pick__hint">Stretch thinking</span>
+        </label>
+      </div>
+
+      <p class="quiz-settings-label">2 · How complex? (thinking type)</p>
+      <div class="diff-pick" role="radiogroup" aria-label="Student quiz complexity">
+        <label class="diff-pick__card {% if quiz_complexity == 'auto' %}is-on{% endif %}">
+          <input type="radio" name="quiz_complexity" value="auto"
+                 {% if quiz_complexity == 'auto' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">auto_awesome</span></span>
+          <span class="diff-pick__title">Auto</span>
+          <span class="diff-pick__hint">Per student from scores</span>
+        </label>
+        <label class="diff-pick__card {% if quiz_complexity == 'recall' %}is-on{% endif %}">
+          <input type="radio" name="quiz_complexity" value="recall"
+                 {% if quiz_complexity == 'recall' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">menu_book</span></span>
+          <span class="diff-pick__title">Recall</span>
+          <span class="diff-pick__hint">Facts &amp; definitions</span>
+        </label>
+        <label class="diff-pick__card {% if quiz_complexity == 'apply' %}is-on{% endif %}">
+          <input type="radio" name="quiz_complexity" value="apply"
+                 {% if quiz_complexity == 'apply' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">handyman</span></span>
+          <span class="diff-pick__title">Apply</span>
+          <span class="diff-pick__hint">Use the idea</span>
+        </label>
+        <label class="diff-pick__card {% if quiz_complexity == 'analyze' %}is-on{% endif %}">
+          <input type="radio" name="quiz_complexity" value="analyze"
+                 {% if quiz_complexity == 'analyze' %}checked{% endif %}
+                 onchange="this.form.requestSubmit()"/>
+          <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">account_tree</span></span>
+          <span class="diff-pick__title">Analyze</span>
+          <span class="diff-pick__hint">Compare &amp; explain why</span>
+        </label>
+      </div>
+
+      <p class="quiz-settings-label">3 · Coverage (always on)</p>
+      <div class="quiz-coverage-lock">
+        <span class="material-symbols-outlined">verified</span>
+        <div>
+          <strong>Full book for every student</strong>
+          <p class="meta" style="margin:4px 0 0">
+            Each quiz includes at least one question from every page/section so
+            studying only early pages cannot help.
+          </p>
+        </div>
+      </div>
+      <div class="quiz-settings-actions">
+        <button type="submit" class="btn primary">Save quiz settings</button>
+        <p class="meta" style="margin:0">Or tap any card — saves automatically.</p>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Make a quiz from a PDF or text file</h2>
+    <p class="meta">
+      Upload a handbook or notes. AI drafts questions from <strong>the whole file</strong>
+      (including later pages), at the level you pick. You review before saving.
+    </p>
+    <form method="post" action="/teacher/ai/generate-from-pdf" enctype="multipart/form-data" class="teach-form">
+      <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
+      <label>File (PDF, .txt, or .md)
+        <input type="file" name="document" accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain" required/>
+      </label>
+      <label>Title (optional)
+        <input name="title" placeholder="e.g. Algebra chapter 3"/>
+      </label>
+      <div>
+        <span class="meta" style="font-weight:600;display:block;margin-bottom:6px">Quiz level</span>
+        <div class="diff-pick diff-pick--3" role="radiogroup" aria-label="Draft quiz level">
+          <label class="diff-pick__card">
+            <input type="radio" name="difficulty" value="foundational"/>
+            <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">sentiment_satisfied</span></span>
+            <span class="diff-pick__title">Easy</span>
+            <span class="diff-pick__hint">Basic questions</span>
+          </label>
+          <label class="diff-pick__card is-on">
+            <input type="radio" name="difficulty" value="core" checked/>
+            <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">school</span></span>
+            <span class="diff-pick__title">Medium</span>
+            <span class="diff-pick__hint">Classroom default</span>
+          </label>
+          <label class="diff-pick__card">
+            <input type="radio" name="difficulty" value="challenge"/>
+            <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">psychology</span></span>
+            <span class="diff-pick__title">Hard</span>
+            <span class="diff-pick__hint">Deeper thinking</span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <span class="meta" style="font-weight:600;display:block;margin-bottom:6px">Complexity</span>
+        <div class="diff-pick diff-pick--3" role="radiogroup" aria-label="Draft quiz complexity">
+          <label class="diff-pick__card">
+            <input type="radio" name="complexity" value="recall"/>
+            <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">menu_book</span></span>
+            <span class="diff-pick__title">Recall</span>
+            <span class="diff-pick__hint">Facts</span>
+          </label>
+          <label class="diff-pick__card is-on">
+            <input type="radio" name="complexity" value="apply" checked/>
+            <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">handyman</span></span>
+            <span class="diff-pick__title">Apply</span>
+            <span class="diff-pick__hint">Use ideas</span>
+          </label>
+          <label class="diff-pick__card">
+            <input type="radio" name="complexity" value="analyze"/>
+            <span class="diff-pick__icon" aria-hidden="true"><span class="material-symbols-outlined">account_tree</span></span>
+            <span class="diff-pick__title">Analyze</span>
+            <span class="diff-pick__hint">Why / compare</span>
+          </label>
+        </div>
+      </div>
+      <p class="meta">Draft always tries to cover <strong>all pages</strong> in the file.</p>
+      <label>About how many questions?
+        <select name="count">
+          <option value="3">About 3 (or one per page if the file is longer)</option>
+          <option value="5">About 5</option>
+          <option value="8">About 8</option>
+          <option value="10">About 10</option>
+          <option value="120">Test bank — 120 items (review before save)</option>
+        </select>
+      </label>
+      <button type="submit" class="btn primary">Create draft questions</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Remediation micro-lesson (DCT)</h2>
+    <p class="meta">Draft a short lesson for a weak skill, then link it for adaptive paths.</p>
+    <form method="post" action="/teacher/ai/remediation" class="teach-form">
+      <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
+      <label>Skill
+        <select name="skill_id" required>
+          <option value="">— pick skill —</option>
+          {% for s in skills %}
+          <option value="{{ s.id }}">{{ s.label }} ({{ s.skill_code }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="btn primary">Draft micro-lesson</button>
+    </form>
+    {% if not skills %}
+    <p class="meta">No skills yet — load defaults on <a href="/teacher/skills?token={{ quiz_token }}">Skills</a>.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Simplify a lesson</h2>
+    <form method="post" action="/teacher/ai/simplify" class="teach-form">
+      <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
+      <label>Lesson
+        <select name="lesson_id" required>
+          <option value="">— pick reading —</option>
+          {% for L in lessons %}
+          {% if L.lesson_type != 'quiz' %}
+          <option value="{{ L.id }}">{{ L.title }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </label>
+      <label>Level
+        <select name="level">
+          <option value="simpler">Simpler</option>
+          <option value="grade-6">About grade 6</option>
+          <option value="concise">More concise</option>
+        </select>
+      </label>
+      <button type="submit" class="btn primary">Draft rewrite</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel" id="grade-assist">
+  <h2>Open-response grade assist</h2>
+  <p class="banner-note info">
+    Suggestions are <strong>never</strong> sent to Moodle. Copy and enter the official score in the LMS yourself.
+  </p>
+  <form method="post" action="/teacher/ai/grade-assist" class="teach-form">
+    <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
+    <label>Question <textarea name="prompt" rows="2" required placeholder="What is…?"></textarea></label>
+    <label>Instructor model answer
+      <textarea name="instructor_answer" rows="3" placeholder="The answer you would mark full credit…"></textarea>
+    </label>
+    <label>Rubric <textarea name="rubric" rows="2" placeholder="Accuracy, clarity, completeness…"></textarea></label>
+    <label>Student answer <textarea name="student_answer" rows="4" required></textarea></label>
+    <label>Max score <input name="max_score" type="number" value="5" min="1" max="20"/></label>
+    <button type="submit" class="btn primary">Suggest score</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>SME authoring assistant (D13)</h2>
+  <p class="meta">Chat-style drafts from approved SME sources — separate from Ask Vidura.</p>
+  <a class="btn primary" href="/teacher/ai/author?token={{ quiz_token }}">Open authoring assistant</a>
+</section>
+
+<section class="panel">
+  <h2>Also available</h2>
+  <ul class="meta" style="line-height:1.8">
+    <li><a href="/teacher/quiz/export.md?token={{ quiz_token }}">Export quiz Markdown</a> · <a href="/teacher/quiz/export.pdf?token={{ quiz_token }}">Export printable PDF</a></li>
+    <li><a href="/lti-integration?token={{ quiz_token }}">Moodle connection</a> → LTI groups / group assignments</li>
+    <li><a href="/teacher/content?token={{ quiz_token }}">Upload content</a> → <strong>AI quiz</strong> from a reading lesson</li>
+    <li><a href="/teacher/skills?token={{ quiz_token }}">Skills</a> → competency registry for DCT paths</li>
+    <li><a href="/teacher/attempts?token={{ quiz_token }}">Class results</a> → AI next-step suggestions</li>
+    <li>Deep Linking launch → AI activity suggestions for Moodle</li>
+  </ul>
+</section>
+</div>
+{% endblock %}

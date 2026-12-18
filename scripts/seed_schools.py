@@ -25,7 +25,7 @@ SCHOOL_B_ID = "22222222-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 COURSE_A_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 COURSE_B_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
 QUIZ_A_ID = "aa11aa11-aa11-aa11-aa11-aa11aa11aa11"
-QUIZ_B_ID = "bb22bb22-bb22-bb22-bb22-bb22bb22bb22"
+QUIZ_B_ID = "bb33bb33-bb33-bb33-bb33-bb33bb33bb33"
 
 
 DEMO = {
@@ -129,9 +129,9 @@ DEMO = {
         "questions": [
             (
                 "rq1",
-                "Which school owns this Algebra course?",
-                ["Riverside High", "Lakeside Academy", "Any school", "Moodle HQ"],
-                0,
+                "In algebra, a variable is best described as…",
+                ["A constant number that never changes", "A symbol that represents a quantity that can vary", "An arithmetic operator like + or -", "The answer to an examination"],
+                1,
             ),
             (
                 "rq2",
@@ -141,9 +141,9 @@ DEMO = {
             ),
             (
                 "rq3",
-                "Can Lakeside teachers see Riverside quiz attempts?",
-                ["Yes, always", "Only on Fridays", "No — tenants are isolated", "Only if names match"],
-                2,
+                "Solve for x: 3x - 5 = 10",
+                ["x = 3", "x = 5", "x = 15", "x = 25"],
+                1,
             ),
         ],
     },
@@ -291,46 +291,54 @@ def _ensure_tenant(tenant_id: str, slug: str, name: str) -> None:
 
 
 def _upsert_institution(school: dict) -> str:
-    row = _fetchone(
-        """
-        INSERT INTO institutions (
-            id, tenant_id, institution_code, institution_name,
-            issuer, client_id, deployment_ids, status
-        )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, 'active')
-        ON CONFLICT (institution_code) DO UPDATE SET
-            tenant_id = EXCLUDED.tenant_id,
-            institution_name = EXCLUDED.institution_name,
-            issuer = EXCLUDED.issuer,
-            client_id = EXCLUDED.client_id,
-            deployment_ids = EXCLUDED.deployment_ids,
-            status = 'active'
-        RETURNING id
-        """,
-        (
-            school["institution_id"],
-            school["tenant_id"],
-            school["institution_code"],
-            school["institution_name"],
-            school["issuer"],
-            school["client_id"],
-            ["1"],
-        ),
-    )
+    tid = school["tenant_id"]
+    with db.tenant_connection(tid) as conn:
+        row = conn.execute(
+            """
+            INSERT INTO institutions (
+                id, tenant_id, institution_code, institution_name,
+                issuer, client_id, deployment_ids, status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'active')
+            ON CONFLICT (institution_code) DO UPDATE SET
+                tenant_id = EXCLUDED.tenant_id,
+                institution_name = EXCLUDED.institution_name,
+                issuer = EXCLUDED.issuer,
+                client_id = EXCLUDED.client_id,
+                deployment_ids = EXCLUDED.deployment_ids,
+                status = 'active'
+            RETURNING id
+            """,
+            (
+                school["institution_id"],
+                tid,
+                school["institution_code"],
+                school["institution_name"],
+                school["issuer"],
+                school["client_id"],
+                ["1"],
+            ),
+        ).fetchone()
     return str(row["id"])
 
 
-def _upsert_person_student(institution_id: str, code: str, name: str, email: str) -> str:
-    row = _fetchone(
-        """
-        INSERT INTO students (institution_id, student_code, name, email, status)
-        VALUES (%s, %s, %s, %s, 'active')
-        ON CONFLICT (institution_id, student_code) DO UPDATE SET
-            name = EXCLUDED.name, email = EXCLUDED.email, status = 'active'
-        RETURNING id
-        """,
-        (institution_id, code, name, email),
-    )
+def _upsert_person_student(
+    tenant_id: str, institution_id: str, code: str, name: str, email: str
+) -> str:
+    with db.tenant_connection(tenant_id) as conn:
+        row = conn.execute(
+            """
+            INSERT INTO students (
+                tenant_id, institution_id, student_code, name, email, status
+            )
+            VALUES (%s, %s, %s, %s, %s, 'active')
+            ON CONFLICT (institution_id, student_code) DO UPDATE SET
+                tenant_id = EXCLUDED.tenant_id,
+                name = EXCLUDED.name, email = EXCLUDED.email, status = 'active'
+            RETURNING id
+            """,
+            (tenant_id, institution_id, code, name, email),
+        ).fetchone()
     return str(row["id"])
 
 
@@ -479,6 +487,10 @@ def _upsert_quiz(school: dict) -> None:
                 school["course_desc"],
             ),
         )
+        conn.execute(
+            "DELETE FROM quiz_questions WHERE quiz_id = %s",
+            (school["quiz_id"],),
+        )
         for i, (key, prompt, choices, correct) in enumerate(school["questions"], start=1):
             conn.execute(
                 """
@@ -545,7 +557,9 @@ def _seed_school(key: str, school: dict) -> None:
 
     students: dict[str, str] = {}
     for code, name, email in school["students"]:
-        sid = _upsert_person_student(inst_id, code, name, email)
+        sid = _upsert_person_student(
+            school["tenant_id"], inst_id, code, name, email
+        )
         students[code] = sid
         print(f"  Student      {code}  {name}")
 
@@ -574,7 +588,11 @@ def _seed_school(key: str, school: dict) -> None:
 
 
 def main() -> None:
+    import os
     for key, school in DEMO.items():
+        if key == "lakeside" and not os.environ.get("SEED_LAKESIDE_DEMO"):
+            print(f"Skipping {key} (Riverside-only single demo tenant mode)")
+            continue
         _seed_school(key, school)
 
     # Isolation smoke check

@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Return synchronized beats, animated diagram specs, and language-matched narration.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}/beats"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: chapter_index
+    value: ""
+    disabled: true
+    description: ""
+  - key: lang
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Wave A — AuditPro sealed attempt trail (teachers).
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/audit-pro"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: limit
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

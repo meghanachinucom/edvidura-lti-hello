@@ -1,0 +1,23 @@
+$kind: http-request
+description: "**Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/quiz/bank/review"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "batch_id": "",
+      "item_ids": [
+        ""
+      ],
+      "status": "approved",
+      "promote": false
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

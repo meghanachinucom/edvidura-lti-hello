@@ -1,0 +1,13 @@
+$kind: http-request
+description: "**Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}/discussions"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  chapter: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 9000

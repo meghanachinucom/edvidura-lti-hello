@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  List Ask Vidura coach shortcut chips for the active tenant/course.
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/coach/shortcuts"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

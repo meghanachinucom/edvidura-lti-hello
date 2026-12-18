@@ -14,8 +14,10 @@ from app.settings import get_settings
 def build_tool_conf_from_db(*, require_platforms: bool = True) -> ToolConfDict:
     """Build ToolConfDict from all active lti_platforms rows (multi-issuer)."""
     settings = get_settings()
-    if not settings.private_key_path.exists():
-        raise LtiException("Missing private key. Run: python scripts/generate_keys.py")
+    if not settings.has_private_key:
+        raise LtiException(
+            "Missing private key. Set LTI_PRIVATE_KEY_PEM or run: python scripts/generate_keys.py"
+        )
 
     platforms = db.fetch_all_active_platforms()
     if require_platforms and not platforms:
@@ -54,10 +56,7 @@ def build_tool_conf_from_db(*, require_platforms: bool = True) -> ToolConfDict:
         }
 
     tool_conf = ToolConfDict(conf)
-    public_pem = None
-    public_key = Path("keys") / "public.key"
-    if public_key.exists():
-        public_pem = public_key.read_text(encoding="utf-8")
+    public_pem = _public_pem_for_tool(settings.private_key_pem)
 
     for issuer, clients in conf.items():
         for client in clients:
@@ -69,3 +68,25 @@ def build_tool_conf_from_db(*, require_platforms: bool = True) -> ToolConfDict:
                 tool_conf.set_public_key(issuer, public_pem, client_id=cid)
 
     return tool_conf
+
+
+def _public_pem_for_tool(private_pem: str) -> str | None:
+    """Prefer keys/public.key; otherwise derive from the private PEM (Railway)."""
+    public_key = Path("keys") / "public.key"
+    if public_key.exists():
+        return public_key.read_text(encoding="utf-8")
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.serialization import load_pem_private_key
+
+        private = load_pem_private_key(private_pem.encode("utf-8"), password=None)
+        return (
+            private.public_key()
+            .public_bytes(
+                encoding=serialization.Encoding.PEM,
+                format=serialization.PublicFormat.SubjectPublicKeyInfo,
+            )
+            .decode("utf-8")
+        )
+    except Exception:  # noqa: BLE001
+        return None

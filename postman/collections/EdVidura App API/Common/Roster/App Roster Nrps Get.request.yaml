@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Retrieve synced LMS NRPS roster for students and instructors (F-09 / REQ-08).
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/roster/nrps"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

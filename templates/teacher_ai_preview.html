@@ -1,0 +1,49 @@
+{% extends "base_shell.html" %}
+{% block content %}
+<div class="page-wrap">
+<section class="welcome">
+  <p class="welcome-kicker">Teach · AI draft · {{ provider }} / {{ model }}</p>
+  <h2 class="welcome-title">Check these questions</h2>
+  <p class="welcome-lede">
+    Made from {% if source_kind == 'pdf' %}your PDF{% elif source_kind == 'text' %}your text file{% else %}the lesson{% endif %}
+    <strong>{{ source_title or (lesson.title if lesson else 'document') }}</strong>.
+    {% if difficulty_label %}Level: <strong>{{ difficulty_label }}</strong>.{% elif difficulty %}Level: <strong>{{ difficulty }}</strong>.{% endif %}
+    Tick the ones to save for your school.
+    {% if note %}<span class="meta">{{ note }}</span>{% endif %}
+  </p>
+  {% if coverage_topics %}
+  <p class="meta">Taken from every part of the material: {{ coverage_topics | join(' · ') }}</p>
+  {% endif %}
+</section>
+
+{% if drafts %}
+<form method="post" action="/teacher/ai/save" class="teach-form">
+  <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
+  <textarea name="drafts_json" hidden>{{ drafts | tojson }}</textarea>
+  {% for q in drafts %}
+  <section class="panel">
+    <label class="ai-pick">
+      <input type="checkbox" name="selected" value="{{ loop.index0 }}" checked/>
+      Keep question {{ loop.index }}{% if q.topic %} <span class="meta">(from {{ q.topic }})</span>{% endif %}
+    </label>
+    <p class="lede"><strong>{{ q.prompt }}</strong></p>
+    <ol type="A">
+      {% for c in q.choices %}
+      <li{% if loop.index0 == q.correct_index %} class="ok"{% endif %}>{{ c }}{% if loop.index0 == q.correct_index %} ← correct{% endif %}</li>
+      {% endfor %}
+    </ol>
+    {% if q.source_excerpt %}<p class="meta">Source: {{ q.source_excerpt }}</p>{% endif %}
+  </section>
+  {% endfor %}
+  <div class="actions">
+    <button type="submit" class="btn primary">Save selected</button>
+    <a class="btn secondary" href="/teacher/ai?token={{ quiz_token }}">Cancel</a>
+    <a class="btn secondary" href="/teacher/content?token={{ quiz_token }}">Upload content</a>
+  </div>
+</form>
+{% else %}
+<p class="meta">No drafts produced.</p>
+<a class="btn secondary" href="/teacher/ai?token={{ quiz_token }}">Back</a>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Return all 12 supported Indian locales with native script labels.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/voice/languages"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

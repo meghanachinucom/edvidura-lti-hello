@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Return available items for LTI 1.3 Deep Linking Content Picker (F-08 / REQ-07).
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/deep-link/items"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

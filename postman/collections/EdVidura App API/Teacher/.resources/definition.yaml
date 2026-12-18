@@ -1,0 +1,3 @@
+$kind: collection
+description: Staff-only. Use a Teacher or Admin token.
+order: 3000

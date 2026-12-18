@@ -1,0 +1,6 @@
+$kind: collection
+description: |-
+  1. Run **Get Student / Teacher / Admin token** (local/dev).
+  2. Use **Common** for shared routes; **Teacher** / **Admin** for staff-only.
+  3. Never commit real tokens.
+order: 1000

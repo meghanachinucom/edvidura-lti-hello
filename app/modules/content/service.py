@@ -19,7 +19,7 @@ TENANT_B_COURSE_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
 
 
 def body_md_to_html(body_md: str) -> str:
-    """Minimal safe formatting — escape HTML, paragraphs, simple [label](url) links."""
+    """Minimal safe formatting — escape HTML, ## headings with ids, paragraphs, links."""
     text = (body_md or "").strip()
     if not text:
         return ""
@@ -36,8 +36,30 @@ def body_md_to_html(body_md: str) -> str:
     parts = re.split(r"\n\s*\n", text)
     blocks: list[str] = []
     for part in parts:
-        lines = [html.escape(line.strip()) for line in part.splitlines() if line.strip()]
-        if not lines:
+        raw_lines = [line.strip() for line in part.splitlines() if line.strip()]
+        if not raw_lines:
+            continue
+        # Single ## heading paragraph → anchored h2
+        if len(raw_lines) == 1 and raw_lines[0].startswith("## "):
+            title = raw_lines[0][3:].strip()
+            slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "section"
+            blocks.append(
+                f'<h2 class="manual-h" id="{html.escape(slug, quote=True)}">'
+                f"{html.escape(title)}</h2>"
+            )
+            continue
+        lines = [html.escape(line) for line in raw_lines]
+        # Inline ## at start of first line inside a block
+        if lines and raw_lines[0].startswith("## "):
+            title = raw_lines[0][3:].strip()
+            slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "section"
+            blocks.append(
+                f'<h2 class="manual-h" id="{html.escape(slug, quote=True)}">'
+                f"{html.escape(title)}</h2>"
+            )
+            rest = lines[1:]
+            if rest:
+                blocks.append("<p>" + "<br/>".join(rest) + "</p>")
             continue
         blocks.append("<p>" + "<br/>".join(lines) + "</p>")
     out = "\n".join(blocks)
@@ -68,6 +90,17 @@ def get_primary_course(tenant_id: UUID | str) -> dict[str, Any] | None:
     """First published course for this tenant (demo: one course per org)."""
     courses = list_published_courses(tenant_id)
     return courses[0] if courses else None
+
+
+def get_bound_course(
+    tenant_id: UUID | str, course_id: UUID | str | None
+) -> dict[str, Any] | None:
+    """Prefer an explicit course id from LTI class binding; else primary."""
+    if course_id:
+        row = get_course(tenant_id, course_id)
+        if row:
+            return row
+    return get_primary_course(tenant_id)
 
 
 def get_course(tenant_id: UUID | str, course_id: UUID | str) -> dict[str, Any] | None:
@@ -411,6 +444,7 @@ def course_progress(
         "completed_count": completed_n,
         "total_count": total,
         "percent": int(round(100 * completed_n / total)) if total else 0,
+        "completion_pct": int(round(100 * completed_n / total)) if total else 0,
         "next_lesson": next_lesson,
         "all_lessons_done": completed_n >= total and total > 0,
     }
@@ -471,34 +505,64 @@ def create_lesson(
     lesson_type: str = "article",
     video_url: str = "",
     status: str = "published",
+    course_id: UUID | str | None = None,
+    insert_before_quiz: bool = False,
 ) -> dict[str, Any]:
     if lesson_type not in {"article", "video", "quiz"}:
         lesson_type = "article"
     if status not in {"draft", "published", "archived"}:
         status = "published"
-    course = ensure_primary_course(tenant_id)
+    if course_id:
+        course = get_course(tenant_id, course_id) or ensure_primary_course(tenant_id)
+    else:
+        course = ensure_primary_course(tenant_id)
     tid = str(tenant_id)
+    cid = str(course["id"])
     base_slug = _slugify(title)
     with db.tenant_connection(tid) as conn:
-        pos_row = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 AS n FROM lessons WHERE course_id = %s",
-            (str(course["id"]),),
-        ).fetchone()
-        position = int(pos_row["n"])
+        if insert_before_quiz and lesson_type != "quiz":
+            qpos = conn.execute(
+                """
+                SELECT MIN(position) AS n FROM lessons
+                WHERE course_id = %s AND lesson_type = 'quiz'
+                """,
+                (cid,),
+            ).fetchone()
+            if qpos and qpos["n"] is not None:
+                position = int(qpos["n"])
+                conn.execute(
+                    """
+                    UPDATE lessons SET position = position + 1
+                    WHERE course_id = %s AND position >= %s
+                    """,
+                    (cid, position),
+                )
+            else:
+                pos_row = conn.execute(
+                    "SELECT COALESCE(MAX(position), 0) + 1 AS n FROM lessons WHERE course_id = %s",
+                    (cid,),
+                ).fetchone()
+                position = int(pos_row["n"])
+        else:
+            pos_row = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 AS n FROM lessons WHERE course_id = %s",
+                (cid,),
+            ).fetchone()
+            position = int(pos_row["n"])
         slug = base_slug
         # Avoid slug collisions
         for i in range(0, 50):
             candidate = slug if i == 0 else f"{base_slug}-{i+1}"
             clash = conn.execute(
                 "SELECT 1 FROM lessons WHERE course_id = %s AND slug = %s",
-                (str(course["id"]), candidate),
+                (cid, candidate),
             ).fetchone()
             if not clash:
                 slug = candidate
                 break
         quiz_id = None
         if lesson_type == "quiz":
-            quiz = ensure_primary_quiz(tid, course_id=str(course["id"]))
+            quiz = ensure_primary_quiz(tid, course_id=cid)
             quiz_id = quiz["id"]
         row = conn.execute(
             """
@@ -512,7 +576,7 @@ def create_lesson(
             """,
             (
                 tid,
-                str(course["id"]),
+                cid,
                 slug,
                 title.strip(),
                 position,
@@ -563,12 +627,20 @@ def add_quiz_question(
     prompt: str,
     choices: list[str],
     correct_index: int,
+    qtype: str = "single",
+    correct_text: str = "",
+    topic: str = "",
 ) -> dict[str, Any]:
     quiz = ensure_primary_quiz(tenant_id)
     tid = str(tenant_id)
     choices_clean = [c.strip() for c in choices if str(c).strip()]
-    if len(choices_clean) < 2:
+    kind = (qtype or "single").strip().lower()
+    if kind not in {"essay", "short", "numeric", "open"} and len(choices_clean) < 2:
         raise ValueError("Need at least 2 answer choices")
+    if len(choices_clean) < 2:
+        choices_clean = list(choices_clean) or ["(open response)"]
+        if len(choices_clean) < 2:
+            choices_clean.append("(teacher graded)")
     if correct_index < 0 or correct_index >= len(choices_clean):
         correct_index = 0
     import json
@@ -583,9 +655,10 @@ def add_quiz_question(
         row = conn.execute(
             """
             INSERT INTO quiz_questions (
-                tenant_id, quiz_id, question_key, prompt, choices, correct_index, position
+                tenant_id, quiz_id, question_key, prompt, choices, correct_index, position,
+                qtype, correct_text, topic
             )
-            VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s)
+            VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s)
             RETURNING id, question_key, prompt, choices, correct_index, position
             """,
             (
@@ -596,6 +669,9 @@ def add_quiz_question(
                 json.dumps(choices_clean),
                 correct_index,
                 position,
+                (qtype or "single")[:32],
+                (correct_text or "")[:4000],
+                (topic or "")[:120],
             ),
         ).fetchone()
         return dict(row)

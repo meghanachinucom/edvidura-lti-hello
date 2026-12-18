@@ -1,0 +1,3 @@
+$kind: collection
+description: Implemented App API operations for **04 — Courses and Learning**. All requests use the `{ok,data,error}` envelope unless noted.
+order: 4000
