@@ -14400,6 +14400,7 @@
           },
           "source_chunks": {
             "items": {
+              "additionalProperties": true,
               "type": "object"
             },
             "type": "array",
@@ -14681,6 +14682,7 @@
           "upload": {
             "type": "string",
             "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "Upload"
           }
         },
@@ -15156,6 +15158,7 @@
           "json_body": {
             "anyOf": [
               {
+                "additionalProperties": true,
                 "type": "object"
               },
               {
@@ -15371,6 +15374,7 @@
       "LabSaveIn": {
         "properties": {
           "pack": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Pack"
           },
@@ -15666,6 +15670,7 @@
           },
           "finding_overrides": {
             "items": {
+              "additionalProperties": true,
               "type": "object"
             },
             "type": "array",
@@ -15773,6 +15778,7 @@
             "default": false
           },
           "attempt_meta": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Attempt Meta"
           }
@@ -16160,6 +16166,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",
