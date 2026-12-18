@@ -107,6 +107,8 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const fallbackModeRef = useRef(false);
+  const speakingFallbackRef = useRef(false);
+  const echoResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mutedRef = useRef(false);
   const endedRef = useRef(false);
   const bcp47Ref = useRef(bcp47);
@@ -144,6 +146,10 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
   }, []);
 
   const stopRecognition = useCallback(() => {
+    if (echoResumeTimerRef.current) {
+      clearTimeout(echoResumeTimerRef.current);
+      echoResumeTimerRef.current = null;
+    }
     if (recognitionRef.current) {
       try {
         recognitionRef.current.onend = null;
@@ -160,6 +166,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       clearInterval(snapshotTimerRef.current);
       snapshotTimerRef.current = null;
     }
+    speakingFallbackRef.current = false;
     stopRecognition();
     stopMediaStream(micStreamRef.current);
     micStreamRef.current = null;
@@ -194,6 +201,8 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     onClose();
   }, [cleanupAllMedia, onClose]);
 
+  const startBrowserVoiceLoopRef = useRef<() => void>(() => {});
+
   const speakBrowserReply = useCallback(
     (text: string, lang: string) => {
       if (endedRef.current) return;
@@ -207,6 +216,28 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
         setLiveState(mutedRef.current ? "paused" : "listening");
         return;
       }
+      // Pause SpeechRecognition while speaking so laptop speakers do not self-interrupt.
+      speakingFallbackRef.current = true;
+      stopRecognition();
+
+      const resumeAfterEcho = () => {
+        speakingFallbackRef.current = false;
+        if (endedRef.current) return;
+        setLiveState(mutedRef.current ? "paused" : "listening");
+        if (fallbackModeRef.current && !mutedRef.current) {
+          echoResumeTimerRef.current = setTimeout(() => {
+            if (
+              fallbackModeRef.current &&
+              !mutedRef.current &&
+              !endedRef.current &&
+              !speakingFallbackRef.current
+            ) {
+              startBrowserVoiceLoopRef.current();
+            }
+          }, 150);
+        }
+      };
+
       try {
         const utterance = new SpeechSynthesisUtterance(cleanText);
         utterance.lang = lang;
@@ -214,23 +245,15 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
         const prefix = lang.split("-")[0] || lang;
         const match = voices.find((v) => v.lang.startsWith(lang) || v.lang.startsWith(prefix));
         if (match) utterance.voice = match;
-        utterance.onend = () => {
-          if (!endedRef.current) {
-            setLiveState(mutedRef.current ? "paused" : "listening");
-          }
-        };
-        utterance.onerror = () => {
-          if (!endedRef.current) {
-            setLiveState(mutedRef.current ? "paused" : "listening");
-          }
-        };
+        utterance.onend = resumeAfterEcho;
+        utterance.onerror = resumeAfterEcho;
         setLiveState("speaking");
         window.speechSynthesis.speak(utterance);
       } catch {
-        setLiveState(mutedRef.current ? "paused" : "listening");
+        resumeAfterEcho();
       }
     },
-    [stopPlayback],
+    [stopPlayback, stopRecognition],
   );
 
   const runFallbackTurn = useCallback(
@@ -327,7 +350,12 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       };
 
       rec.onend = () => {
-        if (fallbackModeRef.current && !mutedRef.current && !endedRef.current) {
+        if (
+          fallbackModeRef.current &&
+          !mutedRef.current &&
+          !endedRef.current &&
+          !speakingFallbackRef.current
+        ) {
           try {
             rec.start();
           } catch {
@@ -353,6 +381,10 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     setConnected(false);
     setOfflineMessage("Using browser voice mode. Speak naturally or type below.");
     startBrowserVoiceLoop();
+  }, [startBrowserVoiceLoop]);
+
+  useEffect(() => {
+    startBrowserVoiceLoopRef.current = startBrowserVoiceLoop;
   }, [startBrowserVoiceLoop]);
 
   useEffect(() => {
@@ -569,6 +601,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     }
     if (fallbackModeRef.current) {
       if (nextMuted) {
+        speakingFallbackRef.current = false;
         stopRecognition();
         stopPlayback();
         setLiveState("paused");
@@ -694,6 +727,23 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
         "Screen share permission was denied or cancelled. Continuing with voice-only mode.",
       );
     }
+  };
+
+  const handleInterruptToSpeak = () => {
+    speakingFallbackRef.current = false;
+    stopPlayback();
+    if (fallbackModeRef.current) {
+      if (!mutedRef.current) {
+        startBrowserVoiceLoop();
+      } else {
+        setLiveState("paused");
+      }
+      return;
+    }
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: "vad_speech_start" }));
+    }
+    setLiveState(mutedRef.current ? "paused" : "listening");
   };
 
   const sendLiveText = (e: React.FormEvent) => {
@@ -836,6 +886,17 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
           {screenOn ? <MonitorOff size={14} aria-hidden /> : <Monitor size={14} aria-hidden />}
           <span>{screenOn ? "Stop Share" : "Screen Share"}</span>
         </button>
+
+        {liveState === "speaking" && (
+          <button
+            type="button"
+            onClick={handleInterruptToSpeak}
+            className="inline-flex items-center gap-1.5 rounded-pill border border-secondary bg-secondary/10 px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-secondary/20 transition-colors"
+          >
+            <Mic size={14} aria-hidden />
+            <span>Tap to Speak</span>
+          </button>
+        )}
       </div>
 
       {/* Live Scrolling Transcript */}

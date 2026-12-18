@@ -77,7 +77,10 @@ describe("Ask Vidura LiveModePanel", () => {
       }
     }
 
-    const speakMock = vi.fn();
+    let lastUtterance: any = null;
+    const speakMock = vi.fn((u: any) => {
+      lastUtterance = u;
+    });
     const cancelMock = vi.fn();
     (window as any).SpeechRecognition = MockSpeechRecognition;
     (window as any).SpeechSynthesisUtterance = class {
@@ -101,7 +104,7 @@ describe("Ask Vidura LiveModePanel", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Using browser voice mode/i)).toBeTruthy();
-      expect(startMock).toHaveBeenCalled();
+      expect(startMock).toHaveBeenCalledTimes(1);
     });
 
     // Simulate recognized spoken question
@@ -114,6 +117,16 @@ describe("Ask Vidura LiveModePanel", () => {
       expect(onAskTutor).toHaveBeenCalledWith("Help me solve 2x + 5 = 15");
       expect(speakMock).toHaveBeenCalled();
       expect(screen.getByText("Subtract 5 from both sides. What is 2x?")).toBeTruthy();
+      // Recognition must pause while TTS is speaking to prevent speaker-echo loops
+      expect(abortMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Speaking...")).toBeTruthy();
+    });
+
+    // Finish TTS playback -> waits ~150ms for speaker echo to clear, then resumes recognition
+    lastUtterance?.onend?.();
+    await waitFor(() => {
+      expect(startMock).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Listening...")).toBeTruthy();
     });
 
     // White-label & no em-dash check
