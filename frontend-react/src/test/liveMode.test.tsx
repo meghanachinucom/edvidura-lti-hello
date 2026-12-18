@@ -51,16 +51,69 @@ describe("Ask Vidura LiveModePanel", () => {
     });
   });
 
-  it("handles unreachable live backend gracefully without crashing", async () => {
+  it("activates browser-native voice fallback when live backend is unreachable and cleans up on End Live", async () => {
     vi.spyOn(api, "get").mockRejectedValueOnce(new Error("Network error"));
-    const onClose = vi.fn();
+    const abortMock = vi.fn();
+    const startMock = vi.fn();
+    let recInstance: any = null;
 
-    render(<LiveModePanel topic="Linear Equations" onClose={onClose} />);
+    class MockSpeechRecognition {
+      lang = "en-IN";
+      continuous = false;
+      interimResults = false;
+      onstart: (() => void) | null = null;
+      onresult: ((ev: any) => void) | null = null;
+      onerror: ((ev: any) => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor() {
+        recInstance = this;
+      }
+      start() {
+        startMock();
+        this.onstart?.();
+      }
+      abort() {
+        abortMock();
+      }
+    }
+
+    const speakMock = vi.fn();
+    const cancelMock = vi.fn();
+    (window as any).SpeechRecognition = MockSpeechRecognition;
+    (window as any).SpeechSynthesisUtterance = class {
+      text: string;
+      lang = "en-IN";
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(t: string) {
+        this.text = t;
+      }
+    };
+    Object.defineProperty(window, "speechSynthesis", {
+      value: { speak: speakMock, cancel: cancelMock, getVoices: () => [], speaking: false },
+      configurable: true,
+    });
+
+    const onClose = vi.fn();
+    const onAskTutor = vi.fn().mockResolvedValue("Subtract 5 from both sides. What is 2x?");
+
+    render(<LiveModePanel topic="Linear Equations" onClose={onClose} onAskTutor={onAskTutor} />);
 
     await waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toContain(
-        "Live voice server is currently unreachable",
-      );
+      expect(screen.getByText(/Using browser voice mode/i)).toBeTruthy();
+      expect(startMock).toHaveBeenCalled();
+    });
+
+    // Simulate recognized spoken question
+    recInstance.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: "Help me solve 2x + 5 = 15" } }],
+    });
+
+    await waitFor(() => {
+      expect(onAskTutor).toHaveBeenCalledWith("Help me solve 2x + 5 = 15");
+      expect(speakMock).toHaveBeenCalled();
+      expect(screen.getByText("Subtract 5 from both sides. What is 2x?")).toBeTruthy();
     });
 
     // White-label & no em-dash check
@@ -68,6 +121,13 @@ describe("Ask Vidura LiveModePanel", () => {
     for (const forbidden of ["pipecat", "qwen", "sarvam", "whisper", "—"]) {
       expect(containerText.toLowerCase()).not.toContain(forbidden);
     }
+
+    fireEvent.click(screen.getByRole("button", { name: /end live/i }));
+    expect(abortMock).toHaveBeenCalled();
+    expect(cancelMock).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+
+    delete (window as any).SpeechRecognition;
   });
 
   it("transitions through listening, thinking, speaking, and cleans up media tracks on End Live", async () => {

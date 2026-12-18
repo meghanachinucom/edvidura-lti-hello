@@ -442,7 +442,30 @@ function Page() {
         >
           {liveModeOpen && (
             <div className="p-4 border-b border-border bg-page-bg/50">
-              <LiveModePanel topic={selectedTopic} onClose={() => setLiveModeOpen(false)} />
+              <LiveModePanel
+                topic={selectedTopic}
+                onClose={() => setLiveModeOpen(false)}
+                onAskTutor={async (q) => {
+                  try {
+                    const resp = await api.post<{
+                      answer?: string;
+                      text?: string;
+                      reply?: string;
+                    }>("/api/v1/app/coach", {
+                      question: q,
+                      reply_language: bcp47,
+                      mode: tutorMode === "guided" ? "socratic" : "direct",
+                      current_level:
+                        skillTree.find((item) => item.id === "solve-linear")?.mastery_level || 2,
+                    });
+                    const answer = resp?.answer || resp?.text || resp?.reply;
+                    if (answer) return answer;
+                  } catch {
+                    // fall back to local curriculum reply
+                  }
+                  return pickReply(q, turns.length)?.answer || "";
+                }}
+              />
             </div>
           )}
           {/* Scrollable Chat Area */}

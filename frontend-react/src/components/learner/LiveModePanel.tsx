@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/i18n";
 import { api } from "@/lib/api";
+import { coachExchanges } from "@/data/coach";
 
 export type LiveState = "listening" | "thinking" | "speaking" | "paused";
 
@@ -48,6 +49,29 @@ interface LiveSessionResponse {
 interface LiveModePanelProps {
   topic: string;
   onClose: () => void;
+  onAskTutor?: (question: string) => Promise<string>;
+}
+
+function capTwoSentences(text: string): string {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const parts = cleaned.split(/(?<=[.!?।])\s+/).filter(Boolean);
+  return parts.slice(0, 2).join(" ");
+}
+
+function localCoachReply(question: string): string {
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, "");
+  const n = norm(question);
+  const match =
+    coachExchanges.find((e) => {
+      const qn = norm(e.question);
+      const tail = qn.split(" ").slice(-2).join(" ");
+      return qn === n || (tail.length > 2 && n.includes(tail));
+    }) ?? coachExchanges[0];
+  return capTwoSentences(
+    match?.answer ||
+      "Let us break this down one step at a time. Tell me which step you are trying first.",
+  );
 }
 
 function stopMediaStream(stream: MediaStream | null | undefined) {
@@ -59,7 +83,7 @@ function stopMediaStream(stream: MediaStream | null | undefined) {
   }
 }
 
-export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
+export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps) {
   const { bcp47 } = useLocale();
 
   const [liveState, setLiveState] = useState<LiveState>("paused");
@@ -71,6 +95,7 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
   const [transcript, setTranscript] = useState<LiveTranscriptItem[]>([]);
   const [quickPrompt, setQuickPrompt] = useState("");
   const [connected, setConnected] = useState(false);
+  const [fallbackMode, setFallbackMode] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -80,8 +105,17 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
   const snapshotTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const fallbackModeRef = useRef(false);
+  const mutedRef = useRef(false);
+  const endedRef = useRef(false);
+  const bcp47Ref = useRef(bcp47);
   const frameIntervalMsRef = useRef<number>(1500);
   const frameMaxDimRef = useRef<number>(1024);
+
+  useEffect(() => {
+    bcp47Ref.current = bcp47;
+  }, [bcp47]);
 
   const appendItem = useCallback((item: Omit<LiveTranscriptItem, "id">) => {
     setTranscript((prev) => [
@@ -109,11 +143,24 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
     }
   }, []);
 
+  const stopRecognition = useCallback(() => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onend = null;
+        recognitionRef.current.abort();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+  }, []);
+
   const cleanupAllMedia = useCallback(() => {
     if (snapshotTimerRef.current) {
       clearInterval(snapshotTimerRef.current);
       snapshotTimerRef.current = null;
     }
+    stopRecognition();
     stopMediaStream(micStreamRef.current);
     micStreamRef.current = null;
     stopMediaStream(videoStreamRef.current);
@@ -124,9 +171,12 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
     stopPlayback();
     setCameraOn(false);
     setScreenOn(false);
-  }, [stopPlayback]);
+  }, [stopPlayback, stopRecognition]);
 
   const handleEndLive = useCallback(() => {
+    endedRef.current = true;
+    fallbackModeRef.current = false;
+    setFallbackMode(false);
     if (wsRef.current) {
       try {
         if (wsRef.current.readyState === WebSocket.OPEN) {
@@ -144,6 +194,167 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
     onClose();
   }, [cleanupAllMedia, onClose]);
 
+  const speakBrowserReply = useCallback(
+    (text: string, lang: string) => {
+      if (endedRef.current) return;
+      if (typeof window === "undefined" || !window.speechSynthesis) {
+        setLiveState(mutedRef.current ? "paused" : "listening");
+        return;
+      }
+      stopPlayback();
+      const cleanText = text.replace(/<[^>]*>/g, " ").trim();
+      if (!cleanText) {
+        setLiveState(mutedRef.current ? "paused" : "listening");
+        return;
+      }
+      try {
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.lang = lang;
+        const voices = window.speechSynthesis.getVoices?.() || [];
+        const prefix = lang.split("-")[0] || lang;
+        const match = voices.find((v) => v.lang.startsWith(lang) || v.lang.startsWith(prefix));
+        if (match) utterance.voice = match;
+        utterance.onend = () => {
+          if (!endedRef.current) {
+            setLiveState(mutedRef.current ? "paused" : "listening");
+          }
+        };
+        utterance.onerror = () => {
+          if (!endedRef.current) {
+            setLiveState(mutedRef.current ? "paused" : "listening");
+          }
+        };
+        setLiveState("speaking");
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        setLiveState(mutedRef.current ? "paused" : "listening");
+      }
+    },
+    [stopPlayback],
+  );
+
+  const runFallbackTurn = useCallback(
+    async (question: string) => {
+      const q = question.trim();
+      if (!q || endedRef.current) return;
+      stopPlayback();
+      appendItem({ role: "user", text: q });
+      setLiveState("thinking");
+
+      let replyText = "";
+      try {
+        if (onAskTutor) {
+          replyText = capTwoSentences(await onAskTutor(q));
+        } else {
+          const resp = await api.post<{ answer?: string; text?: string; reply?: string }>(
+            "/api/v1/app/coach",
+            { question: q, reply_language: bcp47Ref.current, mode: "socratic" },
+          );
+          if (resp && typeof resp === "object") {
+            replyText = capTwoSentences(resp.answer || resp.text || resp.reply || "");
+          }
+        }
+      } catch {
+        replyText = "";
+      }
+
+      if (!replyText) {
+        replyText = localCoachReply(q);
+      }
+      if (endedRef.current) return;
+
+      appendItem({ role: "assistant", text: replyText });
+      speakBrowserReply(replyText, bcp47Ref.current);
+    },
+    [appendItem, onAskTutor, speakBrowserReply, stopPlayback],
+  );
+
+  const startBrowserVoiceLoop = useCallback(() => {
+    if (endedRef.current) return;
+    const SpeechRecognition =
+      typeof window !== "undefined"
+        ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+        : undefined;
+
+    if (!SpeechRecognition) {
+      setPermissionNote(
+        "Browser speech recognition is unavailable here. Type your question below to hear Vidura reply.",
+      );
+      setLiveState(mutedRef.current ? "paused" : "listening");
+      return;
+    }
+
+    stopRecognition();
+    try {
+      const rec = new SpeechRecognition();
+      recognitionRef.current = rec;
+      rec.lang = bcp47Ref.current;
+      rec.continuous = true;
+      rec.interimResults = true;
+
+      rec.onstart = () => {
+        if (!endedRef.current && !mutedRef.current) {
+          setLiveState("listening");
+        }
+      };
+
+      rec.onresult = (event: any) => {
+        if (endedRef.current) return;
+        // Barge-in: stop ongoing TTS if learner starts speaking
+        if (typeof window !== "undefined" && window.speechSynthesis?.speaking) {
+          stopPlayback();
+        }
+        const results = event?.results;
+        if (!results) return;
+        for (let i = event.resultIndex ?? 0; i < results.length; i += 1) {
+          const item = results[i];
+          if (item?.isFinal) {
+            const spoken = String(item[0]?.transcript || "").trim();
+            if (spoken) {
+              void runFallbackTurn(spoken);
+            }
+          }
+        }
+      };
+
+      rec.onerror = (ev: any) => {
+        const errCode = String(ev?.error || "");
+        if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+          setPermissionNote(
+            "Microphone permission was blocked in browser or OS settings. You can still type below.",
+          );
+        }
+      };
+
+      rec.onend = () => {
+        if (fallbackModeRef.current && !mutedRef.current && !endedRef.current) {
+          try {
+            rec.start();
+          } catch {
+            // ignore restart race
+          }
+        }
+      };
+
+      rec.start();
+      setLiveState(mutedRef.current ? "paused" : "listening");
+    } catch {
+      setPermissionNote(
+        "Browser speech recognition could not start. Type your question below to hear Vidura reply.",
+      );
+      setLiveState(mutedRef.current ? "paused" : "listening");
+    }
+  }, [runFallbackTurn, stopPlayback, stopRecognition]);
+
+  const activateBrowserFallback = useCallback(() => {
+    if (endedRef.current || fallbackModeRef.current) return;
+    fallbackModeRef.current = true;
+    setFallbackMode(true);
+    setConnected(false);
+    setOfflineMessage("Using browser voice mode. Speak naturally or type below.");
+    startBrowserVoiceLoop();
+  }, [startBrowserVoiceLoop]);
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -153,23 +364,16 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
   // Connect to Live Mode backend and request microphone access on open
   useEffect(() => {
     let cancelled = false;
+    endedRef.current = false;
 
     async function startLive() {
       try {
         const cfg = await api.get<LiveConfigResponse>(
-          `/api/v1/app/live/config?locale=${encodeURIComponent(bcp47)}`,
+          `/api/v1/app/live/config?locale=${encodeURIComponent(bcp47Ref.current)}`,
         );
         if (cancelled) return;
-        if (!cfg || typeof cfg !== "object" || typeof cfg.enabled !== "boolean") {
-          setOfflineMessage(
-            "Live voice server is currently unreachable. Please use regular text or voice chat.",
-          );
-          return;
-        }
-        if (cfg.enabled === false) {
-          setOfflineMessage(
-            "Ask Vidura Live is not enabled on this server. You can continue using text or voice chat.",
-          );
+        if (!cfg || typeof cfg !== "object" || typeof cfg.enabled !== "boolean" || !cfg.enabled) {
+          activateBrowserFallback();
           return;
         }
         if (cfg.frame_interval_ms) {
@@ -180,14 +384,12 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
         }
 
         const sess = await api.post<LiveSessionResponse>("/api/v1/app/live/session", {
-          locale: bcp47,
+          locale: bcp47Ref.current,
           topic,
         });
         if (cancelled) return;
         if (!sess || typeof sess !== "object" || typeof sess.ws_path !== "string") {
-          setOfflineMessage(
-            "Live voice server is currently unreachable. Please use regular text or voice chat.",
-          );
+          activateBrowserFallback();
           return;
         }
 
@@ -273,23 +475,19 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
         ws.onerror = () => {
           if (cancelled) return;
           setConnected(false);
-          setLiveState("paused");
-          setOfflineMessage(
-            "Live voice server is currently unreachable. Please use regular text or voice chat.",
-          );
+          activateBrowserFallback();
         };
 
         ws.onclose = () => {
           if (cancelled) return;
           setConnected(false);
-          setLiveState("paused");
+          if (!fallbackModeRef.current) {
+            setLiveState("paused");
+          }
         };
       } catch {
         if (cancelled) return;
-        setLiveState("paused");
-        setOfflineMessage(
-          "Live voice server is currently unreachable. Please use regular text or voice chat.",
-        );
+        activateBrowserFallback();
       }
     }
 
@@ -297,6 +495,8 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
 
     return () => {
       cancelled = true;
+      endedRef.current = true;
+      fallbackModeRef.current = false;
       if (wsRef.current) {
         try {
           wsRef.current.close();
@@ -307,14 +507,16 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
       }
       cleanupAllMedia();
     };
-  }, [appendItem, bcp47, cleanupAllMedia, stopPlayback, topic]);
+  }, [activateBrowserFallback, appendItem, cleanupAllMedia, stopPlayback, topic]);
 
-  // Sync TopNav language changes to the active live session
+  // Sync TopNav language changes to the active live session or browser fallback
   useEffect(() => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: "set_locale", locale: bcp47 }));
+    } else if (fallbackModeRef.current && !mutedRef.current && !endedRef.current) {
+      startBrowserVoiceLoop();
     }
-  }, [bcp47]);
+  }, [bcp47, startBrowserVoiceLoop]);
 
   const startSnapshotLoop = useCallback((stream: MediaStream) => {
     if (snapshotTimerRef.current) {
@@ -358,11 +560,22 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
 
   const toggleMute = () => {
     const nextMuted = !muted;
+    mutedRef.current = nextMuted;
     setMuted(nextMuted);
     if (micStreamRef.current) {
       micStreamRef.current.getAudioTracks().forEach((track) => {
         track.enabled = !nextMuted;
       });
+    }
+    if (fallbackModeRef.current) {
+      if (nextMuted) {
+        stopRecognition();
+        stopPlayback();
+        setLiveState("paused");
+      } else {
+        startBrowserVoiceLoop();
+      }
+      return;
     }
     if (nextMuted && liveState === "listening") {
       setLiveState("paused");
@@ -486,7 +699,13 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
   const sendLiveText = (e: React.FormEvent) => {
     e.preventDefault();
     const q = quickPrompt.trim();
-    if (!q || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    if (!q) return;
+    if (fallbackModeRef.current) {
+      setQuickPrompt("");
+      void runFallbackTurn(q);
+      return;
+    }
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
     if (liveState === "speaking") {
       wsRef.current.send(JSON.stringify({ type: "vad_speech_start" }));
     }
@@ -538,8 +757,12 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
 
       {offlineMessage && (
         <div
-          role="alert"
-          className="rounded-control border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+          role={fallbackMode ? "status" : "alert"}
+          className={`rounded-control border px-3.5 py-2.5 text-xs ${
+            fallbackMode
+              ? "border-secondary/30 bg-secondary/5 text-ink"
+              : "border-amber-300 bg-amber-50 text-amber-900"
+          }`}
         >
           {offlineMessage}
         </div>
@@ -662,9 +885,9 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
           type="text"
           value={quickPrompt}
           onChange={(e) => setQuickPrompt(e.target.value)}
-          disabled={!connected}
+          disabled={!connected && !fallbackMode}
           placeholder={
-            connected
+            connected || fallbackMode
               ? "Type a quick follow-up while in Live Mode..."
               : "Live Mode disconnected"
           }
@@ -672,7 +895,7 @@ export function LiveModePanel({ topic, onClose }: LiveModePanelProps) {
         />
         <button
           type="submit"
-          disabled={!connected || !quickPrompt.trim()}
+          disabled={(!connected && !fallbackMode) || !quickPrompt.trim()}
           className="btn-secondary px-3 py-2 text-xs font-semibold disabled:opacity-40"
         >
           Ask
