@@ -494,6 +494,42 @@ def save_quiz_context(token: str, context: dict[str, Any], *, ttl_sec: int = 360
         )
 
 
+def delete_quiz_context(token: str, *, tenant_id: str) -> None:
+    with tenant_connection(tenant_id) as conn:
+        conn.execute("DELETE FROM quiz_session_tokens WHERE token = %s", (token,))
+
+
+def revoke_session_token(token_hash: str, *, ttl_sec: int) -> None:
+    """Record a revoked learner token by SHA-256 hash (shared by every instance)."""
+    with connect() as conn:
+        with conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO shared_cache (cache_key, payload, expires_at)
+                VALUES (%s, '{"t": "json", "v": true}'::jsonb,
+                        now() + (%s || ' seconds')::interval)
+                ON CONFLICT (cache_key) DO UPDATE SET
+                    payload = EXCLUDED.payload,
+                    expires_at = GREATEST(shared_cache.expires_at, EXCLUDED.expires_at)
+                """,
+                (f"revoked_token:{token_hash}", str(int(ttl_sec))),
+            )
+
+
+def is_session_token_revoked(token_hash: str) -> bool:
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT 1 AS revoked
+            FROM shared_cache
+            WHERE cache_key = %s
+              AND (expires_at IS NULL OR expires_at > now())
+            """,
+            (f"revoked_token:{token_hash}",),
+        ).fetchone()
+    return row is not None
+
+
 def get_quiz_context(token: str) -> dict[str, Any] | None:
     with capability_connection() as conn:
         row = conn.execute(

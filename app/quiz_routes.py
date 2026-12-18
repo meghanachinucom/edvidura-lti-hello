@@ -87,6 +87,17 @@ def load_quiz_context(token: str | None) -> dict[str, Any] | None:
     )
 
 
+def revoke_quiz_context(token: str | None, *, trusted: bool = False) -> bool:
+    from app.modules import quiz as quiz_mod
+
+    return quiz_mod.revoke_context(
+        token,
+        cache_get=LAUNCH_CACHE.get,
+        cache_set=LAUNCH_CACHE.set,
+        trusted=trusted,
+    )
+
+
 def resolve_quiz_session(
     request: Request, *, token: str | None = None
 ) -> dict[str, Any] | None:
@@ -101,6 +112,12 @@ def resolve_quiz_session(
         return dict(cached)
     data = request.session.get(SESSION_KEY)
     if isinstance(data, dict) and data.get("tenant_id") and data.get("subject"):
+        from app.modules import quiz as quiz_mod
+
+        # A copied signed cookie must die with its token.
+        if quiz_mod.is_revoked(str(data.get("quiz_token") or "")):
+            request.session.pop(SESSION_KEY, None)
+            return None
         # Upgrade cookie → server context so grading still has keys.
         tok = (token or str(data.get("quiz_token") or "")).strip()
         if tok:

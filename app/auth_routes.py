@@ -433,8 +433,36 @@ def demo_launch_post(request: Request, body: DemoLaunchBody):
 
 @router.post("/api/v1/auth/logout")
 def auth_logout_api(request: Request):
-    """Clear LTI and ops session cookies."""
+    """Revoke the presented learner token(s) server-side and clear session cookies."""
+    from app.api.app_client.auth import extract_app_token
+    from app.quiz_routes import revoke_quiz_context
+
+    presented = extract_app_token(
+        request,
+        authorization=request.headers.get("authorization"),
+        x_token=request.headers.get("x-edvidura-token"),
+        token_q=None,
+        allow_query_token=False,
+    )
+    cookie_sess = request.session.get(QUIZ_SESSION_KEY)
+    cookie_token = (
+        str(cookie_sess.get("quiz_token") or "") if isinstance(cookie_sess, dict) else ""
+    )
+
     request.session.pop(QUIZ_SESSION_KEY, None)
     request.session.pop("ops_auth", None)
     request.session.pop("edvidura_ops", None)
+
+    try:
+        if presented and presented != cookie_token:
+            revoke_quiz_context(presented)
+        if cookie_token:
+            revoke_quiz_context(cookie_token, trusted=True)
+    except Exception:  # noqa: BLE001
+        logger.warning("logout: token revocation could not be persisted")
+        return fail(
+            "Signed out locally, but the session could not be revoked. Try again.",
+            code="revocation_failed",
+            status_code=503,
+        )
     return ok({"signed_out": True})
