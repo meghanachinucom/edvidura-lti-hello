@@ -82,10 +82,12 @@ describe("Ask Vidura LiveModePanel", () => {
       lastUtterance = u;
     });
     const cancelMock = vi.fn();
+    const resumeMock = vi.fn();
     (window as any).SpeechRecognition = MockSpeechRecognition;
     (window as any).SpeechSynthesisUtterance = class {
       text: string;
       lang = "en-IN";
+      voice: any = null;
       onend: (() => void) | null = null;
       onerror: (() => void) | null = null;
       constructor(t: string) {
@@ -93,7 +95,15 @@ describe("Ask Vidura LiveModePanel", () => {
       }
     };
     Object.defineProperty(window, "speechSynthesis", {
-      value: { speak: speakMock, cancel: cancelMock, getVoices: () => [], speaking: false },
+      value: {
+        speak: speakMock,
+        cancel: cancelMock,
+        resume: resumeMock,
+        getVoices: () => [{ lang: "en-IN", name: "Local Voice", default: true }],
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        speaking: false,
+      },
       configurable: true,
     });
 
@@ -107,7 +117,16 @@ describe("Ask Vidura LiveModePanel", () => {
       expect(startMock).toHaveBeenCalledTimes(1);
     });
 
-    // Simulate recognized spoken question
+    // Simulate live interim speech text before final result
+    recInstance.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: false, 0: { transcript: "Help me solve" } }],
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/Hearing: Help me solve/i)).toBeTruthy();
+    });
+
+    // Simulate recognized final spoken question
     recInstance.onresult?.({
       resultIndex: 0,
       results: [{ isFinal: true, 0: { transcript: "Help me solve 2x + 5 = 15" } }],
@@ -115,18 +134,19 @@ describe("Ask Vidura LiveModePanel", () => {
 
     await waitFor(() => {
       expect(onAskTutor).toHaveBeenCalledWith("Help me solve 2x + 5 = 15");
+      expect(resumeMock).toHaveBeenCalled();
       expect(speakMock).toHaveBeenCalled();
       expect(screen.getByText("Subtract 5 from both sides. What is 2x?")).toBeTruthy();
       // Recognition must pause while TTS is speaking to prevent speaker-echo loops
       expect(abortMock).toHaveBeenCalledTimes(1);
-      expect(screen.getByText("Speaking...")).toBeTruthy();
+      expect(screen.getAllByText("Speaking...").length).toBeGreaterThan(0);
     });
 
     // Finish TTS playback -> waits ~150ms for speaker echo to clear, then resumes recognition
     lastUtterance?.onend?.();
     await waitFor(() => {
       expect(startMock).toHaveBeenCalledTimes(2);
-      expect(screen.getByText("Listening...")).toBeTruthy();
+      expect(screen.getAllByText("Listening...").length).toBeGreaterThan(0);
     });
 
     // White-label & no em-dash check
@@ -201,9 +221,9 @@ describe("Ask Vidura LiveModePanel", () => {
     });
 
     // Enable camera then End Live -> both mic and camera tracks must stop
-    fireEvent.click(screen.getByRole("button", { name: /camera/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^camera$/i }));
     await waitFor(() => {
-      expect(screen.getByText("Camera Preview")).toBeTruthy();
+      expect(screen.getByText("Camera Live")).toBeTruthy();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /end live/i }));
@@ -273,7 +293,7 @@ describe("Ask Vidura LiveModePanel", () => {
     // Click Camera -> OverconstrainedError triggers fallback { video: true }
     fireEvent.click(screen.getByRole("button", { name: /^camera$/i }));
     await waitFor(() => {
-      expect(screen.getByText("Camera Preview")).toBeTruthy();
+      expect(screen.getByText("Camera Live")).toBeTruthy();
     });
     expect(getUserMedia).toHaveBeenCalledWith({ video: true });
 

@@ -96,6 +96,9 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
   const [quickPrompt, setQuickPrompt] = useState("");
   const [connected, setConnected] = useState(false);
   const [fallbackMode, setFallbackMode] = useState(false);
+  const [activeVideoStream, setActiveVideoStream] = useState<MediaStream | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
+  const [interimText, setInterimText] = useState("");
 
   const wsRef = useRef<WebSocket | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -106,6 +109,9 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<any>(null);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const meterRafRef = useRef<number | null>(null);
   const fallbackModeRef = useRef(false);
   const speakingFallbackRef = useRef(false);
   const echoResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -161,24 +167,98 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     }
   }, []);
 
+  const stopMicMeter = useCallback(() => {
+    if (meterRafRef.current !== null) {
+      cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      try {
+        void audioCtxRef.current.close();
+      } catch {
+        // ignore
+      }
+      audioCtxRef.current = null;
+    }
+    setMicLevel(0);
+  }, []);
+
+  const startMicMeter = useCallback(
+    (stream: MediaStream | null) => {
+      stopMicMeter();
+      if (!stream || mutedRef.current || endedRef.current) return;
+      const AudioCtx =
+        typeof window !== "undefined"
+          ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          : undefined;
+      if (!AudioCtx) return;
+      try {
+        const ctx = new AudioCtx();
+        audioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+
+        const tick = () => {
+          if (endedRef.current || mutedRef.current || !audioCtxRef.current) {
+            setMicLevel(0);
+            return;
+          }
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 1) {
+            const centered = (data[i]! - 128) / 128;
+            sum += centered * centered;
+          }
+          const rms = Math.sqrt(sum / data.length);
+          const normalized = Math.min(1, rms * 4.5);
+          setMicLevel(normalized);
+          meterRafRef.current = requestAnimationFrame(tick);
+        };
+        meterRafRef.current = requestAnimationFrame(tick);
+      } catch {
+        // Web Audio analyser optional if blocked/unsupported
+      }
+    },
+    [stopMicMeter],
+  );
+
+  const unlockSpeechSynthesis = useCallback(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.resume?.();
+      const loaded = window.speechSynthesis.getVoices?.() || [];
+      if (loaded.length > 0) {
+        voicesRef.current = loaded;
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const cleanupAllMedia = useCallback(() => {
     if (snapshotTimerRef.current) {
       clearInterval(snapshotTimerRef.current);
       snapshotTimerRef.current = null;
     }
     speakingFallbackRef.current = false;
+    stopMicMeter();
     stopRecognition();
     stopMediaStream(micStreamRef.current);
     micStreamRef.current = null;
     stopMediaStream(videoStreamRef.current);
     videoStreamRef.current = null;
+    setActiveVideoStream(null);
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
     stopPlayback();
+    setInterimText("");
     setCameraOn(false);
     setScreenOn(false);
-  }, [stopPlayback, stopRecognition]);
+  }, [stopMicMeter, stopPlayback, stopRecognition]);
 
   const handleEndLive = useCallback(() => {
     endedRef.current = true;
@@ -239,11 +319,16 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       };
 
       try {
+        window.speechSynthesis.resume?.();
         const utterance = new SpeechSynthesisUtterance(cleanText);
         utterance.lang = lang;
-        const voices = window.speechSynthesis.getVoices?.() || [];
+        const available = window.speechSynthesis.getVoices?.() || [];
+        const voices = available.length > 0 ? available : voicesRef.current;
         const prefix = lang.split("-")[0] || lang;
-        const match = voices.find((v) => v.lang.startsWith(lang) || v.lang.startsWith(prefix));
+        const match =
+          voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith(prefix.toLowerCase())) ||
+          voices.find((v) => v.default);
         if (match) utterance.voice = match;
         utterance.onend = resumeAfterEcho;
         utterance.onerror = resumeAfterEcho;
@@ -329,14 +414,20 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
         }
         const results = event?.results;
         if (!results) return;
+        let interim = "";
         for (let i = event.resultIndex ?? 0; i < results.length; i += 1) {
           const item = results[i];
+          const piece = String(item?.[0]?.transcript || "").trim();
+          if (!piece) continue;
           if (item?.isFinal) {
-            const spoken = String(item[0]?.transcript || "").trim();
-            if (spoken) {
-              void runFallbackTurn(spoken);
-            }
+            setInterimText("");
+            void runFallbackTurn(piece);
+          } else {
+            interim = interim ? `${interim} ${piece}` : piece;
           }
+        }
+        if (interim) {
+          setInterimText(interim);
         }
       };
 
@@ -380,12 +471,69 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     setFallbackMode(true);
     setConnected(false);
     setOfflineMessage("Using browser voice mode. Speak naturally or type below.");
+    unlockSpeechSynthesis();
+    if (!micStreamRef.current && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((micStream) => {
+          if (endedRef.current) {
+            stopMediaStream(micStream);
+            return;
+          }
+          micStreamRef.current = micStream;
+          startMicMeter(micStream);
+        })
+        .catch(() => {
+          // SpeechRecognition may still work or user can type below
+        });
+    } else if (micStreamRef.current) {
+      startMicMeter(micStreamRef.current);
+    }
     startBrowserVoiceLoop();
-  }, [startBrowserVoiceLoop]);
+  }, [startBrowserVoiceLoop, startMicMeter, unlockSpeechSynthesis]);
 
   useEffect(() => {
     startBrowserVoiceLoopRef.current = startBrowserVoiceLoop;
   }, [startBrowserVoiceLoop]);
+
+  // Cache browser TTS voices asynchronously (Chrome/Edge populate via voiceschanged)
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    const loadVoices = () => {
+      try {
+        const list = window.speechSynthesis.getVoices?.() || [];
+        if (list.length > 0) voicesRef.current = list;
+      } catch {
+        // ignore
+      }
+    };
+    loadVoices();
+    const synth = window.speechSynthesis;
+    if (typeof synth.addEventListener === "function") {
+      synth.addEventListener("voiceschanged", loadVoices);
+      return () => synth.removeEventListener("voiceschanged", loadVoices);
+    }
+    return undefined;
+  }, []);
+
+  // Attach active MediaStream to <video> after it is mounted in the DOM
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (activeVideoStream) {
+      video.srcObject = activeVideoStream;
+      try {
+        const playResult = video.play?.();
+        if (playResult && typeof playResult.catch === "function") {
+          playResult.catch(() => {});
+        }
+      } catch {
+        // ignore autoplay restrictions
+      }
+    } else {
+      video.srcObject = null;
+    }
+  }, [activeVideoStream, cameraOn, screenOn]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -433,6 +581,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
               return;
             }
             micStreamRef.current = micStream;
+            startMicMeter(micStream);
           } catch {
             setPermissionNote(
               "Microphone access was denied or unavailable. You can still type questions in Live Mode.",
@@ -555,10 +704,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       clearInterval(snapshotTimerRef.current);
       snapshotTimerRef.current = null;
     }
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream;
-      videoRef.current.play().catch(() => {});
-    }
+    setActiveVideoStream(stream);
 
     snapshotTimerRef.current = setInterval(() => {
       const video = videoRef.current;
@@ -594,10 +740,17 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     const nextMuted = !muted;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    unlockSpeechSynthesis();
     if (micStreamRef.current) {
       micStreamRef.current.getAudioTracks().forEach((track) => {
         track.enabled = !nextMuted;
       });
+    }
+    if (nextMuted) {
+      stopMicMeter();
+      setInterimText("");
+    } else if (micStreamRef.current) {
+      startMicMeter(micStreamRef.current);
     }
     if (fallbackModeRef.current) {
       if (nextMuted) {
@@ -625,7 +778,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       }
       stopMediaStream(videoStreamRef.current);
       videoStreamRef.current = null;
-      if (videoRef.current) videoRef.current.srcObject = null;
+      setActiveVideoStream(null);
       setCameraOn(false);
       return;
     }
@@ -633,6 +786,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     if (screenOn) {
       stopMediaStream(videoStreamRef.current);
       videoStreamRef.current = null;
+      setActiveVideoStream(null);
       setScreenOn(false);
     }
 
@@ -691,7 +845,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       }
       stopMediaStream(videoStreamRef.current);
       videoStreamRef.current = null;
-      if (videoRef.current) videoRef.current.srcObject = null;
+      setActiveVideoStream(null);
       setScreenOn(false);
       return;
     }
@@ -699,6 +853,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
     if (cameraOn) {
       stopMediaStream(videoStreamRef.current);
       videoStreamRef.current = null;
+      setActiveVideoStream(null);
       setCameraOn(false);
     }
 
@@ -718,6 +873,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
       if (track) {
         track.onended = () => {
           stopMediaStream(stream);
+          setActiveVideoStream(null);
           setScreenOn(false);
         };
       }
@@ -730,6 +886,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
   };
 
   const handleInterruptToSpeak = () => {
+    unlockSpeechSynthesis();
     speakingFallbackRef.current = false;
     stopPlayback();
     if (fallbackModeRef.current) {
@@ -748,6 +905,7 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
 
   const sendLiveText = (e: React.FormEvent) => {
     e.preventDefault();
+    unlockSpeechSynthesis();
     const q = quickPrompt.trim();
     if (!q) return;
     if (fallbackModeRef.current) {
@@ -827,21 +985,115 @@ export function LiveModePanel({ topic, onClose, onAskTutor }: LiveModePanelProps
         </div>
       )}
 
-      {/* Optional Camera / Screen Preview */}
-      {(cameraOn || screenOn) && (
-        <div className="relative overflow-hidden rounded-xl border border-border bg-ink/5 aspect-video max-h-56 w-full">
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="h-full w-full object-contain"
-          />
-          <span className="absolute left-2.5 top-2.5 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs font-semibold text-ink shadow-2xs">
-            {cameraOn ? "Camera Preview" : "Screen Share Active"}
-          </span>
+      {/* Central Animated Live Orb + Reactive Voice Bars + Camera/Screen Stage */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+        {/* Animated AI & Mic Voice Stage */}
+        <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-page-bg p-4 text-center space-y-3 min-h-[168px]">
+          <div className="relative flex items-center justify-center">
+            <div
+              aria-hidden
+              style={{
+                transform:
+                  liveState === "listening"
+                    ? `scale(${1 + micLevel * 0.28})`
+                    : liveState === "speaking"
+                      ? "scale(1.12)"
+                      : undefined,
+              }}
+              className={`flex size-16 items-center justify-center rounded-full transition-transform duration-150 ${
+                liveState === "speaking"
+                  ? "bg-emerald-500/20 ring-4 ring-emerald-500/30"
+                  : liveState === "thinking"
+                    ? "bg-secondary/20 ring-4 ring-secondary/25 animate-pulse"
+                    : liveState === "listening"
+                      ? "bg-secondary/15 ring-4 ring-secondary/20"
+                      : "bg-border/40 ring-2 ring-border"
+              }`}
+            >
+              <div
+                className={`flex size-10 items-center justify-center rounded-full text-white shadow-xs ${
+                  liveState === "speaking"
+                    ? "bg-emerald-600"
+                    : liveState === "paused"
+                      ? "bg-ink-muted"
+                      : "bg-secondary"
+                }`}
+              >
+                {liveState === "speaking" ? (
+                  <Volume2 size={18} />
+                ) : liveState === "thinking" ? (
+                  <Sparkles size={18} className="animate-spin" />
+                ) : muted ? (
+                  <MicOff size={18} />
+                ) : (
+                  <Mic size={18} />
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Reactive Voice Equalizer Bars */}
+          <div aria-hidden className="flex items-end justify-center gap-1 h-5">
+            {[0.45, 0.85, 1.0, 0.75, 0.5].map((weight, idx) => {
+              const barPct =
+                liveState === "speaking"
+                  ? 35 + ((idx % 2 === 0 ? 55 : 35))
+                  : liveState === "listening"
+                    ? Math.max(20, Math.round(20 + micLevel * 80 * weight))
+                    : liveState === "thinking"
+                      ? 40
+                      : 18;
+              return (
+                <span
+                  key={idx}
+                  style={{ height: `${barPct}%` }}
+                  className={`w-1.5 rounded-full transition-all duration-150 ${
+                    liveState === "speaking"
+                      ? "bg-emerald-500 animate-pulse"
+                      : liveState === "listening"
+                        ? "bg-secondary"
+                        : "bg-border"
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <p className="text-xs font-semibold text-ink">{stateLabel}</p>
+
+          {interimText && (
+            <p
+              aria-live="polite"
+              className="w-full truncate rounded-lg bg-surface border border-secondary/20 px-2.5 py-1 text-xs text-ink"
+            >
+              Hearing: {interimText}
+            </p>
+          )}
         </div>
-      )}
+
+        {/* Camera / Screen Share 16:9 Preview */}
+        {cameraOn || screenOn ? (
+          <div className="relative overflow-hidden rounded-xl border border-border bg-ink/5 aspect-video w-full">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="h-full w-full object-contain"
+            />
+            <span className="absolute left-2.5 top-2.5 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs font-semibold text-ink shadow-2xs">
+              {cameraOn ? "Camera Live" : "Screen Share Live"}
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-page-bg/60 aspect-video w-full p-4 text-center">
+            <Camera size={20} className="text-ink-muted mb-1.5" aria-hidden />
+            <p className="text-xs text-ink-muted">
+              Camera or screen share off. Tap Camera or Screen Share below to show your work.
+            </p>
+          </div>
+        )}
+      </div>
 
       {/* Controls Bar */}
       <div className="flex flex-wrap items-center gap-2">
