@@ -1,0 +1,1 @@
+import{i as e,t}from"./react-COMFa4n5.js";import{t as n}from"./useNavigate-B1lx0V2_.js";var r=e(t());function i(){let e=n();return(0,r.useEffect)(()=>{e({to:`/`,replace:!0})},[e]),null}export{i as component};

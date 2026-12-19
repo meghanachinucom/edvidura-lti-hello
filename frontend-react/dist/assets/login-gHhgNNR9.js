@@ -1,1 +1,0 @@
-import{i as e,t}from"./react-B5pnW0nT.js";import{t as n}from"./useNavigate-D1d2KEn5.js";var r=e(t());function i(){let e=n();return(0,r.useEffect)(()=>{e({to:`/`,replace:!0})},[e]),null}export{i as component};

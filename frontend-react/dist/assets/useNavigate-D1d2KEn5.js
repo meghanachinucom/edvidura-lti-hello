@@ -1,1 +1,0 @@
-import{i as e,t}from"./react-B5pnW0nT.js";import{t as n}from"./useRouter-DP5Wg_rq.js";var r=e(t(),1);function i(e){let t=n();return r.useCallback(n=>t.navigate({...n,from:n.from??e?.from}),[e?.from,t])}export{i as t};
