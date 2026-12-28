@@ -159,15 +159,10 @@ def test_create_tenant_and_platform(client: TestClient):
 
 
 def test_onboard_page_renders(client: TestClient, monkeypatch):
-    from app.main import _spa_ready
-
-    if _spa_ready():
-        # React owns /onboard when the SPA is built; Jinja page is opt-in.
-        spa = client.get("/onboard")
-        assert spa.status_code == 200
-        assert '<div id="root"></div>' in spa.text
-        monkeypatch.setenv("LEGACY_HTML_SHELL", "1")
+    # The onboarding wizard stays server-rendered even when the SPA is built.
+    # The React /onboard screen is demo-only and does not call the onboard APIs.
     r = client.get("/onboard")
+    assert 'id="root"' not in r.text
     assert r.status_code == 200
     assert "Connect your school" in r.text
     assert "/lti/login" in r.text
