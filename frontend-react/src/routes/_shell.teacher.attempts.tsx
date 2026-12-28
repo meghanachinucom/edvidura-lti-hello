@@ -222,8 +222,8 @@ function Page() {
         };
       })
       .sort((a, b) => {
-        const nameA = personById(a.personId)?.name ?? a.personId;
-        const nameB = personById(b.personId)?.name ?? b.personId;
+        const nameA = a.latest.learnerName || personById(a.personId)?.name || a.personId;
+        const nameB = b.latest.learnerName || personById(b.personId)?.name || b.personId;
         return nameA.localeCompare(nameB);
       });
   }, [attemptsForQuiz]);
@@ -244,7 +244,7 @@ function Page() {
     : 0;
   const visibleRows = rows.filter((row) => {
     const student = personById(row.personId);
-    const name = student?.name ?? row.personId;
+    const name = row.latest.learnerName || student?.name || row.personId;
     const email = `${name.toLowerCase().replaceAll(" ", ".")}@example.edu`;
     return (
       (filter === "all" || row.status === filter) &&
@@ -258,7 +258,7 @@ function Page() {
       header: s("colStudent"),
       cell: (row) => {
         const person = personById(row.personId);
-        const name = person?.name ?? row.personId;
+        const name = row.latest.learnerName || person?.name || row.personId;
         return (
           <span className="flex min-w-48 items-center gap-3">
             <span
@@ -389,7 +389,7 @@ function Page() {
       const person = personById(row.personId);
       const syncLabel = row.status === "synced" ? s("synced") : s("queued");
       return [
-        person?.name ?? "",
+        row.latest.learnerName || person?.name || "",
         String(row.attempts.length),
         `${row.scorePercent}%`,
         row.points,
@@ -709,7 +709,7 @@ function Page() {
           <DialogHeader>
             <DialogTitle>{s("reviewAttemptTitle")}</DialogTitle>
             <DialogDescription>
-              {reviewRow ? personById(reviewRow.personId)?.name : ""}
+              {reviewRow ? reviewRow.latest.learnerName || personById(reviewRow.personId)?.name || "" : ""}
             </DialogDescription>
           </DialogHeader>
           {reviewRow && (
@@ -930,7 +930,9 @@ function Page() {
         title={s("confirmSisTitle")}
         body={
           confirmRow
-            ? s("confirmSisBody", { name: personById(confirmRow.personId)?.name ?? "" })
+            ? s("confirmSisBody", {
+                name: confirmRow.latest.learnerName || personById(confirmRow.personId)?.name || "",
+              })
             : ""
         }
         confirmLabel={s("confirmSisYes")}

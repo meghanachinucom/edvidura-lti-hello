@@ -26,6 +26,8 @@ def test_prefer_helper_teacher_page_not_export():
     assert prefer_spa_over_legacy_html("/manuals/abc-123") is False
     assert prefer_spa_over_legacy_html("/read/manuals/abc-123") is False
     assert prefer_spa_over_legacy_html("/manuals") is SPA_INDEX.is_file()
+    assert prefer_spa_over_legacy_html("/ops/login") is False
+    assert prefer_spa_over_legacy_html("/onboard") is False
 
 
 @pytest.mark.skipif(not SPA_INDEX.is_file(), reason="SPA dist not built")

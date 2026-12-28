@@ -90,6 +90,8 @@ export function InstitutionProfilePage() {
         board: instBoard.trim(),
         default_language: defaultLang,
         passing_threshold: Number(passThreshold),
+        accreditation_code: accreditationCode.trim(),
+        academic_year: academicYear.trim(),
       });
       setSaveSuccess("Institution settings saved.");
     } catch {

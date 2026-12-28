@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   Activity,
@@ -137,6 +137,31 @@ export function TopNav() {
   const { session, signOut, role } = useRole();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    const first = asideRef.current?.querySelector<HTMLElement>("a, button");
+    first?.focus();
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
   const primary = rolePrimaryNav[role];
   const more = roleMoreNav[role];
   const moreActive = more.some((item) => isNavItemActive(pathname, item.to));
@@ -148,6 +173,7 @@ export function TopNav() {
   return (
     <>
       <button
+        ref={menuButtonRef}
         type="button"
         className="fixed left-3 top-3 z-40 inline-flex size-11 items-center justify-center rounded-control border border-border bg-surface text-ink shadow-card tablet:hidden"
         aria-label={mobileOpen ? t("sidebar.closeMenu") : t("sidebar.openMenu")}
@@ -166,6 +192,9 @@ export function TopNav() {
         />
       )}
       <aside
+        ref={asideRef}
+        inert={narrow && !mobileOpen ? true : undefined}
+        aria-hidden={narrow && !mobileOpen ? true : undefined}
         className={`${mobileOpen ? "translate-x-0" : "-translate-x-full"} brand-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col transition-transform duration-200 tablet:translate-x-0 tablet:w-[72px] desktop:w-60`}
       >
         <div className="flex shrink-0 items-center justify-between px-[22px] pb-3 pt-5 tablet:justify-center tablet:px-0 desktop:justify-start desktop:px-[22px]">

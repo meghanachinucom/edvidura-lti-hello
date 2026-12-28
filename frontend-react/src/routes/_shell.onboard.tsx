@@ -5,8 +5,6 @@ import { t } from "@/i18n";
 import { PageHeading } from "@/components/shared/PageHeading";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { moodleSettings } from "@/data/institute";
-import { mockState } from "@/data/mockState";
-import { demoOnly } from "@/components/shared/DemoOnlyNotice";
 
 // SH-06 Institute connect. Who may use this page is undecided (DEC-02); built exactly as specified.
 export const Route = createFileRoute("/_shell/onboard")({
@@ -18,7 +16,7 @@ export const Route = createFileRoute("/_shell/onboard")({
       { property: "og:description", content: t("SH-06.step1") },
     ],
   }),
-  component: demoOnly(Onboard),
+  component: Onboard,
 });
 
 const s = (k: string, v?: Record<string, string | number>) => t(`SH-06.${k}`, v);
@@ -58,18 +56,34 @@ function Onboard() {
   const [created, setCreated] = useState(false);
   const complete = name.trim() !== "" && issuer.trim() !== "" && key !== "";
 
-  const create = () => {
+  const create = async () => {
     if (!name.trim()) {
       setNameError(true);
       return;
     }
-    if (key !== mockState.onboard.validAdminKey) {
-      setKeyError(true);
-      return;
-    }
     setKeyError(false);
-    setKey(""); // never keep or show the key after entry
-    setCreated(true);
+    const body = new URLSearchParams();
+    body.set("name", name.trim());
+    body.set("issuer", issuer.trim());
+    body.set("admin_key", key);
+    setKey("");
+    try {
+      const res = await fetch("/onboard/connect", {
+        method: "POST",
+        body,
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        redirect: "follow",
+      });
+      const landed = new URL(res.url);
+      if (!res.ok || landed.searchParams.get("err")) {
+        setKeyError(true);
+        return;
+      }
+      setCreated(true);
+    } catch {
+      setKeyError(true);
+    }
   };
 
   return (

@@ -36,7 +36,7 @@ interface GradeMetric {
   leadTeacher: string;
   students: number;
   avgScore: number;
-  passRate: number;
+  passRate: number | null;
   status: "Exceeding" | "On Track" | "Needs Attention";
 }
 
@@ -60,17 +60,19 @@ export function AdminAnalyticsDashboardPage() {
   } | null>(null);
   const [liveGrades, setLiveGrades] = useState<GradeMetric[] | null>(null);
   const [liveFaculty, setLiveFaculty] = useState<FacultyMetric[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      api.get<any>("/api/v1/app/analytics").catch(() => null),
-      api.get<{ students?: any[] }>("/api/v1/app/students").catch(() => null),
-      api.get<{ teachers?: any[]; staff?: any[] }>("/api/v1/app/teachers").catch(() => null),
-      api.get<any>("/api/v1/app/classes").catch(() => null),
+      api.get<any>("/api/v1/app/analytics"),
+      api.get<{ students?: any[] }>("/api/v1/app/students"),
+      api.get<{ teachers?: any[]; staff?: any[] }>("/api/v1/app/teachers"),
+      api.get<any>("/api/v1/app/classes"),
     ])
       .then(([analyticsRes, studentsRes, teachersRes, classesRes]) => {
         if (!active) return;
+        setLoadError(null);
         const dash = analyticsRes?.dashboard || analyticsRes?.tenant || analyticsRes || {};
         const learnerCount = Number(
           dash.learner_count ?? dash.learners ?? studentsRes?.students?.length ?? 0,
@@ -90,7 +92,7 @@ export function AdminAnalyticsDashboardPage() {
             classes.map((c: any, idx: number) => {
               const students = Number(c.student_count ?? c.students?.length ?? 0);
               const avgScore = Number(c.avg_score ?? c.average ?? avgPercent ?? 0);
-              const passRate = Number(c.pass_rate ?? (avgScore >= 70 ? avgScore : Math.max(0, avgScore - 5)));
+              const passRate = c.pass_rate == null || c.pass_rate === "" ? null : Number(c.pass_rate);
               const status: GradeMetric["status"] =
                 avgScore >= 90 ? "Exceeding" : avgScore >= 75 ? "On Track" : "Needs Attention";
               return {
@@ -99,7 +101,7 @@ export function AdminAnalyticsDashboardPage() {
                 leadTeacher: String(c.lead_teacher || c.teacher_name || "—"),
                 students,
                 avgScore: Math.round(avgScore),
-                passRate: Math.round(passRate),
+                passRate: passRate == null || Number.isNaN(passRate) ? null : Math.round(passRate),
                 status,
               };
             }),
@@ -129,6 +131,13 @@ export function AdminAnalyticsDashboardPage() {
         } else if (!seedFallbackEnabled()) {
           setLiveFaculty([]);
         }
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadError("Analytics could not be loaded. Figures below are not live results.");
+        setLiveKpis(null);
+        setLiveGrades([]);
+        setLiveFaculty([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -347,7 +356,7 @@ export function AdminAnalyticsDashboardPage() {
       esc(g.leadTeacher),
       esc(g.students),
       esc(`${g.avgScore}%`),
-      esc(`${g.passRate}%`),
+      esc(g.passRate == null ? "Not available" : `${g.passRate}%`),
       esc(g.status),
     ]);
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -405,7 +414,9 @@ export function AdminAnalyticsDashboardPage() {
     {
       key: "passRate",
       header: "Pass rate",
-      cell: (g) => <span className="font-semibold text-ink">{g.passRate}%</span>,
+      cell: (g) => (
+        <span className="font-semibold text-ink">{g.passRate == null ? "—" : `${g.passRate}%`}</span>
+      ),
     },
     {
       key: "status",
@@ -416,6 +427,11 @@ export function AdminAnalyticsDashboardPage() {
 
   return (
     <div className={DESIGN_PRESETS.pageContainer}>
+      {loadError && (
+        <p role="alert" className="rounded-surface border border-border bg-surface px-4 py-3 text-sm text-error">
+          {loadError}
+        </p>
+      )}
       <PageHeading
         text="School analytics"
         context="Grade performance, learner activity, and faculty turnaround from school operations data."

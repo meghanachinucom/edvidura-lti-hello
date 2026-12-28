@@ -29,8 +29,12 @@ export interface BackendQuizOption {
 export interface BackendQuizQuestion {
   id: string;
   prompt: string;
-  options: (string | BackendQuizOption)[];
+  /** Live API field from `public_question_dict`. */
+  choices?: (string | BackendQuizOption)[];
+  /** Legacy fixture field. Prefer `choices`. */
+  options?: (string | BackendQuizOption)[];
   correct?: string;
+  qtype?: string;
 }
 
 export interface BackendQuizSummary {
@@ -139,8 +143,15 @@ const OPTION_KEYS: OptionKey[] = ["A", "B", "C", "D"];
 /**
  * Adapts backend quiz question into React quiz component structure.
  */
+/** Map a UI option letter to the integer index the quiz grader expects. */
+export function answerIndexForKey(key: string): string {
+  const index = OPTION_KEYS.indexOf(key as OptionKey);
+  return index >= 0 ? String(index) : "";
+}
+
 export function adaptQuizQuestion(q: BackendQuizQuestion, index: number): Question {
-  const options = (q.options || []).slice(0, 4).map((opt, i) => {
+  const raw = (q.choices && q.choices.length > 0 ? q.choices : q.options) || [];
+  const options = raw.slice(0, 4).map((opt, i) => {
     const key = OPTION_KEYS[i] || "A";
     const text = typeof opt === "string" ? opt : opt.text;
     return { key, text };
@@ -331,6 +342,7 @@ export function adaptAttempt(backend: BackendAttemptCard): Attempt {
   return {
     id: backend.id,
     personId: backend.subject || "p-learner",
+    ...(backend.learner_name?.trim() ? { learnerName: backend.learner_name.trim() } : {}),
     quizId: backend.course_label || "Quiz attempt",
     kind: moodleStatus === "practice" ? "practice" : "graded",
     score: backend.score,

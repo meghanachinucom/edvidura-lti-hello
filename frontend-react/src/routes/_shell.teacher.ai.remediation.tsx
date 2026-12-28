@@ -52,17 +52,18 @@ function Page() {
         remediation_title?: string;
         remediation_body?: string;
         remediation_text?: string;
+        body_md?: string;
         title?: string;
       }>("/api/v1/app/ai/remediation", {
         skill_label: skill || "Arc Welding Arc Length",
         skill_code: skill || "arc_length",
         course_title: "Welding Engineering & Safety",
       });
-      if (resp?.remediation_body || resp?.remediation_text) {
+      if (resp?.body_md || resp?.remediation_body || resp?.remediation_text) {
         setTitle(
           resp.remediation_title || resp.title || "Remediation: Arc Length and Voltage Balance",
         );
-        setBody(resp.remediation_body || resp.remediation_text || "");
+        setBody(resp.body_md || resp.remediation_body || resp.remediation_text || "");
         setDrafting(false);
         return;
       }

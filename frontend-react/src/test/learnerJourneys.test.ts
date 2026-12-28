@@ -139,13 +139,13 @@ describe("Phase 6: Learner Journeys & Active Quiz Engine Integration", () => {
         {
           id: "q-1",
           prompt: "What is the primary action in case of electric shock?",
-          options: ["Touch victim directly", "Switch off power supply", "Pour water"],
+          choices: ["Touch victim directly", "Switch off power supply", "Pour water"],
           correct: "B",
         },
         {
           id: "q-2",
           prompt: "What colour represents the earth wire?",
-          options: [
+          choices: [
             { key: "A", text: "Green / Yellow" },
             { key: "B", text: "Red" },
             { key: "C", text: "Black" },

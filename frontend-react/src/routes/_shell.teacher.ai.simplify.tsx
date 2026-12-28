@@ -60,15 +60,16 @@ function Page() {
         simplified_body?: string;
         simplified_text?: string;
         body?: string;
+        body_md?: string;
         title?: string;
       }>("/api/v1/app/ai/simplify", {
         body: originalText(lessonId) || "Lesson instructional material.",
         title: `Lesson ${lessonId}`,
         level: "simpler",
       });
-      if (resp?.simplified_body || resp?.simplified_text || resp?.body) {
+      if (resp?.body_md || resp?.simplified_body || resp?.simplified_text || resp?.body) {
         setTitle(resp.title || `Lesson ${lessonId} (Simplified)`);
-        setBody(resp.simplified_body || resp.simplified_text || resp.body || "");
+        setBody(resp.body_md || resp.simplified_body || resp.simplified_text || resp.body || "");
         setDrafting(false);
         return;
       }

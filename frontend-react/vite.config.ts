@@ -44,6 +44,8 @@ export default defineConfig({
       "/health": backendProxy,
       "/ready": backendProxy,
       "/admin": backendProxy,
+      "/ops": backendProxy,
+      "/onboard": backendProxy,
     },
   },
 });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, apiUrl, API_BASE_URL, AUTH_EXPIRED_EVENT } from "@/lib/api";
 import { setBearerToken, getBearerToken } from "@/components/shell/RoleContext";
-import { adaptLesson, adaptQuiz, adaptClassSummary } from "@/lib/adapters";
+import { adaptLesson, adaptQuiz, adaptClassSummary, answerIndexForKey } from "@/lib/adapters";
 
 describe("EdVidura API Client & Adapters", () => {
   beforeEach(() => {
@@ -177,13 +177,13 @@ describe("EdVidura API Client & Adapters", () => {
         {
           id: "q-1",
           prompt: "What does step-down transformer do?",
-          options: ["Decreases voltage", "Increases voltage", "No change"],
+          choices: ["Decreases voltage", "Increases voltage", "No change"],
           correct: "A",
         },
         {
           id: "q-2",
           prompt: "What is core material?",
-          options: [{ text: "Silicon Steel" }, { text: "Copper" }],
+          choices: [{ text: "Silicon Steel" }, { text: "Copper" }],
           correct: "A",
         },
       ],
@@ -195,6 +195,18 @@ describe("EdVidura API Client & Adapters", () => {
     expect(adapted.questions).toHaveLength(2);
     expect(adapted.questions[0]?.options[0]?.text).toBe("Decreases voltage");
     expect(adapted.questions[1]?.options[0]?.text).toBe("Silicon Steel");
+  });
+
+  it("reads live quiz choices and maps answer letters to grader indexes", () => {
+    const adapted = adaptQuiz({
+      id: "qz-live",
+      title: "Live",
+      questions: [{ id: "q-live", prompt: "Pick one", choices: ["First", "Second", "Third"] }],
+    });
+    expect(adapted.questions[0]?.options.map((o) => o.text)).toEqual(["First", "Second", "Third"]);
+    expect(answerIndexForKey("A")).toBe("0");
+    expect(answerIndexForKey("B")).toBe("1");
+    expect(answerIndexForKey("D")).toBe("3");
   });
 
   it("adapts class roster summaries into table view models", () => {

@@ -117,12 +117,16 @@ export function TeacherAIWorkspacePage() {
     if (!sourceText.trim()) return;
     setSimplifying(true);
     try {
-      const res = await api.post<any>("/api/v1/app/ai/simplify", {
-        text: sourceText.trim(),
-        target_grade: "Class 8",
+      const res = await api.post<{ body_md?: string; simplified?: string }>("/api/v1/app/ai/simplify", {
+        body: sourceText.trim(),
+        title: "Simplified lesson",
+        level: "simpler",
       });
-      if (res && res.simplified) {
-        setSimplifiedOutput(res.simplified);
+      const simplified = res?.body_md || res?.simplified;
+      if (simplified) {
+        setSimplifiedOutput(simplified);
+      } else {
+        setSimplifiedOutput("Simplify returned no text. Try again.");
       }
     } catch {
       setSimplifiedOutput(

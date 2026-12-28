@@ -4,6 +4,7 @@ export type MoodleStatus = "sent" | "waiting" | "unavailable" | "error" | "pract
 export interface Attempt {
   id: string;
   personId: string;
+  learnerName?: string;
   quizId: string;
   kind: AttemptKind;
   score: number;

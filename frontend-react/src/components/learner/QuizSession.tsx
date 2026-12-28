@@ -16,7 +16,7 @@ import { checkpointQuiz, type OptionKey, type Quiz } from "@/data/quiz";
 import { recordAttemptAnswers, type AnswerRow } from "@/data/attemptAnswers";
 import { mockState } from "@/data/mockState";
 import { api, ApiError } from "@/lib/api";
-import { adaptQuiz, type BackendQuizSummary } from "@/lib/adapters";
+import { adaptQuiz, answerIndexForKey, type BackendQuizSummary } from "@/lib/adapters";
 import { ExamIntegrityMonitor } from "@/components/enterprise/ExamIntegrityMonitor";
 import { DESIGN_PRESETS } from "@/lib/designSystem";
 
@@ -118,6 +118,12 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
           return;
         }
         console.warn("Live quiz questions fetch fallback:", err);
+        if (active && !seedFallbackEnabled()) {
+          setError(err instanceof Error ? err.message : s("error"));
+          setQuiz(emptyQuiz);
+          setLoading(false);
+          return;
+        }
       }
 
       // Prototype fallback (dev/review only); production shows the "no questions" state.
@@ -149,9 +155,23 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
     setSubmitting(true);
     setError(null);
 
+    if (Object.keys(answers).length === 0) {
+      setError("Answer at least one question before submitting.");
+      setSubmitting(false);
+      return;
+    }
+    if (questions.some((q) => q.options.length === 0)) {
+      setError("This quiz has no answer choices. It was not submitted.");
+      setSubmitting(false);
+      return;
+    }
+
     try {
+      const indexedAnswers = Object.fromEntries(
+        Object.entries(answers).map(([questionId, key]) => [questionId, answerIndexForKey(key)]),
+      );
       const resp = await api.post<QuizSubmitResponse>("/api/v1/app/quiz/submit", {
-        answers,
+        answers: indexedAnswers,
         practice: isPractice,
       });
 
@@ -293,7 +313,8 @@ export function QuizSession({ practice: propPractice }: QuizSessionProps = {}) {
           <ErrorAlert message={s("error")} />
         </div>
       ) : questions.length === 0 || !currentQuestion ? (
-        <div className="mt-6">
+        <div className="mt-6 space-y-3">
+          {error && <ErrorAlert message={typeof error === "string" ? error : s("error")} />}
           <EmptyState title={s("noQuestions")} help="" />
         </div>
       ) : (

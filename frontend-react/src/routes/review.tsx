@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { GraduationCap, BookOpen, ShieldCheck, ArrowRight } from "lucide-react";
 import { BrandLogo, IconTile } from "@/components/brand";
@@ -17,6 +18,24 @@ export const Route = createFileRoute("/review")({
 });
 
 function ReviewGateway() {
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    // Invalid persona returns 400 when demo launch is on and 404 when it is off.
+    // This probe does not mint a session.
+    fetch("/api/v1/auth/demo-launch?persona=__probe__", { credentials: "same-origin" })
+      .then((res) => {
+        if (active) setDemoEnabled(res.status === 400);
+      })
+      .catch(() => {
+        if (active) setDemoEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-page-bg">
       <header className="brand-sidebar px-6 py-4 text-white">
@@ -68,13 +87,17 @@ function ReviewGateway() {
                   Ask Vidura Guided Mastery Tutor.
                 </p>
               </div>
-              <a
-                href="/api/v1/auth/demo-launch?persona=learner"
-                className="btn-primary mt-6 w-full"
-              >
-                <span>Launch as Learner</span>
-                <ArrowRight size={14} aria-hidden />
-              </a>
+              {demoEnabled ? (
+                <a
+                  href="/api/v1/auth/demo-launch?persona=learner"
+                  className="btn-primary mt-6 w-full"
+                >
+                  <span>Launch as Learner</span>
+                  <ArrowRight size={14} aria-hidden />
+                </a>
+              ) : (
+                <p className="mt-6 text-xs text-ink-muted">Demo launch is disabled on this deployment.</p>
+              )}
             </div>
 
             {/* 2. Instructor */}
@@ -94,13 +117,17 @@ function ReviewGateway() {
                   activity monitor.
                 </p>
               </div>
-              <a
-                href="/api/v1/auth/demo-launch?persona=instructor"
-                className="btn-primary mt-6 w-full"
-              >
-                <span>Launch as Instructor</span>
-                <ArrowRight size={14} aria-hidden />
-              </a>
+              {demoEnabled ? (
+                <a
+                  href="/api/v1/auth/demo-launch?persona=instructor"
+                  className="btn-primary mt-6 w-full"
+                >
+                  <span>Launch as Instructor</span>
+                  <ArrowRight size={14} aria-hidden />
+                </a>
+              ) : (
+                <p className="mt-6 text-xs text-ink-muted">Demo launch is disabled on this deployment.</p>
+              )}
             </div>
 
             {/* 3. School Admin */}

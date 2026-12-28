@@ -19,7 +19,7 @@ interface AuditEvent {
   actor: string;
   target: string;
   timestamp: string;
-  status: "Verified" | "Logged" | "Action Required";
+  status: "Verified" | "Logged" | "Action Required" | "Unknown";
   hash: string;
   details: string;
 }
@@ -118,7 +118,14 @@ function mapAuditRow(row: any, idx: number): AuditEvent {
     actor: String(row.actor || row.teacher || row.actor_name || "EdVidura"),
     target: String(row.target || row.learner || row.attempt_id || "Attempt"),
     timestamp: String(row.timestamp || row.created_at || new Date().toISOString()),
-    status: row.status === "Action Required" ? "Action Required" : row.verified === false ? "Logged" : "Verified",
+    status:
+      row.status === "Action Required"
+        ? "Action Required"
+        : row.seal_ok === true
+          ? "Verified"
+          : row.seal_ok === false
+            ? "Logged"
+            : "Unknown",
     hash: String(row.hash || row.seal || row.receipt || "—"),
     details: String(row.details || row.message || row.note || "AuditPro sealed attempt trail"),
   };

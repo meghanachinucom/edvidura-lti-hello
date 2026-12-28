@@ -65,6 +65,11 @@ export const Route = createFileRoute("/_shell/teacher/content")({
 });
 
 const s = (k: string, v?: Record<string, string | number>) => t(`TC-02.${k}`, v);
+function backendLessonKind(kind: LessonKind): "article" | "video" | "quiz" {
+  if (kind === "video" || kind === "quiz") return kind;
+  return "article";
+}
+
 const inputClass =
   "min-h-10 w-full rounded-control border border-border bg-surface px-3 text-sm text-ink focus:border-secondary focus:ring-1 focus:ring-secondary outline-none";
 
@@ -120,6 +125,7 @@ export function ContentStudioPage() {
   const [lessonBody, setLessonBody] = useState("");
   const [lessonVideo, setLessonVideo] = useState("");
   const [lessonPublished, setLessonPublished] = useState(true);
+  const [lessonBodyReady, setLessonBodyReady] = useState(true);
 
   // Checkpoint Modal
   const [checkpointLesson, setCheckpointLesson] = useState<StudioLesson | null>(null);
@@ -181,24 +187,42 @@ export function ContentStudioPage() {
     setLessonBody("# Lesson Overview\n\nExplain core principles with examples.");
     setLessonVideo("");
     setLessonPublished(true);
+    setLessonBodyReady(true);
     setIsNewOrEditOpen(true);
   };
 
-  const openEditLesson = (l: StudioLesson) => {
+  const openEditLesson = async (l: StudioLesson) => {
     setEditingLesson(l);
     setLessonTitle(l.title);
     setLessonKind(l.kind);
     setLessonCourseCode(l.courseCode);
     setLessonTopic(l.topic || "Linear Equations");
-    setLessonBody(l.bodyMd || `# ${l.title}\n\nContent details.`);
     setLessonVideo(l.videoUrl || "");
     setLessonPublished(l.published);
+    setLessonBody("");
+    setLessonBodyReady(false);
     setIsNewOrEditOpen(true);
+    try {
+      const detail = await api.get<{ lesson?: { body_md?: string }; body_md?: string }>(
+        `/api/v1/app/lessons/${l.id}`,
+      );
+      const body = detail?.lesson?.body_md ?? detail?.body_md;
+      if (typeof body !== "string") {
+        setStatusMsg("Lesson body could not be loaded. Close the editor and try again.");
+        setIsNewOrEditOpen(false);
+        return;
+      }
+      setLessonBody(body);
+      setLessonBodyReady(true);
+    } catch {
+      setStatusMsg("Lesson body could not be loaded. Close the editor and try again.");
+      setIsNewOrEditOpen(false);
+    }
   };
 
   const handleSaveLesson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lessonTitle.trim()) return;
+    if (!lessonTitle.trim() || !lessonBodyReady) return;
     setSaving(true);
     try {
       if (editingLesson) {
@@ -206,7 +230,7 @@ export function ContentStudioPage() {
         const ok = await confirmed(() =>
           api.put(`/api/v1/app/lessons/${editingLesson.id}`, {
             title: lessonTitle.trim(),
-            kind: lessonKind,
+            kind: backendLessonKind(lessonKind),
             video_url: lessonVideo.trim(),
             status: lessonPublished ? "published" : "draft",
             body_md: lessonBody,
@@ -235,17 +259,24 @@ export function ContentStudioPage() {
         setStatusMsg(`Updated lesson "${lessonTitle.trim()}".`);
       } else {
         // Backend POST
-        const newId = `les-${Date.now()}`;
-        const ok = await confirmed(() =>
-          api.post("/api/v1/app/lessons", {
+        let newId = "";
+        try {
+          const created = await api.post<{ lesson?: { id?: string } }>("/api/v1/app/lessons", {
             title: lessonTitle.trim(),
-            kind: lessonKind,
+            kind: backendLessonKind(lessonKind),
             video_url: lessonVideo.trim(),
             status: lessonPublished ? "published" : "draft",
             body_md: lessonBody,
-          }),
-        );
-        if (!ok) {
+          });
+          newId = created?.lesson?.id || "";
+        } catch {
+          if (!seedFallbackEnabled()) {
+            setStatusMsg(t("shared.notSaved"));
+            return;
+          }
+          newId = `les-${Date.now()}`;
+        }
+        if (!newId) {
           setStatusMsg(t("shared.notSaved"));
           return;
         }
@@ -674,9 +705,9 @@ export function ContentStudioPage() {
                   onChange={(e) => setLessonKind(e.target.value as LessonKind)}
                   className={inputClass}
                 >
-                  <option value="reading">Interactive Reading</option>
-                  <option value="practice">Step-by-Step Practice</option>
-                  <option value="review">Review & Mastery</option>
+                  <option value="reading">Article</option>
+                  <option value="video">Video</option>
+                  <option value="quiz">Quiz</option>
                 </select>
               </div>
 
@@ -748,7 +779,7 @@ export function ContentStudioPage() {
               >
                 Cancel
               </button>
-              <button type="submit" disabled={saving} className="btn-primary text-xs font-bold">
+              <button type="submit" disabled={saving || !lessonBodyReady} className="btn-primary text-xs font-bold">
                 {saving ? "Saving..." : editingLesson ? "Update Lesson" : "Create Lesson"}
               </button>
             </div>

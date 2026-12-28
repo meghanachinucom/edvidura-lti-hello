@@ -273,6 +273,10 @@ _SPA_BACKEND_ONLY_MARKERS = (
     "/learn/coach/shortcuts",
     # GET must answer 405 (logout is POST-only); the SPA has no such page.
     "/ops/logout",
+    # Operator and onboarding forms are server-rendered. Serving the SPA here
+    # reloads /ops/login forever and hides the onboarding wizard.
+    "/ops/login",
+    "/onboard",
 )
 
 
