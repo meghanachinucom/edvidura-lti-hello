@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Download standalone HTML5 / EPUB3 readable edition.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}/export/epub"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: title
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 12000

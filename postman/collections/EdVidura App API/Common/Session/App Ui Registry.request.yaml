@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Dynamic UI feature registry and navigation catalog for client auto-discovery.
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/ui-registry"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: role
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

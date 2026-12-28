@@ -1,35 +1,317 @@
 {% extends "base_shell.html" %}
 {% block content %}
-<div class="quiz-meta">
-  <span>{{ questions|length }} questions</span>
-  <span>·</span>
-  <span>{% if ags_available %}Score will sync to Moodle{% else %}Score saves here; Moodle sync off{% endif %}</span>
-</div>
-
-<form method="post" action="/quiz/submit" id="quiz-form" class="quiz-form">
-  <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
-  {% for q in questions %}
-  <fieldset class="q">
-    <legend>Question {{ loop.index }} of {{ questions|length }}</legend>
-    <p class="q-prompt">{{ q.prompt }}</p>
-    {% for choice in q.choices %}
-    <label class="choice">
-      <input type="radio" name="{{ q.id }}" value="{{ loop.index0 }}" required/>
-      <span>{{ choice }}</span>
-    </label>
-    {% endfor %}
-  </fieldset>
-  {% endfor %}
-  <div class="actions sticky-actions">
-    <button type="submit" class="primary btn-lg" id="quiz-submit-btn">Submit answers</button>
-    <a class="btn secondary" href="/launch-hub?token={{ quiz_token }}">Cancel</a>
+<div class="page-wrap quiz-page">
+  {% if practice_mode %}
+  <div class="quiz-banner quiz-banner--practice">
+    <span class="material-symbols-outlined">fitness_center</span>
+    <span class="body-md">
+      <strong>Practice lane</strong> — unique questions for you ·
+      <strong>does not sync to Moodle</strong>.
+      {% if remediation_loop %} After this, take the <strong>graded retry</strong>.{% endif %}
+    </span>
   </div>
-</form>
+  {% elif remediation_loop %}
+  <div class="quiz-banner quiz-banner--retry">
+    <span class="material-symbols-outlined">replay</span>
+    <span class="body-md">Graded remediation retry — missed items only; <strong>can sync to Moodle</strong>.</span>
+  </div>
+  {% elif personalized_mode and personal_meta and personal_meta.source == 'teacher_bank' %}
+  <div class="quiz-banner quiz-banner--graded">
+    <span class="material-symbols-outlined">quiz</span>
+    <span class="body-md">
+      <strong>Graded quiz</strong> —
+      {{ questions|length }} question{% if questions|length != 1 %}s{% endif %}
+      from your teacher’s bank
+      {% if personal_meta.bank_total %}
+      ({{ personal_meta.bank_total }} available)
+      {% endif %}
+      · {% if ags_available %}<strong>can sync to Moodle</strong>{% else %}saves in EdVidura{% endif %}
+    </span>
+  </div>
+  {% elif personalized_mode %}
+  <div class="quiz-banner quiz-banner--graded">
+    <span class="material-symbols-outlined">auto_awesome</span>
+    <span class="body-md">
+      <strong>Your personal quiz</strong> — level + complexity set for you,
+      and questions from <strong>every page/section</strong> of the class book
+      · {% if ags_available %}<strong>can sync to Moodle</strong>{% else %}saves in EdVidura{% endif %}
+    </span>
+  </div>
+  {% elif coach_warn %}
+  <div class="quiz-banner quiz-banner--warn">
+    <span class="material-symbols-outlined">info</span>
+    <span class="body-md">Ghost coach notes open lessons — you chose to continue anyway.</span>
+  </div>
+  {% else %}
+  <div class="quiz-banner quiz-banner--graded">
+    <span class="material-symbols-outlined">quiz</span>
+    <span class="body-md">
+      <strong>Graded quiz</strong> —
+      {% if ags_available %}can sync to Moodle{% else %}saves in EdVidura{% endif %}.
+    </span>
+  </div>
+  {% endif %}
+
+  {% if quiz_assigned and group_assignment %}
+  <div class="quiz-banner quiz-banner--graded">
+    <span class="material-symbols-outlined">groups</span>
+    <span class="body-md">
+      Assigned to <strong>{{ group_assignment.group_name or group_assignment.group_id }}</strong>
+      {% if group_assignment.title %} · {{ group_assignment.title }}{% endif %}
+    </span>
+  </div>
+  {% endif %}
+  {% if quiz_quota and quiz_quota.limit and not practice_mode %}
+  <div class="quiz-banner {% if quiz_blocked == 'attempt_limit' %}quiz-banner--warn{% else %}quiz-banner--graded{% endif %}">
+    <span class="material-symbols-outlined">counter_3</span>
+    <span class="body-md">
+      Attempt {{ quiz_quota.used + 1 if quiz_quota.allowed else quiz_quota.used }} of {{ quiz_quota.limit }}
+      {% if quiz_blocked == 'attempt_limit' %} — limit reached{% endif %}
+    </span>
+  </div>
+  {% endif %}
+  {% if quiz_blocked == 'not_assigned' %}
+  <div class="quiz-banner quiz-banner--warn">
+    <span class="material-symbols-outlined">block</span>
+    <span class="body-md">This graded quiz is assigned to another class group.</span>
+  </div>
+  {% endif %}
+
+  {% if personal_error %}
+  <div style="display:flex;align-items:center;gap:var(--sp-sm);padding:var(--sp-md) var(--sp-lg);background:rgba(186,26,26,.08);border:1px solid rgba(186,26,26,.18);border-radius:var(--r-xl);color:var(--error);margin-bottom:var(--sp-md)">
+    <span class="material-symbols-outlined">error</span>
+    <span class="body-md" style="font-weight:600">{{ personal_error }}</span>
+  </div>
+  {% endif %}
+
+  <section class="hero-band quiz-hero">
+    <div class="quiz-hero-inner">
+      <div>
+        <div class="chip" style="background:rgba(255,255,255,.12);color:var(--tertiary-fixed);margin-bottom:var(--sp-xs)">
+          <span class="material-symbols-outlined" style="font-size:13px">{% if practice_mode %}fitness_center{% else %}quiz{% endif %}</span>
+          {% if practice_mode %}Practice · no Moodle sync{% elif retry_from %}Missed items · graded{% else %}Graded quiz{% endif %}
+        </div>
+        <h1 class="display-hero" style="color:var(--surface-container-lowest);font-size:clamp(28px,4vw,48px)">
+          {% if practice_mode %}Practice check{% elif retry_from %}Retry missed{% else %}Take the quiz{% endif %}
+        </h1>
+        <p class="body-md" style="color:var(--outline-variant);margin-top:4px;max-width:560px">
+          {% if personalized_mode and personal_meta and personal_meta.source == 'teacher_bank' %}
+            {{ questions|length }} of {{ personal_meta.bank_total or questions|length }} teacher questions for this attempt
+            · {% if practice_mode %}no Moodle sync{% elif ags_available %}can sync to Moodle{% else %}saves in EdVidura{% endif %}.
+          {% elif personal_meta and personal_meta.topics %}
+            {{ questions|length }} question{% if questions|length != 1 %}s{% endif %} unique to you
+            · chapters: {{ personal_meta.topics[:6]|join(", ") }}{% if personal_meta.topics|length > 6 %}…{% endif %}
+          {% else %}
+            {{ questions|length }} question{% if questions|length != 1 %}s{% endif %}
+            · {% if practice_mode %}no Moodle sync{% elif ags_available %}can sync to Moodle{% else %}saves in EdVidura{% endif %}.
+          {% endif %}
+        </p>
+        {% if personalized_mode and personal_meta and personal_meta.source != 'teacher_bank' %}
+        <div class="quiz-profile" role="group" aria-label="Your quiz settings">
+          <div class="quiz-profile__card">
+            <span class="quiz-profile__k">Level</span>
+            <strong>{{ personal_meta.difficulty_label or personal_meta.difficulty or "Medium" }}</strong>
+            <span class="quiz-profile__hint">{% if personal_meta.difficulty_source == 'teacher' %}Teacher{% else %}Auto for you{% endif %}</span>
+          </div>
+          <div class="quiz-profile__card">
+            <span class="quiz-profile__k">Complexity</span>
+            <strong>{{ personal_meta.complexity_label or personal_meta.complexity or "Apply" }}</strong>
+            <span class="quiz-profile__hint">{% if personal_meta.complexity_source == 'teacher' %}Teacher{% else %}Auto for you{% endif %}</span>
+          </div>
+          <div class="quiz-profile__card quiz-profile__card--ok">
+            <span class="quiz-profile__k">Coverage</span>
+            <strong>Full book</strong>
+            <span class="quiz-profile__hint">
+              {% if personal_meta.coverage_unit_count %}
+              {{ personal_meta.covered_unit_count or personal_meta.coverage_unit_count }}/{{ personal_meta.coverage_unit_count }} pages/sections
+              {% else %}
+              Every chapter included
+              {% endif %}
+            </span>
+          </div>
+          {% set sp = personal_meta.study_plan_validation or {} %}
+          <div class="quiz-profile__card {% if personal_meta.study_plan_valid %}quiz-profile__card--ok{% endif %}">
+            <span class="quiz-profile__k">Study plan</span>
+            <strong>{% if personal_meta.study_plan_valid %}Validated{% elif sp.has_plan %}Checking{% else %}From scores{% endif %}</strong>
+            <span class="quiz-profile__hint">
+              {% if sp.has_plan and sp.skills_aligned %}
+              {{ sp.skills_aligned|length }}/{{ sp.skills_targeted|length }} gap skills
+              {% elif sp.message %}
+              {{ sp.message[:90] }}{% if sp.message|length > 90 %}…{% endif %}
+              {% else %}
+              Matched to your performance
+              {% endif %}
+            </span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="quiz-hero-actions">
+        <div class="quiz-progress-pill" id="quiz-progress-pill" aria-live="polite">
+          <span class="material-symbols-outlined">done_all</span>
+          <span><strong id="quiz-answered-count">0</strong> / {{ questions|length }} answered</span>
+        </div>
+        <a href="/lessons?token={{ quiz_token }}" class="btn" style="background:rgba(255,255,255,.1);color:var(--surface-container-lowest);border-color:rgba(255,255,255,.18)">
+          <span class="material-symbols-outlined" style="font-size:15px">arrow_back</span>
+          Back to lessons
+        </a>
+      </div>
+    </div>
+    <div class="quiz-progress-track" aria-hidden="true">
+      <div class="quiz-progress-fill" id="quiz-progress-fill" style="width:0%"></div>
+    </div>
+  </section>
+
+  <div class="quiz-layout">
+    <form method="post" action="/quiz/submit" id="quiz-form" class="quiz-form">
+      <input type="hidden" name="quiz_token" value="{{ quiz_token }}"/>
+      {% if practice_mode %}<input type="hidden" name="practice_mode" value="1"/>{% endif %}
+      {% if personalized_mode %}<input type="hidden" name="personalized_mode" value="1"/>{% endif %}
+      {% if retry_from %}<input type="hidden" name="retry_from" value="{{ retry_from }}"/>{% endif %}
+
+      {% if not questions %}
+      <div class="card" style="padding:var(--sp-lg)">
+        <p class="body-md">No questions available yet.
+          {% if personalized_mode %}
+          <a href="/lessons?token={{ quiz_token }}">Open lessons</a> or ask your teacher to publish chapter content.
+          {% endif %}
+        </p>
+      </div>
+      {% endif %}
+
+      {% for q in questions %}
+      <article class="q-card" data-qid="{{ q.id }}" data-delay="{{ loop.index0 * 0.05 }}">
+        <header class="q-card-head">
+          <div class="q-num" aria-hidden="true">{{ loop.index }}</div>
+          <div class="q-card-meta">
+            <span class="label-caps text-muted">Question {{ loop.index }} of {{ questions|length }}</span>
+            <p class="headline-sm q-prompt">{{ q.prompt }}</p>
+          </div>
+        </header>
+        <div class="q-opts" role="radiogroup" aria-label="Question {{ loop.index }}">
+          {% for choice in q.choices %}
+          {% set letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[loop.index0] %}
+          <label class="q-opt">
+            <input type="radio" name="{{ q.id }}" value="{{ loop.index0 }}" required/>
+            <span class="q-opt-letter">{{ letter }}</span>
+            <span class="q-opt-text">{{ choice }}</span>
+            <span class="q-opt-check material-symbols-outlined" aria-hidden="true">check_circle</span>
+          </label>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+
+      <div class="quiz-submit-bar">
+        <div class="quiz-submit-meta">
+          <span class="material-symbols-outlined">{% if practice_mode %}fitness_center{% else %}school{% endif %}</span>
+          <span class="body-sm" id="quiz-submit-hint">
+            {% if practice_mode %}Practice — will not sync to Moodle.{% elif ags_available %}Graded — can sync to Moodle.{% else %}Graded — saves in EdVidura.{% endif %}
+            Answer every question to unlock submit.
+          </span>
+        </div>
+        <div class="quiz-submit-actions">
+          <button type="submit" class="btn {% if practice_mode %}btn-surface{% else %}btn-primary{% endif %}" id="quiz-submit-btn"{% if quiz_blocked %} disabled{% endif %}>
+            <span class="material-symbols-outlined" style="font-size:16px">send</span>
+            {% if practice_mode %}Submit practice (no Moodle){% else %}Submit graded quiz{% endif %}
+          </button>
+          <a class="btn btn-glass" href="/lessons?token={{ quiz_token }}">Cancel</a>
+          <a class="btn btn-surface" href="/learn/coach?token={{ quiz_token }}">Ask Vidura</a>
+        </div>
+      </div>
+    </form>
+
+    <aside class="quiz-aside">
+      <div class="frosted quiz-aside-card">
+        <div class="quiz-aside-icon">
+          <span class="material-symbols-outlined">tips_and_updates</span>
+        </div>
+        <h3 class="headline-sm">Before you submit</h3>
+        <ul class="quiz-tips">
+          <li>Pick one answer per question</li>
+          <li>You can change answers anytime</li>
+          <li>{% if practice_mode %}Practice stays off Moodle{% elif ags_available %}Graded attempts can sync to Moodle{% else %}Results save in EdVidura{% endif %}</li>
+        </ul>
+      </div>
+      <div class="card quiz-aside-card">
+        <h3 class="headline-sm" style="margin-bottom:var(--sp-sm)">Need a nudge?</h3>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <a class="btn btn-surface" href="/learn/coach?token={{ quiz_token }}" style="justify-content:flex-start;font-size:13px">
+            <span class="material-symbols-outlined" style="font-size:15px">psychology</span>
+            Ask Vidura
+          </a>
+          <a class="btn btn-surface" href="/manuals?token={{ quiz_token }}" style="justify-content:flex-start;font-size:13px">
+            <span class="material-symbols-outlined" style="font-size:15px">menu_book</span>
+            Open manual
+          </a>
+          <a class="btn btn-surface" href="/lessons?token={{ quiz_token }}" style="justify-content:flex-start;font-size:13px">
+            <span class="material-symbols-outlined" style="font-size:15px">auto_stories</span>
+            Review lessons
+          </a>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
 <script>
-  document.getElementById('quiz-form').addEventListener('submit', function () {
-    var btn = document.getElementById('quiz-submit-btn');
-    btn.disabled = true;
-    btn.textContent = 'Submitting…';
+(function () {
+  var form = document.getElementById('quiz-form');
+  if (!form) return;
+  var total = parseInt("{{ questions|length }}", 10);
+  var countEl = document.getElementById('quiz-answered-count');
+  var fillEl = document.getElementById('quiz-progress-fill');
+  var hintEl = document.getElementById('quiz-submit-hint');
+  var btn = document.getElementById('quiz-submit-btn');
+
+  function answeredCount() {
+    var names = {};
+    form.querySelectorAll('input[type=radio]:checked').forEach(function (el) {
+      names[el.name] = true;
+    });
+    return Object.keys(names).length;
+  }
+
+  var practiceMode = "{{ 'true' if practice_mode else 'false' }}" === "true";
+  var syncHint = practiceMode
+    ? 'Practice — will not sync to Moodle.'
+    : "{{ 'Graded — can sync to Moodle.' if ags_available else 'Graded — saves in EdVidura.' }}";
+
+  function refresh() {
+    var n = answeredCount();
+    if (countEl) countEl.textContent = String(n);
+    if (fillEl) fillEl.style.width = (total ? Math.round((n / total) * 100) : 0) + '%';
+    form.querySelectorAll('.q-card').forEach(function (card) {
+      var qid = card.getAttribute('data-qid');
+      var done = !!form.querySelector('input[name="' + qid + '"]:checked');
+      card.classList.toggle('is-answered', done);
+      card.querySelectorAll('.q-opt').forEach(function (opt) {
+        var input = opt.querySelector('input[type=radio]');
+        opt.classList.toggle('is-selected', !!(input && input.checked));
+      });
+    });
+    if (btn) btn.disabled = n < total;
+    if (hintEl) {
+      hintEl.textContent = n < total
+        ? syncHint + ' ' + (total - n) + ' question' + (total - n === 1 ? '' : 's') + ' left'
+        : syncHint + ' Ready to submit.';
+    }
+  }
+
+  form.addEventListener('change', refresh);
+  form.addEventListener('submit', function () {
+    if (btn) {
+      btn.disabled = true;
+      var icon = btn.querySelector('.material-symbols-outlined');
+      btn.innerHTML = '';
+      if (icon) {
+        icon.textContent = 'hourglass_top';
+        btn.appendChild(icon);
+      }
+      btn.appendChild(document.createTextNode(' Submitting…'));
+    }
   });
+  document.querySelectorAll('[data-delay]').forEach(el => { el.style.animationDelay = el.dataset.delay + 's'; });
+  refresh();
+})();
 </script>
 {% endblock %}

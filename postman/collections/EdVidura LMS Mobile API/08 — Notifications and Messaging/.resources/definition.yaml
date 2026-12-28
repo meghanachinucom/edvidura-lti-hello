@@ -1,0 +1,3 @@
+$kind: collection
+description: No `/api/v1/app/notifications` or messaging endpoints are implemented (OpenAPI tag reserved only). PeBL chapter discussions live under manuals.
+order: 8000

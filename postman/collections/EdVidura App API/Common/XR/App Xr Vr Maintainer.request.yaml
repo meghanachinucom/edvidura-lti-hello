@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Wave B — VR Maintainer Training scenarios.
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/xr/vr-maintainer"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 7000

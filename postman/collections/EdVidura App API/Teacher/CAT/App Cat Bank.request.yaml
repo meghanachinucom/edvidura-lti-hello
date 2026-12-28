@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  CAT F-1: 20+ question bank from a Technical Order or upload.
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/cat/bank"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "text": "",
+      "filename": "",
+      "title": "",
+      "base64": "",
+      "count": 20,
+      "persist": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

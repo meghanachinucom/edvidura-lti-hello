@@ -1,0 +1,66 @@
+$kind: http-request
+description: |-
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+
+  **Method:** `GET` `/api/v1/app/manuals/{manual_id}`
+
+  **Roles:** admin, student, teacher
+
+  **Auth:** Bearer `access_token` (session token from LTI / exchange). Alternate header: `X-EdVidura-Token`. Query `?token=` is disabled on production-like hosts.
+
+  **Tenant:** Taken from the authenticated session — never send a client-chosen tenant_id.
+
+  **Success envelope:** `{ ok: true, data, error: null, meta? }`
+
+  **Error envelope:** `{ ok: false, data: null, error: { code, message, details? } }`
+url: "{{base_url}}/api/v1/app/manuals/{{manual_id}}"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: v
+    value: ""
+    disabled: true
+    description: ""
+  - key: focus
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{access_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('HTTP status in expected set', function () {
+        pm.expect(pm.response.code).to.be.oneOf([200, 201, 204, 400, 401, 403, 404, 406, 409, 422, 429, 501]);
+      });
+      pm.test('Response time under 8s', function () {
+        pm.expect(pm.response.responseTime).to.be.below(8000);
+      });
+      const ct = pm.response.headers.get('Content-Type') || '';
+      if (pm.response.code !== 204 && pm.response.text()) {
+        pm.test('JSON content-type when body present', function () {
+          pm.expect(ct.toLowerCase()).to.include('application/json');
+        });
+        const body = pm.response.json();
+        if (body && Object.prototype.hasOwnProperty.call(body, 'ok')) {
+          if (pm.response.code >= 200 && pm.response.code < 300) {
+            pm.test('Envelope ok=true', function () {
+              pm.expect(body.ok).to.eql(true);
+              pm.expect(body.error).to.eql(null);
+            });
+          } else {
+            pm.test('Envelope ok=false on error', function () {
+              pm.expect(body.ok).to.eql(false);
+              pm.expect(body.error).to.be.an('object');
+              pm.expect(body.error).to.have.property('code');
+              pm.expect(body.error).to.have.property('message');
+            });
+          }
+        }
+      }
+    language: text/javascript
+order: 28000

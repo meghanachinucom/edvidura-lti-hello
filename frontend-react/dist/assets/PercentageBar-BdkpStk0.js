@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-CVMtlAXi.js";var t=e();function n({value:e,animate:n=!1}){return(0,t.jsx)(`div`,{"aria-hidden":`true`,className:`percentage-track`,children:(0,t.jsx)(`div`,{className:`percentage-fill ${n?`percentage-animate`:``}`,style:{width:`${Math.max(0,Math.min(100,e))}%`}})})}export{n as t};

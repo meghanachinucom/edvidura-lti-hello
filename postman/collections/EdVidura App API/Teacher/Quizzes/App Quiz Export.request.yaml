@@ -1,0 +1,20 @@
+$kind: http-request
+description: "**Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/quiz/export"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: format
+    value: ""
+    disabled: true
+    description: ""
+  - key: answers
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 5000

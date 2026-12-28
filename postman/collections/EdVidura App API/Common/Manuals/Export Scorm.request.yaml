@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Download SCORM 1.2 zip bundle.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}/export/scorm"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: title
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 13000

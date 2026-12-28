@@ -1,0 +1,22 @@
+$kind: http-request
+description: "**Roles:** admin. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/institution"
+method: PUT
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "",
+      "location": "Riverside Campus, Sector 4",
+      "board": "CBSE / State Secondary Board",
+      "default_language": "en-IN",
+      "passing_threshold": 70
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

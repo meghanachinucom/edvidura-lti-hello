@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Teacher AI authoring assistant for lesson content or questions.
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/ai/author"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "prompt": "",
+      "mode": "lesson",
+      "course_title": "",
+      "source_chunks": []
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

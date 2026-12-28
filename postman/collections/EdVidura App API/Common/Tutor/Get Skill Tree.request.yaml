@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Return learner skill tree with Levels 0 to 5, status tags, and lock state.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/tutor/skill-tree"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: subject
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 3000

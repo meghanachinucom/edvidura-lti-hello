@@ -1,0 +1,5 @@
+$kind: collection
+description: |-
+  Negative cases for mobile QA. Use Local or Demo only.
+  Platform `ADMIN_API_KEY` / `DEMO_ACCESS_CODE` must never ship in the iOS app.
+order: 12000

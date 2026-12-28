@@ -1,0 +1,17 @@
+$kind: http-request
+description: School-admin cannot be minted via GET. Do not put DEMO_ACCESS_CODE in the mobile app.
+url: "{{base_url}}/api/v1/auth/demo-launch?persona=admin"
+method: GET
+headers:
+  Accept: "*/*"
+queryParams:
+  persona: admin
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.test('Privileged GET denied', function () { pm.expect(pm.response.code).to.eql(404); });
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 4000

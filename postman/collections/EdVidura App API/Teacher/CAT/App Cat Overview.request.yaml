@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Competency catalog, class map (staff), or learner profile.
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/cat"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

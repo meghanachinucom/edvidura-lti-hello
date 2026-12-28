@@ -1,0 +1,20 @@
+$kind: http-request
+description: "**Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/practice-journey/evidence"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: subject
+    value: ""
+    disabled: true
+    description: ""
+  - key: include_pretend
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

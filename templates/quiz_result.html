@@ -1,52 +1,309 @@
 {% extends "base_shell.html" %}
 {% block content %}
-<section class="result-hero">
-  <p class="welcome-kicker">Attempt complete</p>
-  <div class="score-value">{{ score }} <span class="score-max">/ {{ max_score }}</span></div>
-  <p class="result-copy">
-    {% if score == max_score %}
-      Nice work — full marks.
-    {% elif score == 0 %}
-      No correct answers this time. Review and try again.
-    {% else %}
-      Partial credit. You can retake anytime.
-    {% endif %}
-  </p>
-  <p class="meta">{{ learner_name }} · {{ course }}</p>
-</section>
+<div class="page-wrap">
+  {% if receipt and receipt.practice %}
+  <div
+    style="display:flex;align-items:center;gap:var(--sp-sm);padding:var(--sp-md) var(--sp-lg);background:rgba(64,194,253,.1);border:1px solid rgba(64,194,253,.22);border-radius:var(--r-xl);color:var(--secondary)">
+    <span class="material-symbols-outlined">fitness_center</span>
+    <span class="body-md">Practice attempt — not sent to Moodle gradebook.</span>
+  </div>
+  {% elif grade_sent %}
+  <div
+    style="display:flex;align-items:center;gap:var(--sp-sm);padding:var(--sp-md) var(--sp-lg);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.26);border-radius:var(--r-xl);color:var(--primary)">
+    <span class="material-symbols-outlined">check_circle</span>
+    <span class="body-md">Score sent to the Moodle gradebook.</span>
+  </div>
+  {% elif grade_error %}
+  <div
+    style="display:flex;align-items:center;gap:var(--sp-sm);padding:var(--sp-md) var(--sp-lg);background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25);border-radius:var(--r-xl);color:#b45309">
+    <span class="material-symbols-outlined">info</span>
+    <span class="body-md">Saved in EdVidura. Moodle sync note: {{ grade_error }}</span>
+  </div>
+  {% else %}
+  <div
+    style="display:flex;align-items:center;gap:var(--sp-sm);padding:var(--sp-md) var(--sp-lg);background:rgba(64,194,253,.08);border:1px solid rgba(64,194,253,.18);border-radius:var(--r-xl);color:var(--on-surface)">
+    <span class="material-symbols-outlined">info</span>
+    <span class="body-md">Saved in EdVidura. Moodle gradebook sync was not available on this launch.</span>
+  </div>
+  {% endif %}
 
-{% if grade_sent %}
-<div class="banner ok">Score sent to the Moodle gradebook.</div>
-{% elif grade_error %}
-<div class="banner info">Saved in EdVidura. Moodle sync note: {{ grade_error }}</div>
-{% else %}
-<div class="banner info">Saved in EdVidura. Moodle gradebook sync was not available on this launch.</div>
-{% endif %}
-
-{% if review %}
-<section class="panel">
-  <h2>Answer review</h2>
-  <ul class="review-list">
-  {% for item in review %}
-    <li class="review-item {% if item.correct %}is-correct{% else %}is-wrong{% endif %}">
-      <div class="review-q">{{ item.prompt }}</div>
-      <div class="review-a">
-        {% if item.correct %}
-          Correct
-        {% else %}
-          Your answer was incorrect
-          {% if item.correct_choice %} · correct: <strong>{{ item.correct_choice }}</strong>{% endif %}
-        {% endif %}
+  <section class="hero-band">
+    <div
+      style="position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-lg)">
+      <div>
+        <div class="chip"
+          style="background:rgba(255,255,255,.12);color:var(--tertiary-fixed);margin-bottom:var(--sp-xs)">
+          <span class="material-symbols-outlined" style="font-size:13px">emoji_events</span>
+          My results
+        </div>
+        <h1 class="display-hero" style="color:var(--surface-container-lowest);font-size:clamp(28px,4vw,48px)">{{ score
+          }}/{{ max_score }}</h1>
+        <p class="body-md" style="color:var(--outline-variant);margin-top:4px">{{ learner_name or "You" }} · {{ course
+          or "This quiz" }}</p>
       </div>
-    </li>
-  {% endfor %}
-  </ul>
-</section>
-{% endif %}
+      {% if stickers %}
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        {% for s in stickers %}
+        <span class="chip" style="background:rgba(255,255,255,.12);color:var(--surface-container-lowest)">{{ s.label
+          }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
 
-<div class="actions">
-  <a class="btn primary" href="/quiz?token={{ quiz_token }}">Try again</a>
-  <a class="btn secondary" href="/active-quizzes?token={{ quiz_token }}">My attempts</a>
-  <a class="btn secondary" href="{{ moodle_return_href }}" target="_top" rel="noopener">← Back to Moodle</a>
+  <div class="grid-4">
+    <div class="metric-tile">
+      <span class="label-caps text-muted">Score</span>
+      <div class="metric-counter" style="margin-top:6px;color:var(--primary)">{{ score }}/{{ max_score }}</div>
+    </div>
+    <div class="metric-tile">
+      <span class="label-caps text-muted">Correct</span>
+      <div class="metric-counter" style="margin-top:6px;color:var(--tertiary)">{{ score }}</div>
+    </div>
+    <div class="metric-tile">
+      <span class="label-caps text-muted">Missed</span>
+      <div class="metric-counter" style="margin-top:6px;color:#f59e0b">{{ max_score - score }}</div>
+    </div>
+    <div class="metric-tile">
+      <span class="label-caps text-muted">Next</span>
+      <div class="body-md" style="margin-top:10px;font-weight:600">{% if has_misses %}Retry missed{% else %}Keep going{%
+        endif %}</div>
+    </div>
+  </div>
+
+  {% if has_misses %}
+  <section class="frosted" style="padding:var(--sp-xl)">
+    <div class="section-head">
+      <div>
+        <h2 class="headline-md">{% if gap_path and gap_path.active %}{% if gap_path.mode == 'difference' %}{% if
+          gap_path.persisted %}Difference plan saved{% else %}Difference training path{% endif %}{% elif
+          gap_path.persisted %}Learning plan saved{% else %}Gap training path{% endif %}{% else %}Closed remediation
+          loop{% endif %}</h2>
+        <p class="body-sm text-muted">{% if gap_path and gap_path.mode == 'difference' %}D23 · {% elif gap_path and
+          gap_path.persisted %}PLE · {% endif %}Miss → review → practice → graded</p>
+      </div>
+    </div>
+    {% if is_practice %}
+    <p class="body-md">Practice done. Next: <strong>graded retry</strong> of the missed items (can sync to Moodle).</p>
+    <div style="display:flex;gap:var(--sp-sm);flex-wrap:wrap;margin-top:var(--sp-md)">
+      <a class="btn btn-primary" href="{{ graded_retry_href }}">Graded retry</a>
+      {% if loop_review_href %}<a class="btn btn-glass" href="{{ loop_review_href }}">Re-open review</a>{% endif %}
+    </div>
+    {% elif gap_path and gap_path.active %}
+    <ol style="margin:0;padding-left:1.25rem;display:flex;flex-direction:column;gap:8px">
+      {% for step in gap_path.steps %}
+      <li>
+        <a href="{{ step.href }}" style="color:var(--primary);font-weight:600;text-decoration:none">{{ step.label }}</a>
+        {% if step.meta %}<span class="body-sm text-muted"> — {{ step.meta }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    <div style="display:flex;gap:var(--sp-sm);flex-wrap:wrap;margin-top:var(--sp-lg)">
+      <a class="btn btn-primary" href="{{ gap_path.first_href }}">Start gap path</a>
+      <a class="btn btn-glass" href="{{ gap_path.practice_href }}">Practice</a>
+      <a class="btn btn-surface" href="{{ gap_path.graded_href }}">Graded retry</a>
+      <a class="btn btn-surface" href="/learn/gap?token={{ quiz_token }}">Full plan</a>
+    </div>
+    {% else %}
+    <div class="grid-4" style="margin-bottom:var(--sp-md)">
+      <div class="card" style="padding:var(--sp-md)"><span class="label-caps text-muted">1 · Review</span>
+        <p class="body-sm" style="margin-top:6px">Open the pinned lesson or manual.</p>
+      </div>
+      <div class="card" style="padding:var(--sp-md)"><span class="label-caps text-muted">2 · Practice</span>
+        <p class="body-sm" style="margin-top:6px">Sandbox quiz, no Moodle sync.</p>
+      </div>
+      <div class="card" style="padding:var(--sp-md)"><span class="label-caps text-muted">3 · Graded</span>
+        <p class="body-sm" style="margin-top:6px">Retry missed items for a score.</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:var(--sp-sm);flex-wrap:wrap">
+      {% if loop_review_href %}<a class="btn btn-primary" href="{{ loop_review_href }}">{{ loop_review_label }}</a>{%
+      endif %}
+      <a class="btn btn-glass" href="{{ practice_href }}">Practice lane</a>
+      <a class="btn btn-surface" href="{{ graded_retry_href }}">Graded retry</a>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <div class="grid-12-7-5">
+    <section class="frosted" style="padding:var(--sp-xl)">
+      <h2 class="headline-md" style="margin-bottom:var(--sp-md)">Breakdown</h2>
+      {% if review %}
+      <div style="display:flex;flex-direction:column;gap:var(--sp-sm)">
+        {% for item in review %}
+        <div class="card"
+          class="card {% if item.correct %}card-correct{% else %}card-missed{% endif %}" style="padding:var(--sp-md)">
+          <div style="display:flex;justify-content:space-between;gap:var(--sp-sm);align-items:flex-start">
+            <div>
+              <div class="headline-sm" style="font-size:15px">{{ item.prompt }}</div>
+              <p class="body-sm text-muted" style="margin-top:4px">
+                {% if item.correct %}Correct{% else %}Missed{% if item.correct_choice %} · correct: {{
+                item.correct_choice }}{% endif %}{% endif %}
+              </p>
+            </div>
+            {% if item.correct %}<span class="chip chip-mint">1 pt</span>{% else %}<span class="chip"
+              style="background:rgba(245,158,11,.12);color:#92400e">0 pt</span>{% endif %}
+          </div>
+          {% if item.teleport_href %}
+          <a href="{{ item.teleport_href }}" class="body-sm"
+            style="display:inline-block;margin-top:8px;color:var(--primary);font-weight:600;text-decoration:none">{{
+            item.teleport_label }} →</a>
+          <span class="body-sm text-muted"> {{ item.teleport_hint }}</span>
+          {% endif %}
+          {% if not item.correct %}
+          <form method="post" action="/learn/ai/hint" style="margin-top:8px">
+            <input type="hidden" name="quiz_token" value="{{ quiz_token }}" />
+            <input type="hidden" name="attempt_id" value="{{ attempt_id }}" />
+            <input type="hidden" name="prompt" value="{{ item.prompt }}" />
+            <input type="hidden" name="correct_choice" value="{{ item.correct_choice or '' }}" />
+            <button type="submit" class="btn btn-surface" style="font-size:12px;padding:5px 10px">
+              <span class="material-symbols-outlined" style="font-size:14px">lightbulb</span>
+              AI hint
+            </button>
+          </form>
+          {% endif %}
+          {% if item.manual_href %}
+          <div style="margin-top:8px">
+            <a href="{{ item.manual_href }}"
+              style="color:var(--primary);font-weight:600;text-decoration:none;font-size:13px">{{ item.manual_label or
+              "Pinned manual section" }} →</a>
+          </div>
+          {% endif %}
+          {% if item.practice_loop_href and not item.correct %}
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <a class="btn btn-glass" style="font-size:12px;padding:5px 10px"
+              href="{{ item.practice_loop_href }}">Practice this skill</a>
+            <a class="btn btn-surface" style="font-size:12px;padding:5px 10px" href="{{ item.graded_loop_href }}">Graded
+              retry</a>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="body-sm text-muted">{{ learner_name }} · {{ course }}</p>
+      {% endif %}
+    </section>
+
+    <aside style="display:flex;flex-direction:column;gap:var(--sp-md)">
+      <div class="card" style="padding:var(--sp-lg)">
+        <h3 class="headline-sm" style="margin-bottom:8px">Next step</h3>
+        <p class="body-sm text-muted">
+          {% if score == max_score %}Nice work — full marks.
+          {% elif is_practice %}Finish the loop with a graded retry.
+          {% elif score == 0 %}Open the pinned manual or lesson, practice, then graded retry.
+          {% else %}Miss → manual section → practice lane → graded retry.{% endif %}
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:var(--sp-md)">
+          {% if is_practice and has_misses %}
+          <a class="btn btn-primary" href="{{ graded_retry_href }}">Graded retry</a>
+          {% else %}
+          <a class="btn btn-primary" href="{{ retry_href }}">Retry missed</a>
+          <a class="btn btn-surface" href="{{ practice_href }}">Practice lane</a>
+          {% endif %}
+          <a class="btn btn-surface" href="/learn/coach?token={{ quiz_token }}">Ask Vidura</a>
+          <a class="btn btn-glass" href="/lessons?token={{ quiz_token }}">Lessons</a>
+        </div>
+      </div>
+
+      {% if competencies %}
+      <div class="card" style="padding:var(--sp-lg)">
+        <h3 class="headline-sm" style="margin-bottom:var(--sp-sm)">Competency map</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          {% for c in competencies %}
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <span class="body-sm">{{ c.label }}</span>
+              <span class="body-sm text-muted">{% if c.percent is not none %}{{ c.percent }}%{% else %}—{% endif
+                %}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" data-pct="{{ c.percent if c.percent is not none else 0 }}"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if receipt %}
+      <div class="card" style="padding:var(--sp-lg)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-sm)">
+          <h3 class="headline-sm">Grade receipt</h3>
+          {% if receipt.sealed %}<span class="chip chip-mint">Sealed</span>{% else %}<span
+            class="chip chip-sky">Evidence</span>{% endif %}
+        </div>
+        <div class="body-sm" style="display:flex;flex-direction:column;gap:6px">
+          <div><span class="text-muted">Score</span> · {{ receipt.score }}/{{ receipt.max_score }} ({{ receipt.percent }}%)</div>
+          <div>
+            <span class="text-muted">Moodle</span> ·
+            <span id="ags-moodle-status"
+                  data-attempt="{{ attempt_id }}"
+                  data-token="{{ quiz_token }}"
+                  data-practice="{% if receipt.practice %}1{% else %}0{% endif %}"
+                  data-initial="{% if receipt.practice %}skipped_practice{% elif receipt.grade_sent %}synced{% elif grade_error %}failed{% elif receipt.ags_available %}pending{% else %}ags_off{% endif %}">
+              {% if receipt.practice %}Skipped (practice){% elif receipt.grade_sent %}Synced{% elif grade_error %}Not synced{% elif receipt.ags_available %}Syncing…{% else %}AGS off{% endif %}
+            </span>
+          </div>
+          <p id="ags-moodle-error" class="body-sm" style="color:var(--error);margin:0;{% if not grade_error %}display:none{% endif %}">{{ grade_error or '' }}</p>
+          {% if skill_xapi_count %}<div><span class="text-muted">Skill xAPI</span> · {{ skill_xapi_count }}</div>{% endif %}
+        </div>
+        <script>
+        (function () {
+          var el = document.getElementById('ags-moodle-status');
+          var errEl = document.getElementById('ags-moodle-error');
+          if (!el || el.getAttribute('data-practice') === '1') return;
+          var initial = el.getAttribute('data-initial') || '';
+          if (initial !== 'pending') return;
+          var attempt = el.getAttribute('data-attempt');
+          var token = el.getAttribute('data-token') || '';
+          var tries = 0;
+          var labels = {
+            synced: 'Synced',
+            failed: 'Not synced',
+            pending: 'Syncing…',
+            ags_off: 'AGS off',
+            skipped_practice: 'Skipped (practice)'
+          };
+          function tick() {
+            tries += 1;
+            fetch('/quiz/result/' + encodeURIComponent(attempt) + '/ags.json?token=' + encodeURIComponent(token), {
+              headers: { 'Accept': 'application/json' }
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (!d || !d.ok) return;
+                el.textContent = labels[d.status] || d.status;
+                if (d.grade_error && errEl) {
+                  errEl.style.display = '';
+                  errEl.textContent = d.grade_error;
+                }
+                if (d.status === 'pending' && tries < 20) {
+                  setTimeout(tick, 1500);
+                }
+              })
+              .catch(function () {
+                if (tries < 20) setTimeout(tick, 2000);
+              });
+          }
+          setTimeout(tick, 800);
+        })();
+        </script>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:var(--sp-md)">
+          <a class="btn btn-surface" href="/quiz/result/{{ attempt_id }}/receipt.json?token={{ quiz_token }}"
+            style="font-size:12px">Download JSON</a>
+          <a class="btn btn-glass" href="/receipts/verify?token={{ quiz_token }}" style="font-size:12px">Verify a
+            seal</a>
+        </div>
+      </div>
+      {% endif %}
+    </aside>
+  </div>
 </div>
+
+<script>
+  document.querySelectorAll('[data-pct]').forEach(el => { el.style.width = el.dataset.pct + '%'; });
+</script>
 {% endblock %}

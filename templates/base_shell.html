@@ -4,191 +4,311 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>{{ page_title | default("EdVidura") }} · EdVidura</title>
+
+  {# ── Fonts ── #}
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/static/css/shell.css?v=product3"/>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet"/>
+
+  <link rel="stylesheet" href="/static/css/shell.css?v=coral-navy1"/>
+
+  {% if theme %}
+  <style>
+    :root {
+      --primary: {{ theme.accent }};
+      --on-primary: #ffffff;
+      --primary-container: color-mix(in srgb, {{ theme.accent }} 14%, #ffffff);
+    }
+  </style>
+  {% endif %}
 </head>
-<body>
-  <div class="shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-mark" aria-hidden="true">EV</div>
-        <div class="brand-text">
-          <div class="brand-name">Ed<span>Vidura</span></div>
-          <div class="brand-tag">Inside Moodle</div>
+<body class="{% if is_school_admin %}role-admin{% elif is_instructor %}role-teacher{% else %}role-student{% endif %}">
+{% set caps = caps if caps is defined and caps else {
+  'lessons': true, 'manuals': true, 'video_library': true, 'ask_vidura': true,
+  'flashcards': true, 'quiz_graded': true, 'quiz_practice': true,
+  'ghost_coach_gate': true, 'study_plan': true, 'learner_progress': true
+} %}
+<div class="shell">
+
+  {# ══════════════════ NAVBAR ══════════════════ #}
+  <header class="navbar" id="navbar">
+
+    {# Brand #}
+    <a class="nav-brand" href="/launch-hub?token={{ quiz_token }}">
+      <span class="mark" aria-hidden="true">
+        <span class="material-symbols-outlined">school</span>
+      </span>
+      <span class="brand-copy">
+        <span class="bname">Ed<span class="bname-accent">Vidura</span></span>
+        <span class="btag">{{ tenant_name | default("Learning OS") }}</span>
+      </span>
+    </a>
+
+    {# Context pill #}
+    {% if context_heading %}
+    <div class="nav-context" style="display:none" id="nav-ctx-pill">
+      <span class="pulse-dot"></span>
+      {{ context_heading }}
+    </div>
+    <script>
+      (function(){
+        var p=document.getElementById('nav-ctx-pill');
+        if(window.innerWidth>=1280 && p){ p.style.display='flex'; }
+      })();
+    </script>
+    {% endif %}
+
+    {# ── Navigation ── #}
+    <nav class="nav-menu" id="nav-menu" aria-label="Main">
+
+      {% if not is_instructor and not is_school_admin %}
+      {# ── STUDENT NAVIGATION (gated by tenant caps) ── #}
+      {% if caps.lessons %}
+      <a class="nav-link {% if active_page == 'lessons' %}on{% endif %}"
+         href="/lessons?token={{ quiz_token }}">Lessons</a>
+      {% endif %}
+
+      {% if caps.manuals %}
+      <a class="nav-link {% if active_page == 'manuals' %}on{% endif %}"
+         href="/manuals?token={{ quiz_token }}">eBooks</a>
+      {% endif %}
+      {% if caps.quiz_graded %}
+      <a class="nav-link {% if active_page == 'quiz_session' %}on{% endif %}"
+         href="/quiz?token={{ quiz_token }}">Quiz</a>
+      {% elif caps.video_library %}
+      <a class="nav-link {% if active_page == 'micro_learning' %}on{% endif %}"
+         href="/learn/micro?token={{ quiz_token }}">Library</a>
+      {% endif %}
+
+      <div class="nav-dd {% if active_page in ['study_coach','ai_hint','flashcards'] %}active{% endif %}">
+        <button class="nav-dd-btn" type="button" aria-expanded="false">
+          Help <span class="caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="nav-dd-panel" role="menu">
+          {% if caps.ask_vidura %}
+          <a role="menuitem" class="{% if active_page == 'study_coach' %}on{% endif %}"
+             href="/learn/coach?token={{ quiz_token }}">Ask Vidura</a>
+          {% endif %}
+          {% if caps.flashcards %}
+          <a role="menuitem" class="{% if active_page == 'flashcards' %}on{% endif %}"
+             href="/learn/flashcards?token={{ quiz_token }}">Flashcards</a>
+          {% endif %}
+          {% if caps.quiz_graded or caps.quiz_practice %}
+          {% if last_result_id %}
+          <a role="menuitem" href="/quiz/result/{{ last_result_id }}?token={{ quiz_token }}">My results</a>
+          {% else %}
+          <a role="menuitem" href="/active-quizzes?token={{ quiz_token }}">My results</a>
+          {% endif %}
+          {% endif %}
+          <button type="button" class="nav-incident-btn" id="incident-btn-help">Report a problem</button>
+          <a role="menuitem" href="{{ lms_return_href or moodle_return_href }}" target="_top" rel="noopener">
+            ← Back to {{ lms_name | default("Moodle") }}
+          </a>
         </div>
       </div>
 
-      <div class="side-stack">
-        <div class="side-card">
-          <small>Now learning</small>
-          <div class="side-course">{{ course | default("Course") }}</div>
-          <div class="side-school">{{ tenant_name | default("School") }}</div>
-          {% if shell_progress and shell_progress.total_count %}
-          <div class="side-bar" aria-hidden="true"><i style="width: {{ shell_progress.percent }}%"></i></div>
-          <div class="side-prog">
-            <span>Course progress</span>
-            <strong>{{ shell_progress.completed_count }} / {{ shell_progress.total_count }} done</strong>
-          </div>
+      <div class="nav-dd {% if active_page in ['launch_hub','manuals','gap_path','learner_analytics','micro_learning'] %}active{% endif %}">
+        <button class="nav-dd-btn" type="button" aria-expanded="false">
+          More <span class="caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="nav-dd-panel" role="menu">
+          <a role="menuitem" class="{% if active_page == 'launch_hub' %}on{% endif %}"
+             href="/launch-hub?token={{ quiz_token }}">Home</a>
+          {% if caps.study_plan %}
+          <a role="menuitem" class="{% if active_page == 'gap_path' %}on{% endif %}"
+             href="/learn/gap?token={{ quiz_token }}">My plan</a>
+          {% endif %}
+          {% if caps.video_library %}
+          <a role="menuitem" class="{% if active_page == 'micro_learning' %}on{% endif %}"
+             href="/learn/micro?token={{ quiz_token }}">{% if is_corporate %}Video library{% else %}Micro-learning{% endif %}</a>
+          {% endif %}
+          {% if caps.manuals %}
+          <a role="menuitem" class="{% if active_page == 'manuals' %}on{% endif %}"
+             href="/manuals?token={{ quiz_token }}">eBooks &amp; Manuals</a>
+          {% endif %}
+          {% if caps.quiz_graded %}
+          <a role="menuitem" href="/quiz?token={{ quiz_token }}">Take the quiz</a>
+          {% endif %}
+          {% if caps.quiz_practice %}
+          <a role="menuitem" href="/quiz?token={{ quiz_token }}&practice=1">Practice lane</a>
+          {% endif %}
+          {% if caps.learner_progress %}
+          <a role="menuitem" class="{% if active_page == 'learner_analytics' %}on{% endif %}"
+             href="/learn/analytics?token={{ quiz_token }}">My progress</a>
           {% endif %}
         </div>
-
-        {% if not is_instructor and not is_school_admin %}
-        <div class="side-card side-next">
-          <small>Up next</small>
-          <div class="side-what">{{ up_next_title }}</div>
-          <div class="side-meta">{{ up_next_meta }}</div>
-          <a class="side-cta" href="{{ up_next_href }}">Continue →</a>
-        </div>
-        <div class="side-card">
-          <small>Your path</small>
-          <div class="side-path">
-            <div class="side-step {{ path_lessons }}">Lessons</div>
-            <div class="side-dot"></div>
-            <div class="side-step {{ path_quiz }}">Quiz</div>
-            <div class="side-dot"></div>
-            <div class="side-step {{ path_results }}">Results</div>
-          </div>
-        </div>
-        {% elif is_instructor and not is_school_admin and school_snap %}
-        <div class="side-card">
-          <small>This school</small>
-          <div class="side-course">{{ tenant_name }}</div>
-          <div class="side-stats">
-            <div class="side-stat"><b>{{ school_snap.teacher_count }}</b><span>teachers</span></div>
-            <div class="side-stat"><b>{{ school_snap.class_count }}</b><span>classes</span></div>
-            <div class="side-stat"><b>{{ school_snap.student_count }}</b><span>students</span></div>
-            <div class="side-stat"><b>{{ school_snap.chapter_count }}</b><span>lessons</span></div>
-          </div>
-        </div>
-        {% elif is_school_admin and school_snap %}
-        <div class="side-card">
-          <small>This school</small>
-          <div class="side-course">{{ tenant_name }}</div>
-          <div class="side-stats">
-            <div class="side-stat"><b>{{ school_snap.teacher_count }}</b><span>teachers</span></div>
-            <div class="side-stat"><b>{{ school_snap.class_count }}</b><span>classes</span></div>
-            <div class="side-stat"><b>{{ school_snap.student_count }}</b><span>students</span></div>
-            <div class="side-stat"><b>{{ school_snap.chapter_count }}</b><span>lessons</span></div>
-          </div>
-        </div>
-        {% endif %}
       </div>
 
-      <nav class="sidebar-nav" aria-label="Main">
-        <div class="nav-section">Learn</div>
-        <ul class="nav-list">
-          <li>
-            <a class="nav-link {% if active_page == 'launch_hub' %}active{% endif %}" href="/launch-hub?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">⌂</span> Home
-            </a>
-          </li>
-          <li>
-            <a class="nav-link {% if active_page == 'lessons' %}active{% endif %}" href="/lessons?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">≡</span> Lessons
-            </a>
-          </li>
-          <li>
-            <a class="nav-link {% if active_page == 'manuals' %}active{% endif %}" href="/manuals?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">▦</span> Manual
-            </a>
-          </li>
-          <li>
-            <a class="nav-link {% if active_page == 'quiz_session' %}active{% endif %}" href="/quiz?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">?</span> Quiz
-            </a>
-          </li>
-          <li>
-            {% if last_result_id %}
-            <a class="nav-link {% if active_page == 'quiz_result' or active_page == 'active_quizzes' %}active{% endif %}" href="/quiz/result/{{ last_result_id }}?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">★</span> My results
-            </a>
-            {% else %}
-            <a class="nav-link {% if active_page == 'quiz_result' or active_page == 'active_quizzes' %}active{% endif %}" href="/active-quizzes?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">★</span> My results
-            </a>
-            {% endif %}
-          </li>
-        </ul>
+      {% elif is_school_admin %}
+      {# ── ADMIN NAVIGATION ── #}
+      <a class="nav-link {% if active_page == 'launch_hub' %}on{% endif %}"
+         href="/launch-hub?token={{ quiz_token }}">Home</a>
+      <a class="nav-link {% if active_page == 'school_admin_classes' %}on{% endif %}"
+         href="/school-admin/classes?token={{ quiz_token }}">Classes</a>
+      <a class="nav-link {% if active_page == 'school_admin_teachers' %}on{% endif %}"
+         href="/school-admin/teachers?token={{ quiz_token }}">Teachers</a>
+      <a class="nav-link {% if active_page == 'school_admin_students' %}on{% endif %}"
+         href="/school-admin/students?token={{ quiz_token }}">Students</a>
+      <a class="nav-link {% if active_page == 'school_admin_analytics' %}on{% endif %}"
+         href="/school-admin/analytics?token={{ quiz_token }}">Analytics</a>
+      <a class="nav-link" href="/school-admin/activity?token={{ quiz_token }}">Activity</a>
 
-        {% if is_instructor %}
-        <div class="nav-section">Teach</div>
-        <ul class="nav-list">
-          <li>
-            <a class="nav-link {% if active_page == 'teacher_content' %}active{% endif %}" href="/teacher/content?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">↑</span> Upload content
-            </a>
-          </li>
-          <li>
-            <a class="nav-link {% if active_page == 'teacher_manuals' %}active{% endif %}" href="/teacher/manuals?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">☰</span> Manual versions
-            </a>
-          </li>
-          <li>
-            <a class="nav-link {% if active_page == 'instructor_overview' %}active{% endif %}" href="/teacher/attempts?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">▦</span> Class results
-            </a>
-          </li>
-        </ul>
-        {% endif %}
-
-        {% if is_school_admin %}
-        <div class="nav-section">School</div>
-        <ul class="nav-list">
-          <li>
-            <a class="nav-link {% if active_page == 'school_admin_teachers' %}active{% endif %}" href="/school-admin/teachers?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">▣</span> Teachers
-            </a>
-          </li>
-          <li>
-            <a class="nav-link {% if active_page == 'school_admin_classes' %}active{% endif %}" href="/school-admin/classes?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">▤</span> Classes
-            </a>
-          </li>
-          <li>
-            <a class="nav-link {% if active_page == 'school_admin_students' %}active{% endif %}" href="/school-admin/students?token={{ quiz_token }}">
-              <span class="nav-ico" aria-hidden="true">☰</span> Students
-            </a>
-          </li>
-        </ul>
-        {% endif %}
-      </nav>
-
-      <div class="sidebar-foot">
-        <div class="user-who">
-          <div class="user-avatar" aria-hidden="true">{{ avatar_initials | default("EV") }}</div>
-          <div>
-            <div class="user-name">{{ learner_name | default("Learner") }}</div>
-            <div class="user-role">{{ user_role | default("Student") }}</div>
-          </div>
+      {% else %}
+      {# ── TEACHER/INSTRUCTOR NAVIGATION ── #}
+      <a class="nav-link {% if active_page == 'launch_hub' %}on{% endif %}"
+         href="/launch-hub?token={{ quiz_token }}">Home</a>
+      <a class="nav-link {% if active_page == 'instructor_overview' %}on{% endif %}"
+         href="/teacher/attempts?token={{ quiz_token }}">Class results</a>
+      <div class="nav-dd {% if active_page in ['teacher_content','lessons','teacher_ai_author','teacher_manuals'] %}active{% endif %}">
+        <button class="nav-dd-btn" type="button" aria-expanded="false">
+          Content <span class="caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="nav-dd-panel" role="menu">
+          <a role="menuitem" href="/lessons?token={{ quiz_token }}">Preview lessons</a>
+          <a role="menuitem" href="/teacher/content?token={{ quiz_token }}">Manage content</a>
+          <a role="menuitem" class="{% if active_page == 'teacher_manuals' %}on{% endif %}" href="/teacher/manuals?token={{ quiz_token }}">eBooks &amp; Manuals</a>
+          <a role="menuitem" href="/teacher/dct?token={{ quiz_token }}">Micro-learning planner</a>
+          <a role="menuitem" href="/teacher/ai/author?token={{ quiz_token }}">AI authoring</a>
+          <a role="menuitem" class="{% if active_page == 'teacher_coach_shortcuts' %}on{% endif %}"
+             href="/teacher/coach/shortcuts?token={{ quiz_token }}">Ask Vidura shortcuts</a>
+          <a role="menuitem" class="{% if active_page == 'teacher_coach_insights' %}on{% endif %}"
+             href="/teacher/coach/insights?token={{ quiz_token }}">Ask Vidura insights</a>
         </div>
-        <a class="btn-back-moodle sidebar-back" href="{{ moodle_return_href }}" target="_top" rel="noopener">← Back to Moodle</a>
       </div>
-    </aside>
+      <a class="nav-link {% if active_page == 'teacher_analytics' %}on{% endif %}"
+         href="/teacher/analytics?token={{ quiz_token }}">Analytics</a>
+      <a class="nav-link" href="/teacher/activity?token={{ quiz_token }}">Activity</a>
+      {% endif %}
 
-    <div class="content">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="mobile-toggle" id="menu-toggle" type="button" aria-label="Menu">☰</button>
-          <div>
-            <h1 class="page-title">{{ page_title | default("EdVidura") }}</h1>
-            {% if page_subtitle %}<p class="page-subtitle">{{ page_subtitle }}</p>{% endif %}
-          </div>
-        </div>
-        <div class="topbar-right">
-          <a class="btn-back-moodle" href="{{ moodle_return_href }}" target="_top" rel="noopener">← Back to Moodle</a>
-        </div>
-      </header>
-      <main class="main">
-        {% block content %}{% endblock %}
-      </main>
+    </nav>
+
+    {# Right-side extras #}
+    <div class="nav-right">
+      {# Role chip #}
+      <span class="chip chip-dark">
+        {% if is_school_admin %}Admin{% elif is_instructor %}Teacher{% else %}Student{% endif %}
+      </span>
+      {# Back to Moodle #}
+      {% if lms_return_href or moodle_return_href %}
+      <a href="{{ lms_return_href or moodle_return_href }}"
+         target="_top" rel="noopener"
+         class="btn btn-glass" style="padding:6px var(--sp-sm);font-size:13px"
+         title="Back to {{ lms_name | default('Moodle') }}">
+        <span class="material-symbols-outlined" style="font-size:16px">arrow_back</span>
+        <span class="nav-lms-label">{{ lms_name | default("Moodle") }}</span>
+      </a>
+      {% endif %}
     </div>
+
+    {# Burger for mobile — after links so desktop order stays brand | menu | actions #}
+    <button class="nav-burger" id="nav-burger" type="button"
+            aria-label="Open menu" aria-expanded="false" aria-controls="nav-menu">
+      <span class="material-symbols-outlined">menu</span>
+    </button>
+  </header>
+
+  {# ── Launch context strip ── #}
+  {% if quiz_token %}
+  <div class="launch-strip">
+    <span class="launch-strip__live" aria-hidden="true"></span>
+    <span>LTI 1.3</span>
+    <span>·</span>
+    <span>Tenant <span>{{ tenant_name | default("—") }}</span></span>
+    <span>·</span>
+    <span>Role <span>{% if is_school_admin %}Admin{% elif is_instructor %}Instructor{% else %}Student{% endif %}</span></span>
+    {% if context_heading %}
+    <span>·</span>
+    <span><span>{{ context_heading }}</span></span>
+    {% endif %}
+    {% if ags_enabled %}<span>· AGS ✓</span>{% endif %}
   </div>
-  <script>
-    document.getElementById('menu-toggle')?.addEventListener('click', function () {
-      document.getElementById('sidebar')?.classList.toggle('open');
+  {% endif %}
+
+  {# ══════════════════ MAIN CONTENT ══════════════════ #}
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  {# ══════════════════ FOOTER ══════════════════ #}
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div style="display:flex;align-items:center;gap:var(--sp-md)">
+        <span style="display:flex;align-items:center;gap:6px">
+          <span class="gem gem-primary"></span>
+          {{ tenant_name | default("EdVidura") }} · Active
+        </span>
+        <span class="label-caps" style="opacity:.55">EdVidura LTI 1.3</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:var(--sp-lg)">
+        <a href="{{ lms_return_href or moodle_return_href }}" target="_top" rel="noopener"
+           style="color:var(--primary);text-decoration:none;font-size:13px">
+          ← Back to {{ lms_name | default("Moodle") }}
+        </a>
+      </div>
+    </div>
+  </footer>
+</div>
+
+{% include "_ask_vidura_drawer.html" %}
+
+{# ── Dropdown & burger JS ── #}
+<script>
+(function(){
+  // Dropdowns — ignore clicks while the mobile drawer is open except on the button
+  document.querySelectorAll('.nav-dd-btn').forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var expanded = this.getAttribute('aria-expanded') === 'true';
+      document.querySelectorAll('.nav-dd-btn').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
+      this.setAttribute('aria-expanded', expanded ? 'false' : 'true');
     });
-  </script>
+  });
+  document.addEventListener('click', function(e){
+    if(e.target.closest && e.target.closest('.nav-menu.open')) return;
+    document.querySelectorAll('.nav-dd-btn').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
+  });
+
+  // Burger
+  var burger = document.getElementById('nav-burger');
+  var menu   = document.getElementById('nav-menu');
+  function setMenuOpen(open){
+    if(!menu || !burger) return;
+    menu.classList.toggle('open', !!open);
+    document.body.classList.toggle('nav-open', !!open);
+    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    var icon = burger.querySelector('.material-symbols-outlined');
+    if(icon) icon.textContent = open ? 'close' : 'menu';
+  }
+  if(burger && menu){
+    burger.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      setMenuOpen(!menu.classList.contains('open'));
+    });
+    menu.querySelectorAll('a').forEach(function(a){
+      a.addEventListener('click', function(){ setMenuOpen(false); });
+    });
+    window.addEventListener('resize', function(){
+      if(window.innerWidth > 768) setMenuOpen(false);
+    });
+  }
+
+  // Incident button
+  document.querySelectorAll('.nav-incident-btn, #incident-btn-help').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var msg = prompt('Describe the problem (optional):','');
+      fetch('/incident', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({note: msg || '', token: '{{ quiz_token }}'})
+      }).then(function(){ alert('Reported. Thank you!'); }).catch(function(){});
+    });
+  });
+})();
+</script>
+
+{% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Strip fillers, format equations (e.g. '2x + 5 = 15'), and apply course glossary.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/voice/cleanup"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "transcript": "",
+      "language": "en-IN",
+      "course_id": "RHS-C08",
+      "mode": "smart"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

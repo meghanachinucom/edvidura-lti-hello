@@ -1,0 +1,3 @@
+$kind: collection
+description: Implemented App API operations for **11 — File and Media**. All requests use the `{ok,data,error}` envelope unless noted.
+order: 11000

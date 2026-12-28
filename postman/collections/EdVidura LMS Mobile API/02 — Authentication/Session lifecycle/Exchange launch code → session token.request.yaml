@@ -1,0 +1,46 @@
+$kind: http-request
+description: |-
+  Redeem a one-time launch `code` (from LTI redirect or demo-launch Location) for `{ ok, data: { token, tenant_id, subject, is_instructor, ... } }`.
+
+  **There is no password login, registration, refresh token, or forgot-password API on `/api/v1/app`.** Mobile clients receive a token after Moodle LTI (or demo) launch.
+url: "{{base_url}}/api/v1/auth/exchange"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "{{exchange_code}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('Exchange returns envelope', function () {
+        pm.expect(pm.response.code).to.eql(200);
+        const body = pm.response.json();
+        pm.expect(body.ok).to.eql(true);
+        pm.expect(body.data.token).to.be.a('string').and.not.empty;
+      });
+      const body = pm.response.json() || {};
+      const data = body.data || {};
+      if (data.token) {
+        ['access_token', 'bearerToken'].forEach(function (k) {
+          pm.collectionVariables.set(k, data.token);
+          pm.environment.set(k, data.token);
+        });
+      }
+      if (data.tenant_id) {
+        pm.collectionVariables.set('tenant_id', data.tenant_id);
+        pm.environment.set('tenant_id', data.tenant_id);
+      }
+      if (data.subject) {
+        pm.collectionVariables.set('user_id', data.subject);
+        pm.environment.set('user_id', data.subject);
+      }
+    language: text/javascript
+order: 1000

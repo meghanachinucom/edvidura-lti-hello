@@ -1,0 +1,5538 @@
+{
+  "summary": {
+    "total_routes": 430,
+    "api_v1_app": 137,
+    "api_v1_app_fe_hit": 119,
+    "api_v1_app_fe_miss": 18,
+    "api_v1_app_test_hit": 97,
+    "openapi_app_paths": 125,
+    "fe_literal_paths": 150,
+    "duplicate_method_path": 0,
+    "legacy_non_api_routes": 185,
+    "fe_miss_by_prefix": {
+      "api/v1/app/files": 4,
+      "api/v1/app/practice-journey": 4,
+      "api/v1/app/voice": 3,
+      "api/v1/app/xr": 3,
+      "api/v1/app/deep-link": 1,
+      "api/v1/app/labs": 1,
+      "api/v1/app/sme": 1,
+      "api/v1/app/studio": 1
+    }
+  },
+  "fe_paths": [
+    "/api/v1/adaptive/student-route/{id}",
+    "/api/v1/agents/evaluate",
+    "/api/v1/agents/status",
+    "/api/v1/app/ai/author",
+    "/api/v1/app/ai/hint",
+    "/api/v1/app/ai/remediation",
+    "/api/v1/app/ai/simplify",
+    "/api/v1/app/airgap-pack",
+    "/api/v1/app/analytics",
+    "/api/v1/app/assignments",
+    "/api/v1/app/attempts",
+    "/api/v1/app/audit-pro",
+    "/api/v1/app/cat",
+    "/api/v1/app/cat/bank",
+    "/api/v1/app/cat/map",
+    "/api/v1/app/cat/proposals/prop-1/approve",
+    "/api/v1/app/cat/proposals/prop-2/reject",
+    "/api/v1/app/cat/proposals/{id}/{id}",
+    "/api/v1/app/classes",
+    "/api/v1/app/coach",
+    "/api/v1/app/coach/shortcuts",
+    "/api/v1/app/curriculum/coverage",
+    "/api/v1/app/dct/plans",
+    "/api/v1/app/dct/plans/{id}",
+    "/api/v1/app/deep-link/preview",
+    "/api/v1/app/document-search",
+    "/api/v1/app/flashcards",
+    "/api/v1/app/grades",
+    "/api/v1/app/groups",
+    "/api/v1/app/groups/assign",
+    "/api/v1/app/health",
+    "/api/v1/app/home",
+    "/api/v1/app/institution",
+    "/api/v1/app/iq-review",
+    "/api/v1/app/labs/packs/pack-101/publish",
+    "/api/v1/app/labs/propose",
+    "/api/v1/app/learner/passport",
+    "/api/v1/app/lessons",
+    "/api/v1/app/lessons/${editingLesson",
+    "/api/v1/app/lessons/${l",
+    "/api/v1/app/lessons/${lesson",
+    "/api/v1/app/lessons/les-new-1",
+    "/api/v1/app/lessons/les-transformer",
+    "/api/v1/app/lessons/les-transformer/complete",
+    "/api/v1/app/lessons/{id}",
+    "/api/v1/app/manuals",
+    "/api/v1/app/manuals/${book",
+    "/api/v1/app/manuals/${encodeURIComponent",
+    "/api/v1/app/manuals/${r",
+    "/api/v1/app/manuals/man-1",
+    "/api/v1/app/manuals/man-1/bookmarks",
+    "/api/v1/app/manuals/man-1/bookmarks/${created",
+    "/api/v1/app/manuals/man-1/classes",
+    "/api/v1/app/manuals/man-1/events",
+    "/api/v1/app/manuals/man-1/progress",
+    "/api/v1/app/manuals/{id}",
+    "/api/v1/app/manuals/{id}/beats",
+    "/api/v1/app/manuals/{id}/beats/${currentBeat",
+    "/api/v1/app/micro",
+    "/api/v1/app/micro/viewed",
+    "/api/v1/app/plan",
+    "/api/v1/app/ple/difference-plan",
+    "/api/v1/app/practice-journey/decide",
+    "/api/v1/app/practice-journey/evidence",
+    "/api/v1/app/practice-journey/learner",
+    "/api/v1/app/practice-journey/prerequisites",
+    "/api/v1/app/practice-journey/submit",
+    "/api/v1/app/pravachanas",
+    "/api/v1/app/pravachanas/ep-1/notes",
+    "/api/v1/app/pravachanas/ep-1/progress",
+    "/api/v1/app/pravachanas/stats",
+    "/api/v1/app/pravachanas/{id}/notes",
+    "/api/v1/app/pravachanas/{id}/progress",
+    "/api/v1/app/progress",
+    "/api/v1/app/quiz",
+    "/api/v1/app/quiz/bank/generate",
+    "/api/v1/app/quiz/bank/review",
+    "/api/v1/app/quiz/essay-grade",
+    "/api/v1/app/quiz/export",
+    "/api/v1/app/quiz/policy",
+    "/api/v1/app/quiz/questions",
+    "/api/v1/app/quiz/questions/q-new-1",
+    "/api/v1/app/quiz/submit",
+    "/api/v1/app/roster/nrps/sync",
+    "/api/v1/app/school-admin/overview",
+    "/api/v1/app/session",
+    "/api/v1/app/skills-passport",
+    "/api/v1/app/slow",
+    "/api/v1/app/students",
+    "/api/v1/app/studio/chapters/${chapter",
+    "/api/v1/app/studio/chapters/from-pdf",
+    "/api/v1/app/teacher/dashboard",
+    "/api/v1/app/teachers",
+    "/api/v1/app/tutor/diagnostic",
+    "/api/v1/app/tutor/reviews-due",
+    "/api/v1/app/tutor/skill-tree",
+    "/api/v1/app/tutor/turn",
+    "/api/v1/app/ui-registry",
+    "/api/v1/app/voice/cleanup",
+    "/api/v1/app/voice/edit-selection",
+    "/api/v1/app/workforce/apprenticeship",
+    "/api/v1/app/workforce/continuity",
+    "/api/v1/app/workforce/sim-to-real",
+    "/api/v1/app/xr/ar",
+    "/api/v1/app/xr/labs",
+    "/api/v1/app/xr/overview",
+    "/api/v1/app/xr/store",
+    "/api/v1/auth/demo-launch",
+    "/api/v1/auth/exchange",
+    "/api/v1/auth/logout",
+    "/api/v1/blocks",
+    "/api/v1/blocks/catalog",
+    "/api/v1/blueprints/sync",
+    "/api/v1/blueprints/{id}/status",
+    "/api/v1/coach/mint-quiz",
+    "/api/v1/coach/submit-minted-quiz",
+    "/api/v1/coach/synthesize-notes",
+    "/api/v1/coach/topic/{id}/ask",
+    "/api/v1/coach/topic/{id}/init",
+    "/api/v1/compliance/expiring",
+    "/api/v1/compliance/re-enroll",
+    "/api/v1/credentials/mint",
+    "/api/v1/credentials/verify/{id}",
+    "/api/v1/credits/calculate",
+    "/api/v1/credits/ledger/{id}",
+    "/api/v1/events/ingest",
+    "/api/v1/events/stream",
+    "/api/v1/grader/annotations",
+    "/api/v1/grader/publish-grades",
+    "/api/v1/i18n/translate",
+    "/api/v1/ld/graph",
+    "/api/v1/ops/login",
+    "/api/v1/ops/overview",
+    "/api/v1/ops/retry-lrs",
+    "/api/v1/peer-review/assign",
+    "/api/v1/peer-review/submit-grade",
+    "/api/v1/proctoring/incident",
+    "/api/v1/quiz/algorithmic/evaluate",
+    "/api/v1/quiz/algorithmic/mint",
+    "/api/v1/skills/benchmark/profile/{id}",
+    "/api/v1/skills/benchmark/start",
+    "/api/v1/sync/pull",
+    "/api/v1/sync/push",
+    "/api/v1/video/telemetry",
+    "/api/v1/video/{id}/cues",
+    "/api/v1/workforce/apprenticeship/generate-filing",
+    "/api/v1/workforce/apprenticeship/status",
+    "/api/v1/workforce/transfer-report",
+    "/lti/deep-link",
+    "/lti/register"
+  ],
+  "app_routes": [
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/author",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_author",
+      "name": "app_ai_author",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/hint",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_hint",
+      "name": "app_ai_hint",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/remediation",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_remediation",
+      "name": "app_ai_remediation",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/simplify",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_simplify",
+      "name": "app_ai_simplify",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/airgap-pack",
+      "module": "app.api.app_client.routes",
+      "function": "app_airgap_pack",
+      "name": "app_airgap_pack",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/analytics",
+      "module": "app.api.app_client.routes",
+      "function": "app_analytics",
+      "name": "app_analytics",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/assignments",
+      "module": "app.api.app_client.routes",
+      "function": "app_assignments",
+      "name": "app_assignments",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/attempts",
+      "module": "app.api.app_client.routes",
+      "function": "app_attempts",
+      "name": "app_attempts",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/audit-pro",
+      "module": "app.api.app_client.routes",
+      "function": "app_audit_pro",
+      "name": "app_audit_pro",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/audit-pro/attempts/{attempt_id}/verify",
+      "module": "app.api.app_client.routes",
+      "function": "app_audit_pro_verify",
+      "name": "app_audit_pro_verify",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/cat",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_overview",
+      "name": "app_cat_overview",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/bank",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_bank",
+      "name": "app_cat_bank",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/map",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_map",
+      "name": "app_cat_map",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/proposals/{proposal_id}/approve",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_approve",
+      "name": "app_cat_approve",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/proposals/{proposal_id}/reject",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_reject",
+      "name": "app_cat_reject",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/classes",
+      "module": "app.api.app_client.routes",
+      "function": "app_classes",
+      "name": "app_classes",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/classes",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_class_create",
+      "name": "app_teacher_class_create",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/classes/{class_id}",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_class_detail",
+      "name": "app_teacher_class_detail",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/coach",
+      "module": "app.api.app_client.routes",
+      "function": "app_coach",
+      "name": "app_coach",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/coach/shortcuts",
+      "module": "app.api.app_client.routes",
+      "function": "app_coach_shortcuts_list",
+      "name": "app_coach_shortcuts_list",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/coach/shortcuts",
+      "module": "app.api.app_client.routes",
+      "function": "app_coach_shortcuts_replace",
+      "name": "app_coach_shortcuts_replace",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/curriculum/coverage",
+      "module": "app.modules.learning_graph.routes",
+      "function": "get_curriculum_coverage",
+      "name": "get_curriculum_coverage",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/dct/plans",
+      "module": "app.api.app_client.routes",
+      "function": "app_dct_plans_list",
+      "name": "app_dct_plans_list",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/dct/plans",
+      "module": "app.api.app_client.routes",
+      "function": "app_dct_plan_create",
+      "name": "app_dct_plan_create",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/dct/plans/{plan_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_dct_plan_delete",
+      "name": "app_dct_plan_delete",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/deep-link/items",
+      "module": "app.deep_link_routes",
+      "function": "deep_link_items_api",
+      "name": "deep_link_items_api",
+      "fe": false,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/deep-link/preview",
+      "module": "app.deep_link_routes",
+      "function": "deep_link_preview_api",
+      "name": "deep_link_preview_api",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/document-search",
+      "module": "app.api.app_client.routes",
+      "function": "app_document_search",
+      "name": "app_document_search",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/files",
+      "module": "app.api.app_client.routes",
+      "function": "app_put_file",
+      "name": "app_put_file",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/files/{file_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_fetch_json",
+      "name": "app_fetch_json",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/files/{file_id}/meta",
+      "module": "app.api.app_client.routes",
+      "function": "app_file_meta",
+      "name": "app_file_meta",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/files/{file_id}/stream",
+      "module": "app.api.app_client.routes",
+      "function": "app_stream_file",
+      "name": "app_stream_file",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/flashcards",
+      "module": "app.api.app_client.routes",
+      "function": "app_flashcards",
+      "name": "app_flashcards",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/grades",
+      "module": "app.api.app_client.routes",
+      "function": "app_inbound_grade",
+      "name": "app_inbound_grade",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/groups",
+      "module": "app.api.app_client.routes",
+      "function": "app_groups",
+      "name": "app_groups",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/groups",
+      "module": "app.api.app_client.routes",
+      "function": "app_groups_create",
+      "name": "app_groups_create",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/groups/assign",
+      "module": "app.api.app_client.routes",
+      "function": "app_groups_assign",
+      "name": "app_groups_assign",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/health",
+      "module": "app.api.app_client.routes",
+      "function": "app_health",
+      "name": "app_health",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/home",
+      "module": "app.api.app_client.routes",
+      "function": "app_home",
+      "name": "app_home",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/institution",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_institution_get",
+      "name": "app_institution_get",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/institution",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_institution_update",
+      "name": "app_institution_update",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/iq-review",
+      "module": "app.api.app_client.routes",
+      "function": "app_iq_review",
+      "name": "app_iq_review",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/labs/packs",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_list",
+      "name": "app_labs_list",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/labs/packs",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_save",
+      "name": "app_labs_save",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/labs/packs/by-chapter",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_by_chapter",
+      "name": "app_labs_by_chapter",
+      "fe": false,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/labs/packs/{pack_id}/publish",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_publish",
+      "name": "app_labs_publish",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/labs/propose",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_propose",
+      "name": "app_labs_propose",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/learner/passport",
+      "module": "app.modules.learning_graph.routes",
+      "function": "get_skill_passport",
+      "name": "get_skill_passport",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/lessons",
+      "module": "app.api.app_client.routes",
+      "function": "app_lessons",
+      "name": "app_lessons",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_create",
+      "name": "app_teacher_lesson_create",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/lessons/{lesson_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_delete",
+      "name": "app_teacher_lesson_delete",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/lessons/{lesson_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_lesson_read",
+      "name": "app_lesson_read",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/lessons/{lesson_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_update",
+      "name": "app_teacher_lesson_update",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons/{lesson_id}/complete",
+      "module": "app.api.app_client.routes",
+      "function": "app_lesson_complete",
+      "name": "app_lesson_complete",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons/{lesson_id}/reorder",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_reorder",
+      "name": "app_teacher_lesson_reorder",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons/{lesson_id}/status",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_set_status",
+      "name": "app_teacher_lesson_set_status",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals",
+      "module": "app.api.app_client.routes",
+      "function": "app_manuals",
+      "name": "app_manuals",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_read",
+      "name": "app_manual_read",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/beats",
+      "module": "app.modules.interactive_books.routes",
+      "function": "get_beats",
+      "name": "get_beats",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/beats/{beat_id}/check",
+      "module": "app.modules.interactive_books.routes",
+      "function": "grade_beat",
+      "name": "grade_beat",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/bookmarks",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_list_bookmarks",
+      "name": "app_manual_list_bookmarks",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/bookmarks",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_create_bookmark",
+      "name": "app_manual_create_bookmark",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/manuals/{manual_id}/bookmarks/{bookmark_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_delete_bookmark",
+      "name": "app_manual_delete_bookmark",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/classes",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_manual_classes_get",
+      "name": "app_teacher_manual_classes_get",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/classes",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_manual_classes_set",
+      "name": "app_teacher_manual_classes_set",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/compile-beats",
+      "module": "app.modules.interactive_books.routes",
+      "function": "compile_beats",
+      "name": "compile_beats",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/discussions",
+      "module": "app.api.app_client.routes",
+      "function": "app_discuss_list",
+      "name": "app_discuss_list",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/discussions",
+      "module": "app.api.app_client.routes",
+      "function": "app_discuss_post",
+      "name": "app_discuss_post",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/events",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_event",
+      "name": "app_manual_event",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/export/epub",
+      "module": "app.modules.interactive_books.routes",
+      "function": "export_epub",
+      "name": "export_epub",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/export/scorm",
+      "module": "app.modules.interactive_books.routes",
+      "function": "export_scorm",
+      "name": "export_scorm",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/page-time",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_page_time",
+      "name": "app_manual_page_time",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_get_progress",
+      "name": "app_manual_get_progress",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_save_progress",
+      "name": "app_manual_save_progress",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/micro",
+      "module": "app.api.app_client.routes",
+      "function": "app_micro",
+      "name": "app_micro",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/micro/viewed",
+      "module": "app.api.app_client.routes",
+      "function": "app_micro_viewed",
+      "name": "app_micro_viewed",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/plan",
+      "module": "app.api.app_client.routes",
+      "function": "app_plan",
+      "name": "app_plan",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/ple/difference-plan",
+      "module": "app.modules.learning_graph.routes",
+      "function": "get_difference_training_plan",
+      "name": "get_difference_training_plan",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/practice-journey/decide",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_decide",
+      "name": "app_practice_journey_decide",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/evidence",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_evidence",
+      "name": "app_practice_journey_evidence",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/journey",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_journey",
+      "name": "app_practice_journey_journey",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/learner",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_learner",
+      "name": "app_practice_journey_learner",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/practice-journey/prerequisites",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_prereq",
+      "name": "app_practice_journey_prereq",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/queue",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_queue",
+      "name": "app_practice_journey_queue",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/readiness",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_readiness",
+      "name": "app_practice_journey_readiness",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/practice-journey/submit",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_submit",
+      "name": "app_practice_journey_submit",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/tasks",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_tasks",
+      "name": "app_practice_journey_tasks",
+      "fe": false,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachanas",
+      "name": "app_pravachanas",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas/stats",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_stats",
+      "name": "app_pravachana_stats",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas/{episode_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_read",
+      "name": "app_pravachana_read",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas/{episode_id}/notes",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_notes",
+      "name": "app_pravachana_notes",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/pravachanas/{episode_id}/notes",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_note_add",
+      "name": "app_pravachana_note_add",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/pravachanas/{episode_id}/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_progress",
+      "name": "app_pravachana_progress",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_progress",
+      "name": "app_progress",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/quiz",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz",
+      "name": "app_quiz",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/quiz/bank",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_bank",
+      "name": "app_quiz_bank",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/bank/generate",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_bank_generate",
+      "name": "app_quiz_bank_generate",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/bank/review",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_bank_review",
+      "name": "app_quiz_bank_review",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/essay-grade",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_essay_grade",
+      "name": "app_quiz_essay_grade",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/quiz/export",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_export",
+      "name": "app_quiz_export",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/policy",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_policy",
+      "name": "app_quiz_policy",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/questions",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_question_create",
+      "name": "app_teacher_question_create",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/quiz/questions/{question_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_question_delete",
+      "name": "app_teacher_question_delete",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/submit",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_submit",
+      "name": "app_quiz_submit",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/roster/nrps",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_roster_nrps_get",
+      "name": "app_roster_nrps_get",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/roster/nrps/sync",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_roster_nrps_sync",
+      "name": "app_roster_nrps_sync",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/school-admin/overview",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_school_admin_overview",
+      "name": "app_school_admin_overview",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/session",
+      "module": "app.api.app_client.routes",
+      "function": "app_session",
+      "name": "app_session",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/skills-passport",
+      "module": "app.api.app_client.routes",
+      "function": "app_skills_passport",
+      "name": "app_skills_passport",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/sme/link-competency",
+      "module": "app.modules.learning_graph.routes",
+      "function": "link_sme_competency",
+      "name": "link_sme_competency",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/students",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_students_list",
+      "name": "app_students_list",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/studio/chapters/from-pdf",
+      "module": "app.papermorph_routes",
+      "function": "create_chapter_from_pdf",
+      "name": "create_chapter_from_pdf",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/studio/chapters/{slug}",
+      "module": "app.papermorph_routes",
+      "function": "read_chapter",
+      "name": "read_chapter",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/studio/chapters/{slug}/video",
+      "module": "app.papermorph_routes",
+      "function": "create_video",
+      "name": "create_video",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/teacher/dashboard",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_dashboard",
+      "name": "app_teacher_dashboard",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/teachers",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teachers_list",
+      "name": "app_teachers_list",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/teachers",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_create",
+      "name": "app_teacher_create",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/tutor/diagnostic",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "run_diagnostic",
+      "name": "run_diagnostic",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/tutor/reviews-due",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "get_reviews_due",
+      "name": "get_reviews_due",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/tutor/skill-tree",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "get_skill_tree",
+      "name": "get_skill_tree",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/tutor/turn",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "tutor_turn",
+      "name": "tutor_turn",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/ui-registry",
+      "module": "app.api.app_client.routes",
+      "function": "app_ui_registry",
+      "name": "app_ui_registry",
+      "fe": true,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/voice/cleanup",
+      "module": "app.modules.voice_studio.routes",
+      "function": "cleanup_voice",
+      "name": "cleanup_voice",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/voice/edit-selection",
+      "module": "app.modules.voice_studio.routes",
+      "function": "edit_selection",
+      "name": "edit_selection",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/voice/languages",
+      "module": "app.modules.voice_studio.routes",
+      "function": "list_languages",
+      "name": "list_languages",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/voice/preferences",
+      "module": "app.modules.voice_studio.routes",
+      "function": "get_preferences",
+      "name": "get_preferences",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/voice/preferences",
+      "module": "app.modules.voice_studio.routes",
+      "function": "update_preferences",
+      "name": "update_preferences",
+      "fe": false,
+      "test": false,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/workforce/apprenticeship",
+      "module": "app.api.app_client.routes",
+      "function": "app_apprenticeship",
+      "name": "app_apprenticeship",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/workforce/continuity",
+      "module": "app.api.app_client.routes",
+      "function": "app_continuity",
+      "name": "app_continuity",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/workforce/sim-to-real",
+      "module": "app.api.app_client.routes",
+      "function": "app_sim_to_real",
+      "name": "app_sim_to_real",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/ar",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_ar",
+      "name": "app_xr_ar",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/assets",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_assets",
+      "name": "app_xr_assets",
+      "fe": false,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/configurator",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_configurator",
+      "name": "app_xr_configurator",
+      "fe": false,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/labs",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_labs",
+      "name": "app_xr_labs",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/overview",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_overview",
+      "name": "app_xr_overview",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/store",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_store",
+      "name": "app_xr_store",
+      "fe": true,
+      "test": true,
+      "oa": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/vr-maintainer",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_vr_maintainer",
+      "name": "app_xr_vr_maintainer",
+      "fe": false,
+      "test": true,
+      "oa": true
+    }
+  ],
+  "fe_miss_details": {
+    "api/v1/app/files": [
+      "POST /api/v1/app/files  fe=0 test=0 oa=1  app.api.app_client.routes.app_put_file",
+      "GET /api/v1/app/files/{file_id}  fe=0 test=0 oa=1  app.api.app_client.routes.app_fetch_json",
+      "GET /api/v1/app/files/{file_id}/meta  fe=0 test=0 oa=1  app.api.app_client.routes.app_file_meta",
+      "GET /api/v1/app/files/{file_id}/stream  fe=0 test=0 oa=1  app.api.app_client.routes.app_stream_file"
+    ],
+    "api/v1/app/practice-journey": [
+      "GET /api/v1/app/practice-journey/journey  fe=0 test=0 oa=1  app.api.app_client.routes_practice_journey.app_practice_journey_journey",
+      "GET /api/v1/app/practice-journey/queue  fe=0 test=0 oa=1  app.api.app_client.routes_practice_journey.app_practice_journey_queue",
+      "GET /api/v1/app/practice-journey/readiness  fe=0 test=0 oa=1  app.api.app_client.routes_practice_journey.app_practice_journey_readiness",
+      "GET /api/v1/app/practice-journey/tasks  fe=0 test=1 oa=1  app.api.app_client.routes_practice_journey.app_practice_journey_tasks"
+    ],
+    "api/v1/app/voice": [
+      "GET /api/v1/app/voice/languages  fe=0 test=0 oa=1  app.modules.voice_studio.routes.list_languages",
+      "GET /api/v1/app/voice/preferences  fe=0 test=0 oa=1  app.modules.voice_studio.routes.get_preferences",
+      "PUT /api/v1/app/voice/preferences  fe=0 test=0 oa=1  app.modules.voice_studio.routes.update_preferences"
+    ],
+    "api/v1/app/xr": [
+      "GET /api/v1/app/xr/assets  fe=0 test=1 oa=1  app.api.app_client.routes.app_xr_assets",
+      "GET /api/v1/app/xr/configurator  fe=0 test=1 oa=1  app.api.app_client.routes.app_xr_configurator",
+      "GET /api/v1/app/xr/vr-maintainer  fe=0 test=1 oa=1  app.api.app_client.routes.app_xr_vr_maintainer"
+    ],
+    "api/v1/app/deep-link": [
+      "GET /api/v1/app/deep-link/items  fe=0 test=1 oa=1  app.deep_link_routes.deep_link_items_api"
+    ],
+    "api/v1/app/labs": [
+      "GET /api/v1/app/labs/packs/by-chapter  fe=0 test=1 oa=1  app.api.app_client.routes.app_labs_by_chapter"
+    ],
+    "api/v1/app/sme": [
+      "POST /api/v1/app/sme/link-competency  fe=0 test=0 oa=1  app.modules.learning_graph.routes.link_sme_competency"
+    ],
+    "api/v1/app/studio": [
+      "POST /api/v1/app/studio/chapters/{slug}/video  fe=0 test=0 oa=1  app.papermorph_routes.create_video"
+    ]
+  },
+  "duplicates": {},
+  "legacy_sample": [
+    "GET /  app.main.home",
+    "GET /.well-known/jwks.json  app.main.jwks",
+    "GET /active-quizzes  app.shell_routes.active_quizzes",
+    "GET /admin/blocks  app.api.admin_tenants.list_sellable_blocks",
+    "GET /admin/lti-platforms  app.api.admin_tenants.list_all_lti_platforms",
+    "GET /admin/tenants  app.api.admin_tenants.list_tenants",
+    "POST /admin/tenants  app.api.admin_tenants.create_tenant",
+    "PATCH /admin/tenants/{tenant_id}/blocks  app.api.admin_tenants.update_tenant_blocks",
+    "GET /admin/tenants/{tenant_id}/lti-platforms  app.api.admin_tenants.list_lti_platforms",
+    "POST /admin/tenants/{tenant_id}/lti-platforms  app.api.admin_tenants.create_lti_platform",
+    "PATCH /admin/tenants/{tenant_id}/name  app.api.admin_tenants.update_tenant_name",
+    "PATCH /admin/tenants/{tenant_id}/segment  app.api.admin_tenants.update_tenant_segment",
+    "GET /auth/callback  app.auth_routes.auth_callback",
+    "GET /auth/login  app.auth_routes.auth_login",
+    "GET /auth/logout  app.auth_routes.auth_logout",
+    "GET /auth/me  app.auth_routes.auth_me",
+    "GET /auth/status  app.auth_routes.auth_status",
+    "GET /demo  app.main.public_classroom_demo",
+    "GET /dev/client-launch  app.dev_routes.client_launch",
+    "POST /dev/outbox/drain/{tenant_id}  app.main.outbox_drain",
+    "GET /dev/outbox/pending/{tenant_id}  app.main.outbox_pending",
+    "GET /dev/tenancy/cross-check  app.main.tenancy_cross_check",
+    "GET /dev/tenancy/launches/{tenant_slug}  app.main.list_launches",
+    "POST /dev/xapi/retry-lrs/{tenant_id}  app.main.xapi_retry_lrs",
+    "GET /dev/xapi/statements/{tenant_id}  app.main.xapi_statements",
+    "GET /docs  fastapi.applications.swagger_ui_html",
+    "GET /docs/oauth2-redirect  fastapi.applications.swagger_ui_redirect",
+    "GET /favicon.ico  app.main.favicon",
+    "GET /favicon.svg  app.main.favicon_svg",
+    "GET /health  app.main.health",
+    "POST /incident  app.shell_routes.report_incident",
+    "GET /institution-detail  app.shell_routes.institution_detail",
+    "GET /institutions  app.shell_routes.institutions_shell",
+    "GET /internal/status  app.sales_routes.internal_status_timeframe",
+    "GET /launch-hub  app.shell_routes.launch_hub",
+    "GET /learn/activity  app.shell_routes.learner_activity",
+    "POST /learn/ai/hint  app.shell_routes.learner_ai_hint",
+    "GET /learn/analytics  app.shell_routes.learner_analytics",
+    "GET /learn/coach  app.shell_routes.learner_coach_get",
+    "POST /learn/coach  app.shell_routes.learner_coach_post",
+    "POST /learn/coach/ask  app.shell_routes.learner_coach_ask_json",
+    "POST /learn/coach/feedback  app.shell_routes.learner_coach_feedback",
+    "GET /learn/coach/shortcuts  app.shell_routes.learner_coach_shortcuts_json",
+    "GET /learn/flashcards  app.shell_routes.learner_flashcards_get",
+    "GET /learn/gap  app.shell_routes.learner_gap_path",
+    "POST /learn/gap/placement  app.shell_routes.learner_gap_placement",
+    "POST /learn/gap/role  app.shell_routes.learner_gap_set_role",
+    "POST /learn/gap/step  app.shell_routes.learner_gap_step_done",
+    "GET /learn/micro  app.shell_routes.learn_micro",
+    "POST /learn/micro/viewed  app.shell_routes.learn_micro_viewed",
+    "GET /lessons  app.shell_routes.lessons_list",
+    "GET /lessons/{lesson_id}  app.shell_routes.lesson_player",
+    "POST /lessons/{lesson_id}/complete  app.shell_routes.lesson_complete",
+    "POST /lessons/{lesson_id}/uncomplete  app.shell_routes.lesson_uncomplete",
+    "GET /lti-integration  app.shell_routes.lti_integration",
+    "GET /lti/deep-link  app.deep_link_routes.deep_link_picker",
+    "POST /lti/deep-link/submit  app.deep_link_routes.deep_link_submit",
+    "GET /lti/launch  app.main.lti_launch",
+    "POST /lti/launch  app.main.lti_launch",
+    "GET /lti/login  app.main.lti_login",
+    "POST /lti/login  app.main.lti_login",
+    "GET /lti/register  app.lti_register_routes.lti_dynamic_register",
+    "POST /lti/register  app.lti_register_routes.lti_dynamic_register",
+    "GET /manuals  app.shell_routes.manuals_list",
+    "GET /manuals/{manual_id}  app.shell_routes.manual_read",
+    "GET /manuals/{manual_id}/discussions  app.shell_routes.manual_discussions_list",
+    "POST /manuals/{manual_id}/discussions  app.shell_routes.manual_discussions_post",
+    "GET /manuals/{manual_id}/epub-files/{file_path:path}  app.shell_routes.manual_epub_file",
+    "GET /onboard  app.onboard_routes.onboard_page",
+    "POST /onboard/connect  app.onboard_routes.onboard_connect",
+    "POST /onboard/platform  app.onboard_routes.onboard_create_platform",
+    "POST /onboard/platform/{platform_id}/active  app.onboard_routes.onboard_set_platform_active",
+    "POST /onboard/tenant  app.onboard_routes.onboard_create_tenant",
+    "GET /openapi.json  fastapi.applications.openapi",
+    "GET /ops  app.ops_routes.ops_home",
+    "GET /ops/  app.ops_routes.ops_home",
+    "GET /ops/dashboard  app.ops_routes.ops_dashboard",
+    "GET /ops/login  app.ops_routes.ops_login_get",
+    "POST /ops/login  app.ops_routes.ops_login_post",
+    "GET /ops/logout  app.ops_routes.ops_logout_get"
+  ],
+  "all_routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "module": "app.main",
+      "function": "home",
+      "name": "home",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/.well-known/jwks.json",
+      "module": "app.main",
+      "function": "jwks",
+      "name": "jwks",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/active-quizzes",
+      "module": "app.shell_routes",
+      "function": "active_quizzes",
+      "name": "active_quizzes",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/blocks",
+      "module": "app.api.admin_tenants",
+      "function": "list_sellable_blocks",
+      "name": "list_sellable_blocks",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/lti-platforms",
+      "module": "app.api.admin_tenants",
+      "function": "list_all_lti_platforms",
+      "name": "list_all_lti_platforms",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenants",
+      "module": "app.api.admin_tenants",
+      "function": "list_tenants",
+      "name": "list_tenants",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/admin/tenants",
+      "module": "app.api.admin_tenants",
+      "function": "create_tenant",
+      "name": "create_tenant",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/admin/tenants/{tenant_id}/blocks",
+      "module": "app.api.admin_tenants",
+      "function": "update_tenant_blocks",
+      "name": "update_tenant_blocks",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenants/{tenant_id}/lti-platforms",
+      "module": "app.api.admin_tenants",
+      "function": "list_lti_platforms",
+      "name": "list_lti_platforms",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/admin/tenants/{tenant_id}/lti-platforms",
+      "module": "app.api.admin_tenants",
+      "function": "create_lti_platform",
+      "name": "create_lti_platform",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/admin/tenants/{tenant_id}/name",
+      "module": "app.api.admin_tenants",
+      "function": "update_tenant_name",
+      "name": "update_tenant_name",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/admin/tenants/{tenant_id}/segment",
+      "module": "app.api.admin_tenants",
+      "function": "update_tenant_segment",
+      "name": "update_tenant_segment",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/adaptive/mastery-path",
+      "module": "app.modules.adaptive.pathways",
+      "function": "create_or_update_path",
+      "name": "create_or_update_path",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/adaptive/student-route/{student_id}",
+      "module": "app.modules.adaptive.pathways",
+      "function": "get_student_route",
+      "name": "get_student_route",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/agents/evaluate",
+      "module": "app.modules.agents.engine",
+      "function": "evaluate_student_rules",
+      "name": "evaluate_student_rules",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/agents/rules",
+      "module": "app.modules.agents.engine",
+      "function": "create_intervention_rule",
+      "name": "create_intervention_rule",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agents/status",
+      "module": "app.modules.agents.engine",
+      "function": "get_agents_status",
+      "name": "get_agents_status",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/status",
+      "module": "app.api.ai",
+      "function": "get_ai_status",
+      "name": "get_ai_status",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/analytics/integrations",
+      "module": "app.api.analytics",
+      "function": "analytics_integrations",
+      "name": "analytics_integrations",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/author",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_author",
+      "name": "app_ai_author",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/hint",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_hint",
+      "name": "app_ai_hint",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/remediation",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_remediation",
+      "name": "app_ai_remediation",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/ai/simplify",
+      "module": "app.api.app_client.routes",
+      "function": "app_ai_simplify",
+      "name": "app_ai_simplify",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/airgap-pack",
+      "module": "app.api.app_client.routes",
+      "function": "app_airgap_pack",
+      "name": "app_airgap_pack",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/analytics",
+      "module": "app.api.app_client.routes",
+      "function": "app_analytics",
+      "name": "app_analytics",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/assignments",
+      "module": "app.api.app_client.routes",
+      "function": "app_assignments",
+      "name": "app_assignments",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/attempts",
+      "module": "app.api.app_client.routes",
+      "function": "app_attempts",
+      "name": "app_attempts",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/audit-pro",
+      "module": "app.api.app_client.routes",
+      "function": "app_audit_pro",
+      "name": "app_audit_pro",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/audit-pro/attempts/{attempt_id}/verify",
+      "module": "app.api.app_client.routes",
+      "function": "app_audit_pro_verify",
+      "name": "app_audit_pro_verify",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/cat",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_overview",
+      "name": "app_cat_overview",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/bank",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_bank",
+      "name": "app_cat_bank",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/map",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_map",
+      "name": "app_cat_map",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/proposals/{proposal_id}/approve",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_approve",
+      "name": "app_cat_approve",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/cat/proposals/{proposal_id}/reject",
+      "module": "app.api.app_client.routes",
+      "function": "app_cat_reject",
+      "name": "app_cat_reject",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/classes",
+      "module": "app.api.app_client.routes",
+      "function": "app_classes",
+      "name": "app_classes",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/classes",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_class_create",
+      "name": "app_teacher_class_create",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/classes/{class_id}",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_class_detail",
+      "name": "app_teacher_class_detail",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/coach",
+      "module": "app.api.app_client.routes",
+      "function": "app_coach",
+      "name": "app_coach",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/coach/shortcuts",
+      "module": "app.api.app_client.routes",
+      "function": "app_coach_shortcuts_list",
+      "name": "app_coach_shortcuts_list",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/coach/shortcuts",
+      "module": "app.api.app_client.routes",
+      "function": "app_coach_shortcuts_replace",
+      "name": "app_coach_shortcuts_replace",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/curriculum/coverage",
+      "module": "app.modules.learning_graph.routes",
+      "function": "get_curriculum_coverage",
+      "name": "get_curriculum_coverage",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/dct/plans",
+      "module": "app.api.app_client.routes",
+      "function": "app_dct_plans_list",
+      "name": "app_dct_plans_list",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/dct/plans",
+      "module": "app.api.app_client.routes",
+      "function": "app_dct_plan_create",
+      "name": "app_dct_plan_create",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/dct/plans/{plan_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_dct_plan_delete",
+      "name": "app_dct_plan_delete",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/deep-link/items",
+      "module": "app.deep_link_routes",
+      "function": "deep_link_items_api",
+      "name": "deep_link_items_api",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/deep-link/preview",
+      "module": "app.deep_link_routes",
+      "function": "deep_link_preview_api",
+      "name": "deep_link_preview_api",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/document-search",
+      "module": "app.api.app_client.routes",
+      "function": "app_document_search",
+      "name": "app_document_search",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/files",
+      "module": "app.api.app_client.routes",
+      "function": "app_put_file",
+      "name": "app_put_file",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/files/{file_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_fetch_json",
+      "name": "app_fetch_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/files/{file_id}/meta",
+      "module": "app.api.app_client.routes",
+      "function": "app_file_meta",
+      "name": "app_file_meta",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/files/{file_id}/stream",
+      "module": "app.api.app_client.routes",
+      "function": "app_stream_file",
+      "name": "app_stream_file",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/flashcards",
+      "module": "app.api.app_client.routes",
+      "function": "app_flashcards",
+      "name": "app_flashcards",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/grades",
+      "module": "app.api.app_client.routes",
+      "function": "app_inbound_grade",
+      "name": "app_inbound_grade",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/groups",
+      "module": "app.api.app_client.routes",
+      "function": "app_groups",
+      "name": "app_groups",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/groups",
+      "module": "app.api.app_client.routes",
+      "function": "app_groups_create",
+      "name": "app_groups_create",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/groups/assign",
+      "module": "app.api.app_client.routes",
+      "function": "app_groups_assign",
+      "name": "app_groups_assign",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/health",
+      "module": "app.api.app_client.routes",
+      "function": "app_health",
+      "name": "app_health",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/home",
+      "module": "app.api.app_client.routes",
+      "function": "app_home",
+      "name": "app_home",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/institution",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_institution_get",
+      "name": "app_institution_get",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/institution",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_institution_update",
+      "name": "app_institution_update",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/iq-review",
+      "module": "app.api.app_client.routes",
+      "function": "app_iq_review",
+      "name": "app_iq_review",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/labs/packs",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_list",
+      "name": "app_labs_list",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/labs/packs",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_save",
+      "name": "app_labs_save",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/labs/packs/by-chapter",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_by_chapter",
+      "name": "app_labs_by_chapter",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/labs/packs/{pack_id}/publish",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_publish",
+      "name": "app_labs_publish",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/labs/propose",
+      "module": "app.api.app_client.routes",
+      "function": "app_labs_propose",
+      "name": "app_labs_propose",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/learner/passport",
+      "module": "app.modules.learning_graph.routes",
+      "function": "get_skill_passport",
+      "name": "get_skill_passport",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/lessons",
+      "module": "app.api.app_client.routes",
+      "function": "app_lessons",
+      "name": "app_lessons",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_create",
+      "name": "app_teacher_lesson_create",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/lessons/{lesson_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_delete",
+      "name": "app_teacher_lesson_delete",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/lessons/{lesson_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_lesson_read",
+      "name": "app_lesson_read",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/lessons/{lesson_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_update",
+      "name": "app_teacher_lesson_update",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons/{lesson_id}/complete",
+      "module": "app.api.app_client.routes",
+      "function": "app_lesson_complete",
+      "name": "app_lesson_complete",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons/{lesson_id}/reorder",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_reorder",
+      "name": "app_teacher_lesson_reorder",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/lessons/{lesson_id}/status",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_lesson_set_status",
+      "name": "app_teacher_lesson_set_status",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals",
+      "module": "app.api.app_client.routes",
+      "function": "app_manuals",
+      "name": "app_manuals",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_read",
+      "name": "app_manual_read",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/beats",
+      "module": "app.modules.interactive_books.routes",
+      "function": "get_beats",
+      "name": "get_beats",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/beats/{beat_id}/check",
+      "module": "app.modules.interactive_books.routes",
+      "function": "grade_beat",
+      "name": "grade_beat",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/bookmarks",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_list_bookmarks",
+      "name": "app_manual_list_bookmarks",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/bookmarks",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_create_bookmark",
+      "name": "app_manual_create_bookmark",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/manuals/{manual_id}/bookmarks/{bookmark_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_delete_bookmark",
+      "name": "app_manual_delete_bookmark",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/classes",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_manual_classes_get",
+      "name": "app_teacher_manual_classes_get",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/classes",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_manual_classes_set",
+      "name": "app_teacher_manual_classes_set",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/compile-beats",
+      "module": "app.modules.interactive_books.routes",
+      "function": "compile_beats",
+      "name": "compile_beats",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/discussions",
+      "module": "app.api.app_client.routes",
+      "function": "app_discuss_list",
+      "name": "app_discuss_list",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/discussions",
+      "module": "app.api.app_client.routes",
+      "function": "app_discuss_post",
+      "name": "app_discuss_post",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/events",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_event",
+      "name": "app_manual_event",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/export/epub",
+      "module": "app.modules.interactive_books.routes",
+      "function": "export_epub",
+      "name": "export_epub",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/export/scorm",
+      "module": "app.modules.interactive_books.routes",
+      "function": "export_scorm",
+      "name": "export_scorm",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/page-time",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_page_time",
+      "name": "app_manual_page_time",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/manuals/{manual_id}/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_get_progress",
+      "name": "app_manual_get_progress",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/manuals/{manual_id}/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_manual_save_progress",
+      "name": "app_manual_save_progress",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/micro",
+      "module": "app.api.app_client.routes",
+      "function": "app_micro",
+      "name": "app_micro",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/micro/viewed",
+      "module": "app.api.app_client.routes",
+      "function": "app_micro_viewed",
+      "name": "app_micro_viewed",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/plan",
+      "module": "app.api.app_client.routes",
+      "function": "app_plan",
+      "name": "app_plan",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/ple/difference-plan",
+      "module": "app.modules.learning_graph.routes",
+      "function": "get_difference_training_plan",
+      "name": "get_difference_training_plan",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/practice-journey/decide",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_decide",
+      "name": "app_practice_journey_decide",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/evidence",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_evidence",
+      "name": "app_practice_journey_evidence",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/journey",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_journey",
+      "name": "app_practice_journey_journey",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/learner",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_learner",
+      "name": "app_practice_journey_learner",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/practice-journey/prerequisites",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_prereq",
+      "name": "app_practice_journey_prereq",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/queue",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_queue",
+      "name": "app_practice_journey_queue",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/readiness",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_readiness",
+      "name": "app_practice_journey_readiness",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/practice-journey/submit",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_submit",
+      "name": "app_practice_journey_submit",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/practice-journey/tasks",
+      "module": "app.api.app_client.routes_practice_journey",
+      "function": "app_practice_journey_tasks",
+      "name": "app_practice_journey_tasks",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachanas",
+      "name": "app_pravachanas",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas/stats",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_stats",
+      "name": "app_pravachana_stats",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas/{episode_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_read",
+      "name": "app_pravachana_read",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/pravachanas/{episode_id}/notes",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_notes",
+      "name": "app_pravachana_notes",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/pravachanas/{episode_id}/notes",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_note_add",
+      "name": "app_pravachana_note_add",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/pravachanas/{episode_id}/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_pravachana_progress",
+      "name": "app_pravachana_progress",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/progress",
+      "module": "app.api.app_client.routes",
+      "function": "app_progress",
+      "name": "app_progress",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/quiz",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz",
+      "name": "app_quiz",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/quiz/bank",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_bank",
+      "name": "app_quiz_bank",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/bank/generate",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_bank_generate",
+      "name": "app_quiz_bank_generate",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/bank/review",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_bank_review",
+      "name": "app_quiz_bank_review",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/essay-grade",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_essay_grade",
+      "name": "app_quiz_essay_grade",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/quiz/export",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_export",
+      "name": "app_quiz_export",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/policy",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_policy",
+      "name": "app_quiz_policy",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/questions",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_question_create",
+      "name": "app_teacher_question_create",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/app/quiz/questions/{question_id}",
+      "module": "app.api.app_client.routes",
+      "function": "app_teacher_question_delete",
+      "name": "app_teacher_question_delete",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/quiz/submit",
+      "module": "app.api.app_client.routes",
+      "function": "app_quiz_submit",
+      "name": "app_quiz_submit",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/roster/nrps",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_roster_nrps_get",
+      "name": "app_roster_nrps_get",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/roster/nrps/sync",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_roster_nrps_sync",
+      "name": "app_roster_nrps_sync",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/school-admin/overview",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_school_admin_overview",
+      "name": "app_school_admin_overview",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/session",
+      "module": "app.api.app_client.routes",
+      "function": "app_session",
+      "name": "app_session",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/skills-passport",
+      "module": "app.api.app_client.routes",
+      "function": "app_skills_passport",
+      "name": "app_skills_passport",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/sme/link-competency",
+      "module": "app.modules.learning_graph.routes",
+      "function": "link_sme_competency",
+      "name": "link_sme_competency",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/students",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_students_list",
+      "name": "app_students_list",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/studio/chapters/from-pdf",
+      "module": "app.papermorph_routes",
+      "function": "create_chapter_from_pdf",
+      "name": "create_chapter_from_pdf",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/studio/chapters/{slug}",
+      "module": "app.papermorph_routes",
+      "function": "read_chapter",
+      "name": "read_chapter",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/studio/chapters/{slug}/video",
+      "module": "app.papermorph_routes",
+      "function": "create_video",
+      "name": "create_video",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/teacher/dashboard",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_dashboard",
+      "name": "app_teacher_dashboard",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/teachers",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teachers_list",
+      "name": "app_teachers_list",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/teachers",
+      "module": "app.api.app_client.routes_school",
+      "function": "app_teacher_create",
+      "name": "app_teacher_create",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/tutor/diagnostic",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "run_diagnostic",
+      "name": "run_diagnostic",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/tutor/reviews-due",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "get_reviews_due",
+      "name": "get_reviews_due",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/tutor/skill-tree",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "get_skill_tree",
+      "name": "get_skill_tree",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/tutor/turn",
+      "module": "app.modules.mastery_tutor.routes",
+      "function": "tutor_turn",
+      "name": "tutor_turn",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/ui-registry",
+      "module": "app.api.app_client.routes",
+      "function": "app_ui_registry",
+      "name": "app_ui_registry",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/voice/cleanup",
+      "module": "app.modules.voice_studio.routes",
+      "function": "cleanup_voice",
+      "name": "cleanup_voice",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/app/voice/edit-selection",
+      "module": "app.modules.voice_studio.routes",
+      "function": "edit_selection",
+      "name": "edit_selection",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/voice/languages",
+      "module": "app.modules.voice_studio.routes",
+      "function": "list_languages",
+      "name": "list_languages",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/voice/preferences",
+      "module": "app.modules.voice_studio.routes",
+      "function": "get_preferences",
+      "name": "get_preferences",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/app/voice/preferences",
+      "module": "app.modules.voice_studio.routes",
+      "function": "update_preferences",
+      "name": "update_preferences",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/workforce/apprenticeship",
+      "module": "app.api.app_client.routes",
+      "function": "app_apprenticeship",
+      "name": "app_apprenticeship",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/workforce/continuity",
+      "module": "app.api.app_client.routes",
+      "function": "app_continuity",
+      "name": "app_continuity",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/workforce/sim-to-real",
+      "module": "app.api.app_client.routes",
+      "function": "app_sim_to_real",
+      "name": "app_sim_to_real",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/ar",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_ar",
+      "name": "app_xr_ar",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/assets",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_assets",
+      "name": "app_xr_assets",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/configurator",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_configurator",
+      "name": "app_xr_configurator",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/labs",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_labs",
+      "name": "app_xr_labs",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/overview",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_overview",
+      "name": "app_xr_overview",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/store",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_store",
+      "name": "app_xr_store",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/app/xr/vr-maintainer",
+      "module": "app.api.app_client.routes",
+      "function": "app_xr_vr_maintainer",
+      "name": "app_xr_vr_maintainer",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/demo-launch",
+      "module": "app.auth_routes",
+      "function": "demo_launch",
+      "name": "demo_launch",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/exchange",
+      "module": "app.auth_routes",
+      "function": "auth_exchange",
+      "name": "auth_exchange",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "module": "app.auth_routes",
+      "function": "auth_logout_api",
+      "name": "auth_logout_api",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/blocks/catalog",
+      "module": "app.main",
+      "function": "get_blocks_catalog",
+      "name": "get_blocks_catalog",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/blueprints/sync",
+      "module": "app.modules.tenancy.blueprint",
+      "function": "sync_blueprint_to_sections",
+      "name": "sync_blueprint_to_sections",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/blueprints/{id}/status",
+      "module": "app.modules.tenancy.blueprint",
+      "function": "get_blueprint_status",
+      "name": "get_blueprint_status",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalogue/courses",
+      "module": "app.api.tla",
+      "function": "list_catalogue_courses",
+      "name": "list_catalogue_courses",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalogue/courses/{course_id}",
+      "module": "app.api.tla",
+      "function": "get_catalogue_course",
+      "name": "get_catalogue_course",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/coach/download-notes/{id}",
+      "module": "app.modules.interactive_books.synthesizer",
+      "function": "download_notes",
+      "name": "download_notes",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/coach/mint-quiz",
+      "module": "app.modules.coach.quiz_minter",
+      "function": "mint_quiz_from_chat",
+      "name": "mint_quiz_from_chat",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/coach/submit-minted-quiz",
+      "module": "app.modules.coach.quiz_minter",
+      "function": "submit_minted_quiz",
+      "name": "submit_minted_quiz",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/coach/synthesize-notes",
+      "module": "app.modules.interactive_books.synthesizer",
+      "function": "synthesize_notes",
+      "name": "synthesize_notes",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/coach/topic/{chapter_id}/ask",
+      "module": "app.modules.coach.topic_bot",
+      "function": "ask_chapter_tutor",
+      "name": "ask_chapter_tutor",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/coach/topic/{chapter_id}/init",
+      "module": "app.modules.coach.topic_bot",
+      "function": "init_chapter_tutor",
+      "name": "init_chapter_tutor",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/compliance/expiring",
+      "module": "app.modules.compliance.engine",
+      "function": "get_expiring_certifications",
+      "name": "get_expiring_certifications",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/compliance/re-enroll",
+      "module": "app.modules.compliance.engine",
+      "function": "trigger_refresher_enrollment",
+      "name": "trigger_refresher_enrollment",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/credentials/mint",
+      "module": "app.modules.credentials.minter",
+      "function": "mint_verifiable_credential",
+      "name": "mint_verifiable_credential",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/credentials/verify/{id}",
+      "module": "app.modules.credentials.minter",
+      "function": "verify_credential",
+      "name": "verify_credential",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/credits/calculate",
+      "module": "app.modules.credits.broker",
+      "function": "award_credits",
+      "name": "award_credits",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/credits/ledger/{student_id}",
+      "module": "app.modules.credits.broker",
+      "function": "get_credit_ledger",
+      "name": "get_credit_ledger",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events/drain",
+      "module": "app.api.events",
+      "function": "drain_outbox",
+      "name": "drain_outbox",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events/ingest",
+      "module": "app.modules.events.firehose",
+      "function": "ingest_event",
+      "name": "ingest_event",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/pending",
+      "module": "app.api.events",
+      "function": "list_pending",
+      "name": "list_pending",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/stream",
+      "module": "app.modules.events.firehose",
+      "function": "get_event_stream",
+      "name": "get_event_stream",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/experiences",
+      "module": "app.api.tla",
+      "function": "list_experiences",
+      "name": "list_experiences",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/grader/annotations",
+      "module": "app.modules.grader.service",
+      "function": "save_rubric_annotation",
+      "name": "save_rubric_annotation",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/grader/publish-grades",
+      "module": "app.modules.grader.service",
+      "function": "publish_grades",
+      "name": "publish_grades",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/grader/submissions/{id}",
+      "module": "app.modules.grader.service",
+      "function": "get_submission_grading",
+      "name": "get_submission_grading",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/graph/uri/{entity_type}/{entity_id}",
+      "module": "app.modules.learning_graph.routes",
+      "function": "resolve_uri",
+      "name": "resolve_uri",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/i18n/translate",
+      "module": "app.modules.i18n.gateway",
+      "function": "translate_text",
+      "name": "translate_text",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/institutions",
+      "module": "app.api.institution",
+      "function": "list_institutions",
+      "name": "list_institutions",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/institutions",
+      "module": "app.api.institution",
+      "function": "create_institution",
+      "name": "create_institution",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/institutions/",
+      "module": "app.api.institution",
+      "function": "list_institutions",
+      "name": "list_institutions",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/institutions/",
+      "module": "app.api.institution",
+      "function": "create_institution",
+      "name": "create_institution",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ld/entity/{entity_type}/{entity_id}",
+      "module": "app.modules.linked_data.routes",
+      "function": "get_linked_data_entity",
+      "name": "get_linked_data_entity",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ld/graph",
+      "module": "app.modules.linked_data.routes",
+      "function": "get_linked_data_graph",
+      "name": "get_linked_data_graph",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/manuals/{manual_id}/annotations",
+      "module": "app.shell_routes",
+      "function": "api_list_annotations",
+      "name": "api_list_annotations",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/manuals/{manual_id}/annotations",
+      "module": "app.shell_routes",
+      "function": "api_create_annotation",
+      "name": "api_create_annotation",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/manuals/{manual_id}/annotations/{annotation_id}",
+      "module": "app.shell_routes",
+      "function": "api_update_annotation",
+      "name": "api_update_annotation",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/manuals/{manual_id}/annotations/{annotation_id}/delete",
+      "module": "app.shell_routes",
+      "function": "api_delete_annotation",
+      "name": "api_delete_annotation",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/manuals/{manual_id}/bookmarks",
+      "module": "app.shell_routes",
+      "function": "api_list_bookmarks",
+      "name": "api_list_bookmarks",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/manuals/{manual_id}/bookmarks",
+      "module": "app.shell_routes",
+      "function": "api_create_bookmark",
+      "name": "api_create_bookmark",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/manuals/{manual_id}/bookmarks/{bookmark_id}/delete",
+      "module": "app.shell_routes",
+      "function": "api_delete_bookmark",
+      "name": "api_delete_bookmark",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/manuals/{manual_id}/progress",
+      "module": "app.shell_routes",
+      "function": "api_get_progress",
+      "name": "api_get_progress",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/manuals/{manual_id}/progress",
+      "module": "app.shell_routes",
+      "function": "api_save_progress",
+      "name": "api_save_progress",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ops/login",
+      "module": "app.ops_routes",
+      "function": "api_ops_login",
+      "name": "api_ops_login",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ops/logout",
+      "module": "app.ops_routes",
+      "function": "api_ops_logout",
+      "name": "api_ops_logout",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ops/overview",
+      "module": "app.ops_routes",
+      "function": "api_ops_overview",
+      "name": "api_ops_overview",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ops/retry-lrs",
+      "module": "app.ops_routes",
+      "function": "api_ops_retry_lrs",
+      "name": "api_ops_retry_lrs",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/peer-review/assign",
+      "module": "app.modules.peer_review.service",
+      "function": "assign_peer_reviews",
+      "name": "assign_peer_reviews",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/peer-review/submit-grade",
+      "module": "app.modules.peer_review.service",
+      "function": "submit_peer_review_grade",
+      "name": "submit_peer_review_grade",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proctoring/incident",
+      "module": "app.modules.proctoring.service",
+      "function": "record_proctoring_incident",
+      "name": "record_proctoring_incident",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/proctoring/session/{id}/timeline",
+      "module": "app.modules.proctoring.service",
+      "function": "get_session_timeline",
+      "name": "get_session_timeline",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/profiles/{subject}",
+      "module": "app.api.tla",
+      "function": "get_learner_profile",
+      "name": "get_learner_profile",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quiz/algorithmic/evaluate",
+      "module": "app.modules.quiz.algorithmic",
+      "function": "evaluate_student_answer",
+      "name": "evaluate_student_answer",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quiz/algorithmic/mint",
+      "module": "app.modules.quiz.algorithmic",
+      "function": "mint_question_variant",
+      "name": "mint_question_variant",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/skills/benchmark/profile/{user_id}",
+      "module": "app.modules.skills.benchmark",
+      "function": "get_user_benchmark_profile",
+      "name": "get_user_benchmark_profile",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills/benchmark/start",
+      "module": "app.modules.skills.benchmark",
+      "function": "record_benchmark_score",
+      "name": "record_benchmark_score",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/skills/framework/imports",
+      "module": "app.api.skills",
+      "function": "list_imports",
+      "name": "list_imports",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills/framework/imports",
+      "module": "app.api.skills",
+      "function": "create_import_json",
+      "name": "create_import_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills/framework/imports/upload",
+      "module": "app.api.skills",
+      "function": "create_import_upload",
+      "name": "create_import_upload",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills/framework/imports/{import_id}/approve",
+      "module": "app.api.skills",
+      "function": "approve_import",
+      "name": "approve_import",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/skills/to-proposals",
+      "module": "app.api.skills",
+      "function": "list_proposals",
+      "name": "list_proposals",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills/to-proposals/{proposal_id}/approve",
+      "module": "app.api.skills",
+      "function": "approve_proposal",
+      "name": "approve_proposal",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills/to-proposals/{proposal_id}/reject",
+      "module": "app.api.skills",
+      "function": "reject_proposal",
+      "name": "reject_proposal",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sme/index/{manual_id}",
+      "module": "app.api.sme_public",
+      "function": "sme_index_manual",
+      "name": "sme_index_manual",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sme/query",
+      "module": "app.api.sme_public",
+      "function": "sme_public_query",
+      "name": "sme_public_query",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/students",
+      "module": "app.api.student",
+      "function": "list_students",
+      "name": "list_students",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/students",
+      "module": "app.api.student",
+      "function": "create_student",
+      "name": "create_student",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/students/",
+      "module": "app.api.student",
+      "function": "list_students",
+      "name": "list_students",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/students/",
+      "module": "app.api.student",
+      "function": "create_student",
+      "name": "create_student",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sync/pull",
+      "module": "app.modules.sync.crdt",
+      "function": "pull_changes_since",
+      "name": "pull_changes_since",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sync/push",
+      "module": "app.modules.sync.crdt",
+      "function": "push_offline_changes",
+      "name": "push_offline_changes",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tla/cmi5/requirements",
+      "module": "app.api.tla",
+      "function": "tla_cmi5_requirements",
+      "name": "tla_cmi5_requirements",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tla/maturity",
+      "module": "app.api.tla",
+      "function": "tla_maturity",
+      "name": "tla_maturity",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/video/telemetry",
+      "module": "app.modules.video.service",
+      "function": "record_video_telemetry",
+      "name": "record_video_telemetry",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/video/{video_id}/cues",
+      "module": "app.modules.video.service",
+      "function": "get_video_cues",
+      "name": "get_video_cues",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workforce/apprenticeship/generate-filing",
+      "module": "app.modules.workforce.apprenticeship",
+      "function": "generate_apprenticeship_filing",
+      "name": "generate_apprenticeship_filing",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workforce/apprenticeship/status",
+      "module": "app.modules.workforce.apprenticeship",
+      "function": "get_apprenticeship_status",
+      "name": "get_apprenticeship_status",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workforce/transfer-log",
+      "module": "app.modules.workforce.transfer",
+      "function": "log_transfer_benchmark",
+      "name": "log_transfer_benchmark",
+      "fe": false,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workforce/transfer-report",
+      "module": "app.modules.workforce.transfer",
+      "function": "get_transfer_report",
+      "name": "get_transfer_report",
+      "fe": true,
+      "test": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xapi/assignments",
+      "module": "app.api.xapi",
+      "function": "xapi_assignments",
+      "name": "xapi_assignments",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xapi/attempts",
+      "module": "app.api.xapi",
+      "function": "xapi_attempt_counters",
+      "name": "xapi_attempt_counters",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/xapi/attempts/sync",
+      "module": "app.api.xapi",
+      "function": "xapi_sync_attempts",
+      "name": "xapi_sync_attempts",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/xapi/files",
+      "module": "app.api.xapi",
+      "function": "xapi_put_file",
+      "name": "xapi_put_file",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xapi/files/{file_id}",
+      "module": "app.api.xapi",
+      "function": "xapi_fetch_json",
+      "name": "xapi_fetch_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xapi/files/{file_id}/meta",
+      "module": "app.api.xapi",
+      "function": "xapi_file_meta",
+      "name": "xapi_file_meta",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xapi/files/{file_id}/stream",
+      "module": "app.api.xapi",
+      "function": "xapi_stream_file",
+      "name": "xapi_stream_file",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/xapi/grades",
+      "module": "app.api.xapi",
+      "function": "xapi_ingest_grade",
+      "name": "xapi_ingest_grade",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/xapi/retry-lrs",
+      "module": "app.api.xapi",
+      "function": "retry_lrs",
+      "name": "retry_lrs",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xapi/statements",
+      "module": "app.api.xapi",
+      "function": "list_xapi_statements",
+      "name": "list_xapi_statements",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/xapi/statements",
+      "module": "app.api.xapi",
+      "function": "ingest_statement",
+      "name": "ingest_statement",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/xapi/statements/batch",
+      "module": "app.api.xapi",
+      "function": "ingest_statement_batch",
+      "name": "ingest_statement_batch",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/xapi/statements/{statement_id}/promote",
+      "module": "app.api.xapi",
+      "function": "promote_statement",
+      "name": "promote_statement",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xi/experiences",
+      "module": "app.api.tla",
+      "function": "list_xi_experiences",
+      "name": "list_xi_experiences",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/xi/experiences/{experience_id}",
+      "module": "app.api.tla",
+      "function": "get_xi_experience",
+      "name": "get_xi_experience",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "MOUNT",
+      "path": "/app",
+      "module": "",
+      "function": "",
+      "name": "spa",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "MOUNT",
+      "path": "/assets",
+      "module": "",
+      "function": "",
+      "name": "spa_assets",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/auth/callback",
+      "module": "app.auth_routes",
+      "function": "auth_callback",
+      "name": "auth_callback",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/auth/login",
+      "module": "app.auth_routes",
+      "function": "auth_login",
+      "name": "auth_login",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/auth/logout",
+      "module": "app.auth_routes",
+      "function": "auth_logout",
+      "name": "auth_logout",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "module": "app.auth_routes",
+      "function": "auth_me",
+      "name": "auth_me",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/auth/status",
+      "module": "app.auth_routes",
+      "function": "auth_status",
+      "name": "auth_status",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/demo",
+      "module": "app.main",
+      "function": "public_classroom_demo",
+      "name": "public_classroom_demo",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/dev/client-launch",
+      "module": "app.dev_routes",
+      "function": "client_launch",
+      "name": "client_launch",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/dev/outbox/drain/{tenant_id}",
+      "module": "app.main",
+      "function": "outbox_drain",
+      "name": "outbox_drain",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/dev/outbox/pending/{tenant_id}",
+      "module": "app.main",
+      "function": "outbox_pending",
+      "name": "outbox_pending",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/dev/tenancy/cross-check",
+      "module": "app.main",
+      "function": "tenancy_cross_check",
+      "name": "tenancy_cross_check",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/dev/tenancy/launches/{tenant_slug}",
+      "module": "app.main",
+      "function": "list_launches",
+      "name": "list_launches",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/dev/xapi/retry-lrs/{tenant_id}",
+      "module": "app.main",
+      "function": "xapi_retry_lrs",
+      "name": "xapi_retry_lrs",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/dev/xapi/statements/{tenant_id}",
+      "module": "app.main",
+      "function": "xapi_statements",
+      "name": "xapi_statements",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/docs",
+      "module": "fastapi.applications",
+      "function": "swagger_ui_html",
+      "name": "swagger_ui_html",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/docs/oauth2-redirect",
+      "module": "fastapi.applications",
+      "function": "swagger_ui_redirect",
+      "name": "swagger_ui_redirect",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.ico",
+      "module": "app.main",
+      "function": "favicon",
+      "name": "favicon",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.svg",
+      "module": "app.main",
+      "function": "favicon_svg",
+      "name": "favicon_svg",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "module": "app.main",
+      "function": "health",
+      "name": "health",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/incident",
+      "module": "app.shell_routes",
+      "function": "report_incident",
+      "name": "report_incident",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/institution-detail",
+      "module": "app.shell_routes",
+      "function": "institution_detail",
+      "name": "institution_detail",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/institutions",
+      "module": "app.shell_routes",
+      "function": "institutions_shell",
+      "name": "institutions_shell",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/internal/status",
+      "module": "app.sales_routes",
+      "function": "internal_status_timeframe",
+      "name": "internal_status_timeframe",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/launch-hub",
+      "module": "app.shell_routes",
+      "function": "launch_hub",
+      "name": "launch_hub",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/learn/activity",
+      "module": "app.shell_routes",
+      "function": "learner_activity",
+      "name": "learner_activity",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/ai/hint",
+      "module": "app.shell_routes",
+      "function": "learner_ai_hint",
+      "name": "learner_ai_hint",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/learn/analytics",
+      "module": "app.shell_routes",
+      "function": "learner_analytics",
+      "name": "learner_analytics",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/learn/coach",
+      "module": "app.shell_routes",
+      "function": "learner_coach_get",
+      "name": "learner_coach_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/coach",
+      "module": "app.shell_routes",
+      "function": "learner_coach_post",
+      "name": "learner_coach_post",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/coach/ask",
+      "module": "app.shell_routes",
+      "function": "learner_coach_ask_json",
+      "name": "learner_coach_ask_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/coach/feedback",
+      "module": "app.shell_routes",
+      "function": "learner_coach_feedback",
+      "name": "learner_coach_feedback",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/learn/coach/shortcuts",
+      "module": "app.shell_routes",
+      "function": "learner_coach_shortcuts_json",
+      "name": "learner_coach_shortcuts_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/learn/flashcards",
+      "module": "app.shell_routes",
+      "function": "learner_flashcards_get",
+      "name": "learner_flashcards_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/learn/gap",
+      "module": "app.shell_routes",
+      "function": "learner_gap_path",
+      "name": "learner_gap_path",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/gap/placement",
+      "module": "app.shell_routes",
+      "function": "learner_gap_placement",
+      "name": "learner_gap_placement",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/gap/role",
+      "module": "app.shell_routes",
+      "function": "learner_gap_set_role",
+      "name": "learner_gap_set_role",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/gap/step",
+      "module": "app.shell_routes",
+      "function": "learner_gap_step_done",
+      "name": "learner_gap_step_done",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/learn/micro",
+      "module": "app.shell_routes",
+      "function": "learn_micro",
+      "name": "learn_micro",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/learn/micro/viewed",
+      "module": "app.shell_routes",
+      "function": "learn_micro_viewed",
+      "name": "learn_micro_viewed",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/lessons",
+      "module": "app.shell_routes",
+      "function": "lessons_list",
+      "name": "lessons_list",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/lessons/{lesson_id}",
+      "module": "app.shell_routes",
+      "function": "lesson_player",
+      "name": "lesson_player",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/lessons/{lesson_id}/complete",
+      "module": "app.shell_routes",
+      "function": "lesson_complete",
+      "name": "lesson_complete",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/lessons/{lesson_id}/uncomplete",
+      "module": "app.shell_routes",
+      "function": "lesson_uncomplete",
+      "name": "lesson_uncomplete",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/lti-integration",
+      "module": "app.shell_routes",
+      "function": "lti_integration",
+      "name": "lti_integration",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/lti/deep-link",
+      "module": "app.deep_link_routes",
+      "function": "deep_link_picker",
+      "name": "deep_link_picker",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/lti/deep-link/submit",
+      "module": "app.deep_link_routes",
+      "function": "deep_link_submit",
+      "name": "deep_link_submit",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/lti/launch",
+      "module": "app.main",
+      "function": "lti_launch",
+      "name": "lti_launch",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/lti/launch",
+      "module": "app.main",
+      "function": "lti_launch",
+      "name": "lti_launch",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/lti/login",
+      "module": "app.main",
+      "function": "lti_login",
+      "name": "lti_login",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/lti/login",
+      "module": "app.main",
+      "function": "lti_login",
+      "name": "lti_login",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/lti/register",
+      "module": "app.lti_register_routes",
+      "function": "lti_dynamic_register",
+      "name": "lti_dynamic_register",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/lti/register",
+      "module": "app.lti_register_routes",
+      "function": "lti_dynamic_register",
+      "name": "lti_dynamic_register",
+      "fe": true,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/manuals",
+      "module": "app.shell_routes",
+      "function": "manuals_list",
+      "name": "manuals_list",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/manuals/{manual_id}",
+      "module": "app.shell_routes",
+      "function": "manual_read",
+      "name": "manual_read",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/manuals/{manual_id}/discussions",
+      "module": "app.shell_routes",
+      "function": "manual_discussions_list",
+      "name": "manual_discussions_list",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/manuals/{manual_id}/discussions",
+      "module": "app.shell_routes",
+      "function": "manual_discussions_post",
+      "name": "manual_discussions_post",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/manuals/{manual_id}/epub-files/{file_path:path}",
+      "module": "app.shell_routes",
+      "function": "manual_epub_file",
+      "name": "manual_epub_file",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/onboard",
+      "module": "app.onboard_routes",
+      "function": "onboard_page",
+      "name": "onboard_page",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/onboard/connect",
+      "module": "app.onboard_routes",
+      "function": "onboard_connect",
+      "name": "onboard_connect",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/onboard/platform",
+      "module": "app.onboard_routes",
+      "function": "onboard_create_platform",
+      "name": "onboard_create_platform",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/onboard/platform/{platform_id}/active",
+      "module": "app.onboard_routes",
+      "function": "onboard_set_platform_active",
+      "name": "onboard_set_platform_active",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/onboard/tenant",
+      "module": "app.onboard_routes",
+      "function": "onboard_create_tenant",
+      "name": "onboard_create_tenant",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/openapi.json",
+      "module": "fastapi.applications",
+      "function": "openapi",
+      "name": "openapi",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/ops",
+      "module": "app.ops_routes",
+      "function": "ops_home",
+      "name": "ops_home",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/ops/",
+      "module": "app.ops_routes",
+      "function": "ops_home",
+      "name": "ops_home",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/ops/dashboard",
+      "module": "app.ops_routes",
+      "function": "ops_dashboard",
+      "name": "ops_dashboard",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/ops/login",
+      "module": "app.ops_routes",
+      "function": "ops_login_get",
+      "name": "ops_login_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/ops/login",
+      "module": "app.ops_routes",
+      "function": "ops_login_post",
+      "name": "ops_login_post",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/ops/logout",
+      "module": "app.ops_routes",
+      "function": "ops_logout_get",
+      "name": "ops_logout_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/ops/logout",
+      "module": "app.ops_routes",
+      "function": "ops_logout_post",
+      "name": "ops_logout_post",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/ops/retry-lrs",
+      "module": "app.ops_routes",
+      "function": "ops_retry_lrs",
+      "name": "ops_retry_lrs",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/product",
+      "module": "app.main",
+      "function": "product_marketing",
+      "name": "product_marketing",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/product/motion",
+      "module": "app.sales_routes",
+      "function": "product_motion",
+      "name": "product_motion",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/quiz",
+      "module": "app.shell_routes",
+      "function": "quiz_form",
+      "name": "quiz_form",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/quiz/result/{attempt_id}",
+      "module": "app.shell_routes",
+      "function": "quiz_result",
+      "name": "quiz_result",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/quiz/result/{attempt_id}/ags.json",
+      "module": "app.shell_routes",
+      "function": "quiz_result_ags_json",
+      "name": "quiz_result_ags_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/quiz/result/{attempt_id}/receipt.json",
+      "module": "app.shell_routes",
+      "function": "quiz_result_receipt_json",
+      "name": "quiz_result_receipt_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/quiz/submit",
+      "module": "app.quiz_routes",
+      "function": "quiz_submit",
+      "name": "quiz_submit",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/read/manuals/{manual_id}",
+      "module": "app.shell_routes",
+      "function": "manual_standalone_read",
+      "name": "manual_standalone_read",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/read/manuals/{manual_id}/epub-files/{file_path:path}",
+      "module": "app.shell_routes",
+      "function": "manual_standalone_epub_file",
+      "name": "manual_standalone_epub_file",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/receipts/verify",
+      "module": "app.shell_routes",
+      "function": "receipt_verify_get",
+      "name": "receipt_verify_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/receipts/verify",
+      "module": "app.shell_routes",
+      "function": "receipt_verify_post",
+      "name": "receipt_verify_post",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/redoc",
+      "module": "fastapi.applications",
+      "function": "redoc_html",
+      "name": "redoc_html",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/requirements-board",
+      "module": "app.main",
+      "function": "requirements_board",
+      "name": "requirements_board",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/return-to-lms",
+      "module": "app.shell_routes",
+      "function": "return_to_lms",
+      "name": "return_to_lms",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/return-to-moodle",
+      "module": "app.shell_routes",
+      "function": "return_to_lms",
+      "name": "return_to_lms",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/sales",
+      "module": "app.sales_routes",
+      "function": "sales_desk",
+      "name": "sales_desk",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/sales/health",
+      "module": "app.sales_routes",
+      "function": "sales_health",
+      "name": "sales_health",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/sales/one-pager",
+      "module": "app.sales_routes",
+      "function": "sales_one_pager",
+      "name": "sales_one_pager",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin",
+      "module": "app.shell_routes",
+      "function": "school_admin_home",
+      "name": "school_admin_home",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin/activity",
+      "module": "app.shell_routes",
+      "function": "school_admin_activity",
+      "name": "school_admin_activity",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin/analytics",
+      "module": "app.shell_routes",
+      "function": "school_admin_analytics",
+      "name": "school_admin_analytics",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin/analytics/live.json",
+      "module": "app.shell_routes",
+      "function": "school_admin_analytics_live",
+      "name": "school_admin_analytics_live",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin/classes",
+      "module": "app.shell_routes",
+      "function": "school_admin_classes",
+      "name": "school_admin_classes",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/school-admin/classes",
+      "module": "app.shell_routes",
+      "function": "school_admin_classes_create",
+      "name": "school_admin_classes_create",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/school-admin/classes/bind-moodle",
+      "module": "app.shell_routes",
+      "function": "school_admin_bind_moodle",
+      "name": "school_admin_bind_moodle",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/school-admin/classes/link-course",
+      "module": "app.shell_routes",
+      "function": "school_admin_link_course",
+      "name": "school_admin_link_course",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin/integrations",
+      "module": "app.shell_routes",
+      "function": "school_admin_integrations",
+      "name": "school_admin_integrations",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/school-admin/integrations/retry-lrs",
+      "module": "app.shell_routes",
+      "function": "school_admin_retry_lrs",
+      "name": "school_admin_retry_lrs",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin/students",
+      "module": "app.shell_routes",
+      "function": "school_admin_students",
+      "name": "school_admin_students",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/school-admin/teachers",
+      "module": "app.shell_routes",
+      "function": "school_admin_teachers",
+      "name": "school_admin_teachers",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/session-today",
+      "module": "app.main",
+      "function": "session_today_deck",
+      "name": "session_today_deck",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "MOUNT",
+      "path": "/static",
+      "module": "",
+      "function": "",
+      "name": "static",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/student-directory",
+      "module": "app.shell_routes",
+      "function": "student_directory",
+      "name": "student_directory",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "MOUNT",
+      "path": "/studio-books",
+      "module": "",
+      "function": "",
+      "name": "studio_books",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/activity",
+      "module": "app.shell_routes",
+      "function": "teacher_activity",
+      "name": "teacher_activity",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/ai",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_hub",
+      "name": "teacher_ai_hub",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/ai/author",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_author_get",
+      "name": "teacher_ai_author_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/author",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_author_post",
+      "name": "teacher_ai_author_post",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/author/apply",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_author_apply",
+      "name": "teacher_ai_author_apply",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/generate",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_generate",
+      "name": "teacher_ai_generate",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/generate-from-pdf",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_generate_from_pdf",
+      "name": "teacher_ai_generate_from_pdf",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/grade-assist",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_grade_assist",
+      "name": "teacher_ai_grade_assist",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/quiz-settings",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_quiz_settings",
+      "name": "teacher_ai_quiz_settings",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/remediation",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_remediation_draft",
+      "name": "teacher_ai_remediation_draft",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/remediation/save",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_remediation_save",
+      "name": "teacher_ai_remediation_save",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/save",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_save",
+      "name": "teacher_ai_save",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/simplify",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_simplify",
+      "name": "teacher_ai_simplify",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/ai/simplify/apply",
+      "module": "app.shell_routes",
+      "function": "teacher_ai_simplify_apply",
+      "name": "teacher_ai_simplify_apply",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/analytics",
+      "module": "app.shell_routes",
+      "function": "teacher_analytics",
+      "name": "teacher_analytics",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/analytics.csv",
+      "module": "app.shell_routes",
+      "function": "teacher_analytics_csv",
+      "name": "teacher_analytics_csv",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/analytics.json",
+      "module": "app.shell_routes",
+      "function": "teacher_analytics_json",
+      "name": "teacher_analytics_json",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/analytics/live.json",
+      "module": "app.shell_routes",
+      "function": "teacher_analytics_live",
+      "name": "teacher_analytics_live",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/attempts",
+      "module": "app.shell_routes",
+      "function": "teacher_attempts",
+      "name": "teacher_attempts",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/attempts.csv",
+      "module": "app.shell_routes",
+      "function": "teacher_attempts_csv",
+      "name": "teacher_attempts_csv",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/coach/insights",
+      "module": "app.shell_routes",
+      "function": "teacher_coach_insights_get",
+      "name": "teacher_coach_insights_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/coach/shortcuts",
+      "module": "app.shell_routes",
+      "function": "teacher_coach_shortcuts_get",
+      "name": "teacher_coach_shortcuts_get",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/coach/shortcuts",
+      "module": "app.shell_routes",
+      "function": "teacher_coach_shortcuts_post",
+      "name": "teacher_coach_shortcuts_post",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/content",
+      "module": "app.shell_routes",
+      "function": "teacher_content",
+      "name": "teacher_content",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/dct",
+      "module": "app.shell_routes",
+      "function": "teacher_dct_planner",
+      "name": "teacher_dct_planner",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/dct/difference-generate",
+      "module": "app.shell_routes",
+      "function": "teacher_dct_difference_generate",
+      "name": "teacher_dct_difference_generate",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/dct/generate",
+      "module": "app.shell_routes",
+      "function": "teacher_dct_generate",
+      "name": "teacher_dct_generate",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/dct/reel",
+      "module": "app.shell_routes",
+      "function": "teacher_dct_reel_upload",
+      "name": "teacher_dct_reel_upload",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/groups",
+      "module": "app.shell_routes",
+      "function": "teacher_groups_create",
+      "name": "teacher_groups_create",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/groups/assign",
+      "module": "app.shell_routes",
+      "function": "teacher_groups_assign",
+      "name": "teacher_groups_assign",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/integrations",
+      "module": "app.shell_routes",
+      "function": "teacher_integrations",
+      "name": "teacher_integrations",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/lessons/new",
+      "module": "app.shell_routes",
+      "function": "teacher_lesson_new",
+      "name": "teacher_lesson_new",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/lessons/{lesson_id}/delete",
+      "module": "app.shell_routes",
+      "function": "teacher_lesson_delete",
+      "name": "teacher_lesson_delete",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/lessons/{lesson_id}/edit",
+      "module": "app.shell_routes",
+      "function": "teacher_lesson_edit",
+      "name": "teacher_lesson_edit",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/lessons/{lesson_id}/reorder",
+      "module": "app.shell_routes",
+      "function": "teacher_lesson_reorder",
+      "name": "teacher_lesson_reorder",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/lessons/{lesson_id}/status",
+      "module": "app.shell_routes",
+      "function": "teacher_lesson_status",
+      "name": "teacher_lesson_status",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/manuals",
+      "module": "app.shell_routes",
+      "function": "teacher_manuals",
+      "name": "teacher_manuals",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/from-pdf",
+      "module": "app.shell_routes",
+      "function": "teacher_manual_from_pdf",
+      "name": "teacher_manual_from_pdf",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/new",
+      "module": "app.shell_routes",
+      "function": "teacher_manual_new",
+      "name": "teacher_manual_new",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/upload-epub",
+      "module": "app.shell_routes",
+      "function": "teacher_upload_epub",
+      "name": "teacher_upload_epub",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/{manual_id}/classes",
+      "module": "app.shell_routes",
+      "function": "teacher_manual_set_classes",
+      "name": "teacher_manual_set_classes",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/{manual_id}/locales",
+      "module": "app.shell_routes",
+      "function": "teacher_manual_upsert_locale",
+      "name": "teacher_manual_upsert_locale",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/{manual_id}/source-language",
+      "module": "app.shell_routes",
+      "function": "teacher_manual_set_source_language",
+      "name": "teacher_manual_set_source_language",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/{manual_id}/versions",
+      "module": "app.shell_routes",
+      "function": "teacher_manual_add_version",
+      "name": "teacher_manual_add_version",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/manuals/{manual_id}/versions/{version}/publish",
+      "module": "app.shell_routes",
+      "function": "teacher_manual_publish_version",
+      "name": "teacher_manual_publish_version",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/quiz/export.md",
+      "module": "app.shell_routes",
+      "function": "teacher_quiz_export_md",
+      "name": "teacher_quiz_export_md",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/quiz/export.pdf",
+      "module": "app.shell_routes",
+      "function": "teacher_quiz_export_pdf",
+      "name": "teacher_quiz_export_pdf",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/quiz/questions",
+      "module": "app.shell_routes",
+      "function": "teacher_quiz_question_new",
+      "name": "teacher_quiz_question_new",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/quiz/questions/{question_id}/delete",
+      "module": "app.shell_routes",
+      "function": "teacher_quiz_question_delete",
+      "name": "teacher_quiz_question_delete",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/roster/sync",
+      "module": "app.shell_routes",
+      "function": "teacher_roster_sync",
+      "name": "teacher_roster_sync",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/skills",
+      "module": "app.shell_routes",
+      "function": "teacher_skills",
+      "name": "teacher_skills",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/ensure-defaults",
+      "module": "app.shell_routes",
+      "function": "teacher_skills_ensure_defaults",
+      "name": "teacher_skills_ensure_defaults",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/framework/import",
+      "module": "app.shell_routes",
+      "function": "teacher_skills_framework_import",
+      "name": "teacher_skills_framework_import",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/framework/{import_id}/approve",
+      "module": "app.shell_routes",
+      "function": "teacher_skills_framework_approve",
+      "name": "teacher_skills_framework_approve",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/new",
+      "module": "app.shell_routes",
+      "function": "teacher_skills_new",
+      "name": "teacher_skills_new",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/roles/ensure",
+      "module": "app.shell_routes",
+      "function": "teacher_roles_ensure",
+      "name": "teacher_roles_ensure",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/roles/new",
+      "module": "app.shell_routes",
+      "function": "teacher_roles_new",
+      "name": "teacher_roles_new",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/roles/{role_id}/skills",
+      "module": "app.shell_routes",
+      "function": "teacher_roles_set_skills",
+      "name": "teacher_roles_set_skills",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/to-proposals/{proposal_id}/approve",
+      "module": "app.shell_routes",
+      "function": "teacher_to_proposal_approve",
+      "name": "teacher_to_proposal_approve",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/to-proposals/{proposal_id}/reject",
+      "module": "app.shell_routes",
+      "function": "teacher_to_proposal_reject",
+      "name": "teacher_to_proposal_reject",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/{skill_id}/link",
+      "module": "app.shell_routes",
+      "function": "teacher_skills_link",
+      "name": "teacher_skills_link",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/skills/{skill_id}/remediation",
+      "module": "app.shell_routes",
+      "function": "teacher_skills_remediation",
+      "name": "teacher_skills_remediation",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/sme",
+      "module": "app.shell_routes",
+      "function": "teacher_sme_sources",
+      "name": "teacher_sme_sources",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/sme/ensure-defaults",
+      "module": "app.shell_routes",
+      "function": "teacher_sme_ensure_defaults",
+      "name": "teacher_sme_ensure_defaults",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/sme/index/{manual_id}",
+      "module": "app.shell_routes",
+      "function": "teacher_sme_index_manual",
+      "name": "teacher_sme_index_manual",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/sme/lesson",
+      "module": "app.shell_routes",
+      "function": "teacher_sme_add_lesson",
+      "name": "teacher_sme_add_lesson",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/sme/manual",
+      "module": "app.shell_routes",
+      "function": "teacher_sme_add_manual",
+      "name": "teacher_sme_add_manual",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/teacher/sme/{source_id}/archive",
+      "module": "app.shell_routes",
+      "function": "teacher_sme_archive",
+      "name": "teacher_sme_archive",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/teacher/time-capsule.json",
+      "module": "app.shell_routes",
+      "function": "teacher_time_capsule",
+      "name": "teacher_time_capsule",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "POST",
+      "path": "/webhooks/etims",
+      "module": "app.api.etims_webhook",
+      "function": "etims_document_refresh",
+      "name": "etims_document_refresh",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/welcome",
+      "module": "app.main",
+      "function": "product_welcome",
+      "name": "product_welcome",
+      "fe": false,
+      "test": false
+    },
+    {
+      "method": "GET",
+      "path": "/{full_path:path}",
+      "module": "app.main",
+      "function": "spa_fallback",
+      "name": "spa_fallback",
+      "fe": false,
+      "test": false
+    }
+  ]
+}

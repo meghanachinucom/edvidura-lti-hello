@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Link an SME uploaded document to a curriculum skill.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/sme/link-competency"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sme_doc_id": "",
+      "skill_id": "",
+      "doc_title": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 4000

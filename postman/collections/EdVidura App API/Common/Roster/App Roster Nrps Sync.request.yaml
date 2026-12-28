@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Synchronize roster from LMS via LTI 1.3 NRPS (F-09 / REQ-08).
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/roster/nrps/sync"
+method: POST
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

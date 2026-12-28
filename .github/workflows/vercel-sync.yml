@@ -1,0 +1,150 @@
+name: Vercel Frontend Deploy
+
+# Vercel serves the React SPA; every backend path is proxied (vercel.json rewrites)
+# to the Railway FastAPI backend named by the GitHub Environment variable
+# EDVIDURA_BACKEND_ORIGIN. Previews deploy on branch pushes; production deploys
+# only from a manual dispatch gated by the "production" GitHub Environment.
+
+on:
+  push:
+    branches-ignore:
+      - main
+      - master
+    paths:
+      - frontend-react/**
+      - vercel.json
+      - .vercelignore
+      - scripts/render_vercel_config.py
+      - .github/workflows/vercel-sync.yml
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deploy target
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-${{ github.ref }}-${{ inputs.target || 'preview' }}
+  cancel-in-progress: false
+
+env:
+  VERCEL_CLI: vercel@69.5.0
+  TARGET: ${{ inputs.target || 'preview' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend-react/pnpm-lock.yaml
+
+      - name: Install (frozen lockfile)
+        run: pnpm --dir frontend-react install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm --dir frontend-react exec tsc --noEmit -p tsconfig.json
+
+      - name: Unit tests
+        run: pnpm --dir frontend-react run test
+
+      - name: Validate vercel.json template
+        run: python3 scripts/render_vercel_config.py --check
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target == 'production' && 'production' || 'preview' }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      EDVIDURA_BACKEND_ORIGIN: ${{ vars.EDVIDURA_BACKEND_ORIGIN }}
+      VERCEL_PREVIEW_ALIAS: ${{ vars.VERCEL_PREVIEW_ALIAS }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend-react/pnpm-lock.yaml
+
+      - name: Require deploy configuration
+        run: |
+          for v in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID EDVIDURA_BACKEND_ORIGIN; do
+            if [ -z "${!v}" ]; then echo "::error::$v is not configured for environment '$TARGET'"; exit 1; fi
+          done
+
+      - name: Point backend rewrites at Railway
+        run: python3 scripts/render_vercel_config.py --target "$TARGET" --backend-origin "$EDVIDURA_BACKEND_ORIGIN"
+
+      - name: Pull Vercel project settings
+        run: npx --yes "$VERCEL_CLI" pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
+
+      - name: Reject unsafe Vite variables
+        run: |
+          f=".vercel/.env.${TARGET}.local"
+          [ -f "$f" ] || exit 0
+          bad=$(grep -oE '^VITE_[A-Z0-9_]*(ADMIN|SECRET|PASSWORD|PRIVATE|DATABASE|ACCESS_CODE|API_KEY|SESSION)[A-Z0-9_]*' "$f" || true)
+          if [ -n "$bad" ]; then echo "::error::Server secrets must not be Vite variables: $bad"; exit 1; fi
+          if grep -qE '^VITE_API_BASE_URL="?[^"[:space:]]+' "$f"; then
+            echo "::error::VITE_API_BASE_URL must be unset on Vercel (same-origin rewrites; backend has no CORS)"; exit 1
+          fi
+
+      - name: Build
+        run: npx --yes "$VERCEL_CLI" build ${{ env.TARGET == 'production' && '--prod' || '' }} --token="$VERCEL_TOKEN"
+
+      - name: Assert no serverless backend and correct origin
+        run: |
+          if [ -d .vercel/output/functions ] && [ -n "$(ls -A .vercel/output/functions)" ]; then
+            echo "::error::Build output contains serverless functions; the legacy api/ backend must not deploy"; exit 1
+          fi
+          grep -q "$EDVIDURA_BACKEND_ORIGIN" .vercel/output/config.json \
+            || { echo "::error::Rendered backend origin missing from build output"; exit 1; }
+          if grep -q "edvidura-backend.invalid" .vercel/output/config.json; then
+            echo "::error::Unrendered placeholder in build output"; exit 1
+          fi
+
+      - name: Deploy
+        id: deploy
+        run: |
+          url=$(npx --yes "$VERCEL_CLI" deploy --prebuilt ${{ env.TARGET == 'production' && '--prod' || '' }} --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed **$TARGET**: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Assign stable preview alias
+        if: env.TARGET == 'preview' && env.VERCEL_PREVIEW_ALIAS != ''
+        run: npx --yes "$VERCEL_CLI" alias set "${{ steps.deploy.outputs.url }}" "$VERCEL_PREVIEW_ALIAS" --token="$VERCEL_TOKEN"
+
+      - name: Smoke — requests reach Railway, not a Vercel function
+        run: |
+          base="${{ steps.deploy.outputs.url }}"
+          hdr=()
+          [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ] && hdr=(-H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET")
+          check() {
+            out=$(curl -s -D - -o /dev/null --max-time 30 "${hdr[@]}" "$base$1")
+            code=$(printf '%s' "$out" | head -n1 | awk '{print $2}')
+            if [ "$code" != "$2" ]; then echo "::error::$1 returned $code, expected $2"; exit 1; fi
+            printf '%s' "$out" | grep -qi '^x-railway-request-id:' \
+              || { echo "::error::$1 did not come from Railway"; exit 1; }
+            echo "$1 -> $code (Railway)"
+          }
+          check /health 200
+          check /ready 200
+          check /api/v1/app/session 401

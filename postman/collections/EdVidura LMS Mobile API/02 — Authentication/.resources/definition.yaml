@@ -1,0 +1,11 @@
+$kind: collection
+description: |-
+  ## Mobile auth model (actual)
+
+  1. User launches from Moodle LTI (or reviewer uses demo-launch on demo/local).
+  2. App captures `?code=` and POSTs `/api/v1/auth/exchange`.
+  3. Store `data.token` as Bearer for `/api/v1/app/*`.
+  4. **No** refresh_token, registration, or password reset on this API.
+  5. Ops Keycloak `/auth/login` is **not** the learner mobile path.
+  6. Never embed `ADMIN_API_KEY` or `DEMO_ACCESS_CODE` in the iOS binary.
+order: 2000

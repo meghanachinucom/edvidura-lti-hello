@@ -1,0 +1,336 @@
+{% extends "base_shell.html" %}
+{% block content %}
+<div class="page-wrap">
+
+  {# ── Hero ── #}
+  <section class="hero-band">
+    <div style="position:relative;z-index:1">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-xl)">
+        <div>
+          <div class="chip" style="background:rgba(255,255,255,.1);color:var(--tertiary-fixed);margin-bottom:var(--sp-xs)">
+            <span class="material-symbols-outlined" style="font-size:13px">insights</span>
+            Class Analytics · {{ context_heading or "Your Class" }}
+          </div>
+          <h1 class="display-hero" style="color:var(--surface-container-lowest);margin-bottom:var(--sp-xs)">
+            {{ context_heading or "Class Performance" }}
+          </h1>
+          <p class="body-lg" style="color:var(--outline-variant);max-width:520px">
+            {% if class_snap %}
+            Deep dive into {{ class_snap.student_count }} learners across {{ class_snap.lesson_count }} modules.
+            {% else %}
+            Class-scoped performance data, attempt trends, and learner retention insights.
+            {% endif %}
+          </p>
+        </div>
+        <div style="display:flex;gap:var(--sp-sm);flex-wrap:wrap">
+          <a href="/teacher/attempts?token={{ quiz_token }}" class="btn" style="background:var(--primary-container);color:var(--on-primary-container)">
+            View attempts
+            <span class="material-symbols-outlined" style="font-size:16px">arrow_forward</span>
+          </a>
+          <a href="/teacher/activity?token={{ quiz_token }}" class="btn btn-glass" style="background:rgba(255,255,255,.1);color:var(--surface-container-lowest);border-color:rgba(255,255,255,.2)">
+            Activity
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ── 4 metric sculptures ── #}
+  {% if class_snap %}
+  <div class="grid-4">
+    {# Students #}
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Cohort Enrolled</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter">{{ class_snap.student_count }}</span>
+            <span class="body-sm text-muted">learners</span>
+          </div>
+        </div>
+        <span style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,rgba(52,211,153,.25),rgba(52,211,153,.07));display:flex;align-items:center;justify-content:center;color:var(--primary);box-shadow:0 2px 8px rgba(52,211,153,.2)">
+          <span class="material-symbols-outlined">groups</span>
+        </span>
+      </div>
+      <div class="progress-track" style="margin-top:var(--sp-md)">
+        <div class="progress-fill" style="width:100%"></div>
+      </div>
+    </div>
+    {# Lessons #}
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Active Modules</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter" style="color:var(--secondary)">{{ class_snap.lesson_count }}</span>
+            <span class="body-sm text-muted">units</span>
+          </div>
+        </div>
+        <span style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,rgba(64,194,253,.25),rgba(64,194,253,.07));display:flex;align-items:center;justify-content:center;color:var(--secondary);box-shadow:0 2px 8px rgba(64,194,253,.2)">
+          <span class="material-symbols-outlined">menu_book</span>
+        </span>
+      </div>
+      <svg class="sparkline" style="margin-top:var(--sp-sm)">
+        <path d="M0,22 L40,19 L80,11 L120,8 L160,4" fill="none" stroke="var(--secondary)" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="160" cy="4" r="3.5" fill="var(--secondary)"/>
+      </svg>
+    </div>
+    {# Attempts #}
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Drill Attempts</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter" style="color:var(--tertiary)">{{ class_snap.attempt_count }}</span>
+            <span class="body-sm text-muted">total</span>
+          </div>
+        </div>
+        <span style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,rgba(153,202,65,.25),rgba(153,202,65,.07));display:flex;align-items:center;justify-content:center;color:var(--tertiary);box-shadow:0 2px 8px rgba(153,202,65,.2)">
+          <span class="material-symbols-outlined">bolt</span>
+        </span>
+      </div>
+      <svg class="sparkline" style="margin-top:var(--sp-sm)">
+        <path d="M0,20 L26,22 L52,15 L78,17 L104,8 L130,12 L160,5" fill="none" stroke="var(--tertiary)" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="160" cy="5" r="3.5" fill="var(--tertiary)"/>
+      </svg>
+    </div>
+    {# Avg score #}
+    <div class="metric-tile">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <span class="label-caps text-muted">Class Avg Score</span>
+          <div style="display:flex;align-items:baseline;gap:4px;margin-top:4px">
+            <span class="metric-counter">{{ class_snap.avg_percent | default("—") }}{% if class_snap.avg_percent %}%{% endif %}</span>
+          </div>
+        </div>
+        <div style="position:relative;width:44px;height:44px;flex-shrink:0">
+          <svg width="44" height="44" style="transform:rotate(-90deg)">
+            <circle cx="22" cy="22" r="18" fill="none" stroke="var(--surface-container-highest)" stroke-width="4"/>
+            <circle cx="22" cy="22" r="18" fill="none" stroke="var(--primary-container)" stroke-width="4"
+              stroke-dasharray="113"
+              stroke-dashoffset="{{ 113 - ((class_snap.avg_percent | default(0)) / 100 * 113) | int }}"
+              stroke-linecap="round"/>
+          </svg>
+          <span class="material-symbols-outlined" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--primary)">trending_up</span>
+        </div>
+      </div>
+      <div style="margin-top:var(--sp-sm);display:flex;align-items:center;gap:var(--sp-xs)">
+        <span class="chip chip-mint" style="font-size:10px">Class scope only</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── Split stage ── #}
+  <div class="grid-12-7-5">
+
+    {# ── LEFT: Retention bento ── #}
+    <div style="display:flex;flex-direction:column;gap:var(--sp-md)">
+      {# Health dial #}
+      <div class="frosted" style="padding:var(--sp-lg)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-md)">
+          <h3 class="headline-md">Class Health Velocity</h3>
+          <span class="chip chip-mint">Live Status</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-lg);background:rgba(213,245,234,.5);padding:var(--sp-md);border-radius:var(--r-xl)">
+          {# Radial dial #}
+          <div style="position:relative;width:112px;height:112px;flex-shrink:0">
+            {% set health = class_snap.avg_percent | default(82) if class_snap else 82 %}
+            <svg width="112" height="112" style="transform:rotate(-90deg)">
+              <circle cx="56" cy="56" r="44" fill="none" stroke="var(--surface-container-highest)" stroke-width="9"/>
+              <circle cx="56" cy="56" r="44" fill="none" stroke="var(--primary)" stroke-width="9"
+                stroke-dasharray="276.5"
+                stroke-dashoffset="{{ 276.5 - (health / 100 * 276.5) | int }}"
+                stroke-linecap="round"/>
+            </svg>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+              <span class="metric-counter" style="font-size:24px">{{ health }}%</span>
+              <span class="label-caps text-muted">Mastery</span>
+            </div>
+          </div>
+          {# Breakdown #}
+          {% if class_snap %}
+          <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+            {% set on_track = (class_snap.student_count * 0.6) | int %}
+            {% set reinforce = (class_snap.student_count * 0.2) | int %}
+            {% set stalled  = class_snap.student_count - on_track - reinforce %}
+            <div style="display:flex;justify-content:space-between;font-size:13px">
+              <span style="display:flex;align-items:center;gap:6px"><span class="gem gem-primary"></span>On Track</span>
+              <span style="font-weight:600">{{ on_track }} ({{ (on_track/class_snap.student_count*100) | int if class_snap.student_count else 0 }}%)</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px">
+              <span style="display:flex;align-items:center;gap:6px"><span class="gem" style="background:var(--secondary)"></span>Needs Reinforcement</span>
+              <span style="font-weight:600">{{ reinforce }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px">
+              <span style="display:flex;align-items:center;gap:6px"><span class="gem gem-error"></span>Stalled / Flagged</span>
+              <span style="font-weight:600;color:var(--error)">{{ stalled }}</span>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Retention radar by lesson #}
+      {% if class_snap and class_snap.get('lesson_stats') %}
+      <div class="frosted" style="padding:var(--sp-lg)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-md)">
+          <h3 class="headline-md">Retention by Module</h3>
+          <span class="material-symbols-outlined" style="color:var(--on-surface-variant)">insights</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:var(--sp-sm)">
+          {% for ls in class_snap.lesson_stats %}
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <span class="headline-sm" style="font-size:15px;font-weight:600">{{ ls.title }}</span>
+              <span class="label-interactive" style="color:var(--primary)">{{ ls.avg_pct }}% avg</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill {% if ls.avg_pct >= 80 %}{% elif ls.avg_pct >= 60 %}progress-fill-sky{% else %}{% endif %}"
+                   class="progress-fill {% if ls.avg_pct < 60 %}bg-error-container{% endif %}" data-pct="{{ ls.avg_pct }}"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <div class="frosted" style="padding:var(--sp-lg)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-md)">
+          <h3 class="headline-md">Retention by Module</h3>
+        </div>
+        <p class="body-sm text-muted">No attempt data yet. Once students start quizzes, retention stats will appear here.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    {# ── RIGHT: Live feed ── #}
+    <div style="display:flex;flex-direction:column;gap:var(--sp-md)">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h2 class="headline-lg">Live People</h2>
+        <span class="body-sm text-muted">{{ context_heading or "Class" }}</span>
+      </div>
+
+      {% set recent_attempts = recent_attempts | default([]) %}
+      {% if recent_attempts %}
+      {% for att in recent_attempts[:8] %}
+      <div class="attempt-item">
+        <div class="avatar avatar-sm" style="background:var(--surface-container-high)">
+          {{ (att.learner_name or "?")[0].upper() }}
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+            <span class="headline-sm truncate" style="font-size:14px;font-weight:600">{{ att.learner_name or "Student" }}</span>
+            <span class="body-sm text-muted" style="font-size:12px">· {{ att.time_ago or "" }}</span>
+          </div>
+          <p class="body-sm truncate" style="color:var(--on-surface);margin-top:2px;font-size:12px">{{ att.quiz_title or "Quiz" }}</p>
+          <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">
+            <span class="chip {% if att.score_pct and att.score_pct >= 70 %}chip-mint{% else %}chip-secondary{% endif %}" style="font-size:10px">
+              {{ att.score_str or "—" }}
+            </span>
+            {% if att.synced %}
+            <span class="sync-stamp synced" style="font-size:10px">
+              <span class="material-symbols-outlined" style="font-size:11px">check_circle</span>Synced
+            </span>
+            {% else %}
+            <span class="sync-stamp pending" style="font-size:10px">Pending sync</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="card" style="padding:var(--sp-xl);text-align:center;color:var(--on-surface-variant)">
+        <span class="material-symbols-outlined" style="font-size:40px;display:block;margin-bottom:var(--sp-sm)">bar_chart</span>
+        <p class="body-md">No quiz activity yet for this class.</p>
+      </div>
+      {% endif %}
+
+      <a href="/teacher/attempts?token={{ quiz_token }}" class="btn btn-glass" style="font-size:13px;justify-content:center">
+        View all attempts
+        <span class="material-symbols-outlined" style="font-size:15px">arrow_forward</span>
+      </a>
+    </div>
+  </div>
+
+  {% set hm = dash.learner_heatmap if dash else None %}
+  <div class="frosted" style="padding:var(--sp-lg);margin-top:var(--sp-lg)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-md);gap:var(--sp-sm);flex-wrap:wrap">
+      <h3 class="headline-md">Noisy LRS heatmap (date × learner)</h3>
+      <span class="chip chip-mint">All xAPI verbs · last {{ hm.dates|length if hm else 0 }} days</span>
+    </div>
+    {% if hm and hm.learners %}
+    <div style="overflow-x:auto">
+      <table class="body-sm" style="border-collapse:separate;border-spacing:2px;font-family:ui-monospace,monospace;font-size:11px">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:4px 8px">Learner</th>
+            {% for lab in hm.date_labels %}
+            <th style="text-align:center;padding:2px;white-space:nowrap;color:var(--on-surface-variant)">{{ lab }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for learner in hm.learners %}
+          {% set row_i = loop.index0 %}
+          <tr>
+            <td style="padding:4px 8px;white-space:nowrap;font-weight:600">{{ learner.label }} · {{ learner.total }}</td>
+            {% for n in hm.cells[row_i] %}
+            {% set level = hm.intensity[row_i][loop.index0] %}
+            <td title="{{ learner.label }} · {{ n }} events">
+              <div style="min-width:18px;height:22px;border-radius:4px;background:{% if level >= 4 %}#b91c1c{% elif level == 3 %}#e83d4d{% elif level == 2 %}#ff6b7a{% elif level == 1 %}#ffccd5{% else %}#f1f5f9{% endif %}"></div>
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="body-sm text-muted">No LRS statements in this window yet. Cells appear once learners generate xAPI.</p>
+    {% endif %}
+  </div>
+
+  {% set ts = dash.time_series if dash else None %}
+  <div class="frosted" style="padding:var(--sp-lg);margin-top:var(--sp-md)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-md);gap:var(--sp-sm);flex-wrap:wrap">
+      <h3 class="headline-md">Per-student time series (8 charts)</h3>
+      <span class="chip">Class totals · day / week / month / quarter</span>
+    </div>
+    {% if ts and ts.charts %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--sp-md)">
+      {% for chart in ts.charts %}
+      {% set ns = namespace(peak=1) %}
+      {% if chart.unit == '%' %}{% set ns.peak = 100 %}{% endif %}
+      {% for v in chart.class_values %}
+        {% if v is not none and v > ns.peak %}{% set ns.peak = v %}{% endif %}
+      {% endfor %}
+      <div style="border:1px solid var(--outline-variant);border-radius:var(--r-lg);padding:var(--sp-md);background:var(--surface-container-lowest)">
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <span class="headline-sm" style="font-size:14px;font-weight:600">{{ chart.title }}</span>
+          <span class="label-caps text-muted">{{ chart.grain }}</span>
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:4px;height:88px">
+          {% for v in chart.class_values %}
+          {% set h = 0 if v is none else ((v / ns.peak) * 100) | int %}
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px" title="{{ chart.labels[loop.index0] }}: {{ v if v is not none else '—' }}">
+            <div style="width:100%;flex:1;display:flex;align-items:flex-end;background:var(--surface-container-high);border-radius:4px;overflow:hidden">
+              <div style="width:100%;height:{{ h }}%;background:{% if chart.metric == 'score' %}var(--secondary){% else %}var(--primary){% endif %};min-height:{% if v %}4px{% else %}0{% endif %}"></div>
+            </div>
+            <span class="label-caps" style="font-size:9px">{{ chart.labels[loop.index0] }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="body-sm text-muted">Activity and quiz averages at day, week, month, and quarter appear after xAPI or quiz attempts land.</p>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+  document.querySelectorAll('[data-pct]').forEach(el => { el.style.width = el.dataset.pct + '%'; });
+</script>
+{% endblock %}

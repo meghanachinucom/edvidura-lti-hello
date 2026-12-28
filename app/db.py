@@ -19,6 +19,13 @@ def connect() -> psycopg.Connection:
     )
 
 
+def ping() -> bool:
+    """True when Postgres accepts a connection and answers SELECT 1."""
+    with connect() as conn:
+        row = conn.execute("SELECT 1 AS ok").fetchone()
+        return bool(row and int(row["ok"]) == 1)
+
+
 @contextmanager
 def tenant_connection(tenant_id: UUID | str) -> Iterator[psycopg.Connection]:
     """Open a connection and SET LOCAL app.tenant_id for RLS on tenant-owned tables."""
@@ -26,6 +33,21 @@ def tenant_connection(tenant_id: UUID | str) -> Iterator[psycopg.Connection]:
     with connect() as conn:
         with conn.transaction():
             conn.execute("SELECT set_config('app.tenant_id', %s, true)", (tid,))
+            yield conn
+
+
+@contextmanager
+def capability_connection() -> Iterator[psycopg.Connection]:
+    """Allow PK/token lookups on capability tables without listing other tenants.
+
+    Sets ``app.capability_lookup=1`` for the transaction. Inserts still require
+    ``tenant_connection`` (WITH CHECK does not allow capability-only inserts).
+    """
+    with connect() as conn:
+        with conn.transaction():
+            conn.execute(
+                "SELECT set_config('app.capability_lookup', '1', true)"
+            )
             yield conn
 
 
@@ -184,6 +206,7 @@ def list_quiz_attempts_for_tenant(
     *,
     limit: int = 200,
     course_label: str | None = None,
+    course_labels: set[str] | list[str] | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
     subjects: set[str] | list[str] | None = None,
@@ -191,9 +214,23 @@ def list_quiz_attempts_for_tenant(
 ) -> list[dict[str, Any]]:
     clauses = ["TRUE"]
     params: list[Any] = []
-    if course_label:
+    label_needles: list[str] = []
+    if course_label and str(course_label).strip():
+        label_needles.append(str(course_label).strip())
+    if course_labels:
+        for lab in course_labels:
+            s = str(lab or "").strip()
+            if s and s not in label_needles:
+                label_needles.append(s)
+    if len(label_needles) == 1:
         clauses.append("course_label ILIKE %s")
-        params.append(f"%{course_label.strip()}%")
+        params.append(f"%{label_needles[0]}%")
+    elif len(label_needles) > 1:
+        parts = []
+        for lab in label_needles:
+            parts.append("course_label ILIKE %s")
+            params.append(f"%{lab}%")
+        clauses.append("(" + " OR ".join(parts) + ")")
     if date_from:
         clauses.append("created_at::date >= %s::date")
         params.append(date_from.strip())
@@ -233,6 +270,7 @@ def quiz_attempt_class_summary(
     *,
     limit: int = 200,
     course_label: str | None = None,
+    course_labels: set[str] | list[str] | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
     subjects: set[str] | list[str] | None = None,
@@ -243,6 +281,7 @@ def quiz_attempt_class_summary(
         tenant_id,
         limit=limit,
         course_label=course_label,
+        course_labels=course_labels,
         date_from=date_from,
         date_to=date_to,
         subjects=subjects,
@@ -360,33 +399,32 @@ def save_launch_snapshot(
 ) -> None:
     import json
 
-    with connect() as conn:
-        with conn.transaction():
-            conn.execute(
-                """
-                INSERT INTO lti_launch_snapshots (launch_id, tenant_id, launch_data)
-                VALUES (%s, %s, %s::jsonb)
-                ON CONFLICT (launch_id) DO UPDATE SET
-                    tenant_id = EXCLUDED.tenant_id,
-                    launch_data = EXCLUDED.launch_data,
-                    created_at = now()
-                """,
-                (
-                    launch_id,
-                    str(tenant_id) if tenant_id else None,
-                    json.dumps(launch_data),
-                ),
-            )
+    if not tenant_id:
+        raise ValueError("tenant_id is required to persist launch snapshots under RLS")
+
+    with tenant_connection(tenant_id) as conn:
+        conn.execute(
+            """
+            INSERT INTO lti_launch_snapshots (launch_id, tenant_id, launch_data)
+            VALUES (%s, %s, %s::jsonb)
+            ON CONFLICT (launch_id) DO UPDATE SET
+                tenant_id = EXCLUDED.tenant_id,
+                launch_data = EXCLUDED.launch_data,
+                created_at = now()
+            """,
+            (launch_id, str(tenant_id), json.dumps(launch_data)),
+        )
 
 
 def get_launch_snapshot(launch_id: str) -> dict[str, Any] | None:
-    with connect() as conn:
+    """Load launch JWT body. Window is 24h so AGS survives a school day + reload."""
+    with capability_connection() as conn:
         row = conn.execute(
             """
             SELECT launch_data
             FROM lti_launch_snapshots
             WHERE launch_id = %s
-              AND created_at > now() - interval '6 hours'
+              AND created_at > now() - interval '24 hours'
             """,
             (launch_id,),
         ).fetchone()
@@ -403,26 +441,97 @@ def get_launch_snapshot(launch_id: str) -> dict[str, Any] | None:
         return None
 
 
+def touch_launch_snapshot(launch_id: str, *, tenant_id: UUID | str | None = None) -> bool:
+    """Slide snapshot TTL while the learner is still active (quiz/coach)."""
+    lid = str(launch_id or "").strip()
+    if not lid:
+        return False
+    try:
+        if tenant_id:
+            with tenant_connection(tenant_id) as conn:
+                cur = conn.execute(
+                    """
+                    UPDATE lti_launch_snapshots
+                    SET created_at = now()
+                    WHERE launch_id = %s
+                    """,
+                    (lid,),
+                )
+                return bool(getattr(cur, "rowcount", 0))
+        with capability_connection() as conn:
+            cur = conn.execute(
+                """
+                UPDATE lti_launch_snapshots
+                SET created_at = now()
+                WHERE launch_id = %s
+                """,
+                (lid,),
+            )
+            return bool(getattr(cur, "rowcount", 0))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def save_quiz_context(token: str, context: dict[str, Any], *, ttl_sec: int = 3600) -> None:
     """Persist quiz session token so submit survives uvicorn --reload."""
     import json
 
+    tenant_id = context.get("tenant_id")
+    if not tenant_id:
+        raise ValueError("quiz context requires tenant_id for RLS")
+
+    with tenant_connection(tenant_id) as conn:
+        conn.execute(
+            """
+            INSERT INTO quiz_session_tokens (token, tenant_id, context, expires_at)
+            VALUES (%s, %s, %s::jsonb, now() + (%s || ' seconds')::interval)
+            ON CONFLICT (token) DO UPDATE SET
+                tenant_id = EXCLUDED.tenant_id,
+                context = EXCLUDED.context,
+                expires_at = EXCLUDED.expires_at
+            """,
+            (token, str(tenant_id), json.dumps(context), str(int(ttl_sec))),
+        )
+
+
+def delete_quiz_context(token: str, *, tenant_id: str) -> None:
+    with tenant_connection(tenant_id) as conn:
+        conn.execute("DELETE FROM quiz_session_tokens WHERE token = %s", (token,))
+
+
+def revoke_session_token(token_hash: str, *, ttl_sec: int) -> None:
+    """Record a revoked learner token by SHA-256 hash (shared by every instance)."""
     with connect() as conn:
         with conn.transaction():
             conn.execute(
                 """
-                INSERT INTO quiz_session_tokens (token, context, expires_at)
-                VALUES (%s, %s::jsonb, now() + (%s || ' seconds')::interval)
-                ON CONFLICT (token) DO UPDATE SET
-                    context = EXCLUDED.context,
-                    expires_at = EXCLUDED.expires_at
+                INSERT INTO shared_cache (cache_key, payload, expires_at)
+                VALUES (%s, '{"t": "json", "v": true}'::jsonb,
+                        now() + (%s || ' seconds')::interval)
+                ON CONFLICT (cache_key) DO UPDATE SET
+                    payload = EXCLUDED.payload,
+                    expires_at = GREATEST(shared_cache.expires_at, EXCLUDED.expires_at)
                 """,
-                (token, json.dumps(context), str(int(ttl_sec))),
+                (f"revoked_token:{token_hash}", str(int(ttl_sec))),
             )
 
 
-def get_quiz_context(token: str) -> dict[str, Any] | None:
+def is_session_token_revoked(token_hash: str) -> bool:
     with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT 1 AS revoked
+            FROM shared_cache
+            WHERE cache_key = %s
+              AND (expires_at IS NULL OR expires_at > now())
+            """,
+            (f"revoked_token:{token_hash}",),
+        ).fetchone()
+    return row is not None
+
+
+def get_quiz_context(token: str) -> dict[str, Any] | None:
+    with capability_connection() as conn:
         row = conn.execute(
             """
             SELECT context
@@ -550,16 +659,45 @@ def list_all_platforms() -> list[dict[str, Any]]:
         return list(rows)
 
 
-def create_tenant(*, slug: str, name: str, status: str = "active") -> dict[str, Any]:
+def create_tenant(
+    *,
+    slug: str,
+    name: str,
+    status: str = "active",
+    segment: str = "school",
+    capabilities: dict[str, Any] | None = None,
+    enabled_blocks: list[str] | None = None,
+) -> dict[str, Any]:
+    import json
+
+    from app.modules.tenancy.blocks import parse_enabled_blocks
+    from app.modules.tenancy.capabilities import (
+        merge_capabilities,
+        normalize_segment,
+    )
+
+    seg = normalize_segment(segment)
+    caps = merge_capabilities(seg, capabilities)
+    blocks = parse_enabled_blocks(enabled_blocks)
     with connect() as conn:
         with conn.transaction():
             row = conn.execute(
                 """
-                INSERT INTO tenants (slug, name, status)
-                VALUES (%s, %s, %s)
-                RETURNING id, slug, name, status, created_at
+                INSERT INTO tenants (
+                    slug, name, status, segment, capabilities, enabled_blocks
+                )
+                VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb)
+                RETURNING id, slug, name, status, segment, capabilities,
+                          enabled_blocks, created_at
                 """,
-                (slug.strip().lower(), name.strip(), status),
+                (
+                    slug.strip().lower(),
+                    name.strip(),
+                    status,
+                    seg,
+                    json.dumps(caps),
+                    json.dumps(blocks),
+                ),
             ).fetchone()
             return dict(row)
 
@@ -568,7 +706,11 @@ def get_tenant_by_slug(slug: str) -> dict[str, Any] | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT id, slug, name, status, created_at
+            SELECT id, slug, name, status, segment, capabilities,
+                   COALESCE(enabled_blocks, '[]'::jsonb) AS enabled_blocks,
+                   COALESCE(preferred_state, '') AS preferred_state,
+                   COALESCE(preferred_language, '') AS preferred_language,
+                   created_at
             FROM tenants
             WHERE slug = %s
             """,
@@ -581,7 +723,11 @@ def list_tenants() -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, slug, name, status, created_at
+            SELECT id, slug, name, status, segment, capabilities,
+                   COALESCE(enabled_blocks, '[]'::jsonb) AS enabled_blocks,
+                   COALESCE(preferred_state, '') AS preferred_state,
+                   COALESCE(preferred_language, '') AS preferred_language,
+                   created_at
             FROM tenants
             ORDER BY created_at ASC
             """
@@ -593,13 +739,188 @@ def get_tenant(tenant_id: UUID | str) -> dict[str, Any] | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT id, slug, name, status, created_at
+            SELECT id, slug, name, status, segment, capabilities,
+                   COALESCE(enabled_blocks, '[]'::jsonb) AS enabled_blocks,
+                   COALESCE(preferred_state, '') AS preferred_state,
+                   COALESCE(preferred_language, '') AS preferred_language,
+                   created_at
             FROM tenants
             WHERE id = %s
             """,
             (str(tenant_id),),
         ).fetchone()
         return dict(row) if row else None
+
+
+def update_tenant_prefs(
+    tenant_id: UUID | str,
+    *,
+    preferred_state: str | None = None,
+    preferred_language: str | None = None,
+) -> dict[str, Any] | None:
+    """Set optional reader defaults (IN state / BCP-47 language)."""
+    from app.modules.manuals.locales import normalize_state
+    from app.modules.ai_tutor.voice import normalize_voice_lang
+
+    existing = get_tenant(tenant_id) or {}
+    state = (
+        normalize_state(preferred_state)
+        if preferred_state is not None
+        else str(existing.get("preferred_state") or "")
+    )
+    if preferred_language is not None:
+        lang = (
+            normalize_voice_lang(preferred_language)
+            if str(preferred_language).strip()
+            else ""
+        )
+    else:
+        lang = str(existing.get("preferred_language") or "")
+    with connect() as conn:
+        with conn.transaction():
+            row = conn.execute(
+                """
+                UPDATE tenants
+                SET preferred_state = %s, preferred_language = %s
+                WHERE id = %s
+                RETURNING id, slug, name, status, segment, capabilities,
+                          preferred_state, preferred_language, created_at
+                """,
+                (state, lang, str(tenant_id)),
+            ).fetchone()
+            return dict(row) if row else None
+
+
+def update_tenant_name(
+    tenant_id: UUID | str,
+    *,
+    name: str,
+) -> dict[str, Any] | None:
+    """Rename a tenant (sales display name for the client)."""
+    cleaned = (name or "").strip()
+    if len(cleaned) < 2 or len(cleaned) > 200:
+        raise ValueError("Client name must be 2–200 characters")
+    with connect() as conn:
+        with conn.transaction():
+            row = conn.execute(
+                """
+                UPDATE tenants
+                SET name = %s
+                WHERE id = %s
+                RETURNING id, slug, name, status, segment, capabilities,
+                          COALESCE(enabled_blocks, '[]'::jsonb) AS enabled_blocks,
+                          created_at
+                """,
+                (cleaned, str(tenant_id)),
+            ).fetchone()
+            return dict(row) if row else None
+
+
+def update_tenant_segment(
+    tenant_id: UUID | str,
+    *,
+    segment: str,
+    capabilities: dict[str, Any] | None = None,
+    reset_capabilities: bool = True,
+) -> dict[str, Any] | None:
+    """Set segment; by default refresh capabilities to segment defaults."""
+    import json
+
+    from app.modules.tenancy.capabilities import (
+        merge_capabilities,
+        normalize_segment,
+    )
+
+    seg = normalize_segment(segment)
+    if reset_capabilities or capabilities is not None:
+        caps = merge_capabilities(seg, capabilities if not reset_capabilities else None)
+    else:
+        existing = get_tenant(tenant_id) or {}
+        caps = merge_capabilities(seg, existing.get("capabilities"))
+    with connect() as conn:
+        with conn.transaction():
+            row = conn.execute(
+                """
+                UPDATE tenants
+                SET segment = %s, capabilities = %s::jsonb
+                WHERE id = %s
+                RETURNING id, slug, name, status, segment, capabilities,
+                          COALESCE(enabled_blocks, '[]'::jsonb) AS enabled_blocks,
+                          created_at
+                """,
+                (seg, json.dumps(caps), str(tenant_id)),
+            ).fetchone()
+            return dict(row) if row else None
+
+
+def update_tenant_blocks(
+    tenant_id: UUID | str,
+    *,
+    block_ids: list[str] | None = None,
+    preset: str | None = None,
+    segment: str | None = None,
+    replace: bool = True,
+) -> dict[str, Any]:
+    """Apply Lego block selection; writes enabled_blocks + derived capabilities.
+
+    Returns {tenant, merge} where merge includes warnings / unavailable.
+    """
+    import json
+
+    from app.modules.tenancy.blocks import merge_blocks
+    from app.modules.tenancy.capabilities import normalize_segment
+
+    existing = get_tenant(tenant_id)
+    if not existing:
+        return {"tenant": None, "merge": None}
+
+    seg = normalize_segment(segment if segment is not None else existing.get("segment"))
+    merge = merge_blocks(seg, block_ids, preset=preset, replace=replace)
+    with connect() as conn:
+        with conn.transaction():
+            row = conn.execute(
+                """
+                UPDATE tenants
+                SET segment = %s,
+                    capabilities = %s::jsonb,
+                    enabled_blocks = %s::jsonb
+                WHERE id = %s
+                RETURNING id, slug, name, status, segment, capabilities,
+                          enabled_blocks, created_at
+                """,
+                (
+                    seg,
+                    json.dumps(merge["capabilities"]),
+                    json.dumps(merge["enabled_blocks"]),
+                    str(tenant_id),
+                ),
+            ).fetchone()
+            return {"tenant": dict(row) if row else None, "merge": merge}
+
+
+def set_tenant_blocks(
+    tenant_id: UUID | str,
+    *,
+    enabled_blocks: list[str],
+    capabilities: dict[str, bool],
+) -> dict[str, Any] | None:
+    """Persist an already-merged block selection + capability flags verbatim."""
+    import json
+
+    with connect() as conn:
+        with conn.transaction():
+            row = conn.execute(
+                """
+                UPDATE tenants
+                SET capabilities = %s::jsonb,
+                    enabled_blocks = %s::jsonb
+                WHERE id = %s
+                RETURNING id, slug, name, status, segment, capabilities,
+                          enabled_blocks, created_at
+                """,
+                (json.dumps(capabilities), json.dumps(enabled_blocks), str(tenant_id)),
+            ).fetchone()
+            return dict(row) if row else None
 
 
 def create_institution(
@@ -614,7 +935,7 @@ def create_institution(
 ) -> dict[str, Any]:
     if deployment_ids is None:
         deployment_ids = ["1"]
-    with connect() as conn:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             INSERT INTO institutions (
@@ -638,8 +959,13 @@ def create_institution(
         return dict(row)
 
 
-def get_institution(institution_id: UUID | str) -> dict[str, Any] | None:
-    with connect() as conn:
+def get_institution(
+    institution_id: UUID | str,
+    *,
+    tenant_id: UUID | str,
+) -> dict[str, Any] | None:
+    """Fetch institution under authenticated tenant context (RLS)."""
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             SELECT id, tenant_id, institution_code, institution_name,
@@ -652,8 +978,12 @@ def get_institution(institution_id: UUID | str) -> dict[str, Any] | None:
         return dict(row) if row else None
 
 
-def get_institution_by_code(institution_code: str) -> dict[str, Any] | None:
-    with connect() as conn:
+def get_institution_by_code(
+    institution_code: str,
+    *,
+    tenant_id: UUID | str,
+) -> dict[str, Any] | None:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             SELECT id, tenant_id, institution_code, institution_name,
@@ -666,37 +996,55 @@ def get_institution_by_code(institution_code: str) -> dict[str, Any] | None:
         return dict(row) if row else None
 
 
-def list_institutions() -> list[dict[str, Any]]:
-    with connect() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, tenant_id, institution_code, institution_name,
-                   issuer, client_id, deployment_ids, status, created_at
-            FROM institutions
-            ORDER BY created_at DESC
-            """
-        ).fetchall()
-        return list(rows)
+def list_institutions(
+    *,
+    tenant_id: UUID | str | None = None,
+) -> list[dict[str, Any]]:
+    """List institutions for one tenant, or all tenants via per-tenant RLS scans.
+
+    Cross-tenant ops listing never uses BYPASSRLS: it walks the ``tenants``
+    catalog (platform table) and opens a tenant-scoped connection per tenant.
+    """
+    if tenant_id is not None:
+        with tenant_connection(tenant_id) as conn:
+            rows = conn.execute(
+                """
+                SELECT id, tenant_id, institution_code, institution_name,
+                       issuer, client_id, deployment_ids, status, created_at
+                FROM institutions
+                ORDER BY created_at DESC
+                """
+            ).fetchall()
+            return list(rows)
+
+    out: list[dict[str, Any]] = []
+    for tenant in list_tenants():
+        out.extend(list_institutions(tenant_id=tenant["id"]))
+    out.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return out
 
 
 def create_student(
     *,
+    tenant_id: UUID | str,
     institution_id: UUID | str,
     student_code: str,
     name: str,
     email: str,
     status: str = "active",
 ) -> dict[str, Any]:
-    with connect() as conn:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
             INSERT INTO students (
-                institution_id, student_code, name, email, status
+                tenant_id, institution_id, student_code, name, email, status
             )
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id, institution_id, student_code, name, email, status, created_at
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id, tenant_id, institution_id, student_code, name, email,
+                      status, created_at
             """,
             (
+                str(tenant_id),
                 str(institution_id),
                 student_code,
                 name,
@@ -707,11 +1055,16 @@ def create_student(
         return dict(row)
 
 
-def get_student(student_id: UUID | str) -> dict[str, Any] | None:
-    with connect() as conn:
+def get_student(
+    student_id: UUID | str,
+    *,
+    tenant_id: UUID | str,
+) -> dict[str, Any] | None:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
-            SELECT id, institution_id, student_code, name, email, status, created_at
+            SELECT id, tenant_id, institution_id, student_code, name, email,
+                   status, created_at
             FROM students
             WHERE id = %s
             """,
@@ -721,12 +1074,16 @@ def get_student(student_id: UUID | str) -> dict[str, Any] | None:
 
 
 def get_student_by_institution_and_code(
-    institution_id: UUID | str, student_code: str
+    institution_id: UUID | str,
+    student_code: str,
+    *,
+    tenant_id: UUID | str,
 ) -> dict[str, Any] | None:
-    with connect() as conn:
+    with tenant_connection(tenant_id) as conn:
         row = conn.execute(
             """
-            SELECT id, institution_id, student_code, name, email, status, created_at
+            SELECT id, tenant_id, institution_id, student_code, name, email,
+                   status, created_at
             FROM students
             WHERE institution_id = %s AND student_code = %s
             """,
@@ -735,26 +1092,45 @@ def get_student_by_institution_and_code(
         return dict(row) if row else None
 
 
-def list_students(institution_id: UUID | str | None = None) -> list[dict[str, Any]]:
-    with connect() as conn:
-        if institution_id:
-            rows = conn.execute(
-                """
-                SELECT id, institution_id, student_code, name, email, status, created_at
-                FROM students
-                WHERE institution_id = %s
-                ORDER BY created_at DESC
-                """,
-                (str(institution_id),),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """
-                SELECT id, institution_id, student_code, name, email, status, created_at
-                FROM students
-                ORDER BY created_at DESC
-                """
-            ).fetchall()
-        return list(rows)
+def list_students(
+    *,
+    tenant_id: UUID | str | None = None,
+    institution_id: UUID | str | None = None,
+) -> list[dict[str, Any]]:
+    """List students under tenant RLS. Cross-tenant ops walks ``tenants``."""
+    if tenant_id is not None:
+        with tenant_connection(tenant_id) as conn:
+            if institution_id:
+                rows = conn.execute(
+                    """
+                    SELECT id, tenant_id, institution_id, student_code, name, email,
+                           status, created_at
+                    FROM students
+                    WHERE institution_id = %s
+                    ORDER BY created_at DESC
+                    """,
+                    (str(institution_id),),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT id, tenant_id, institution_id, student_code, name, email,
+                           status, created_at
+                    FROM students
+                    ORDER BY created_at DESC
+                    """
+                ).fetchall()
+            return list(rows)
+
+    out: list[dict[str, Any]] = []
+    for tenant in list_tenants():
+        out.extend(
+            list_students(
+                tenant_id=tenant["id"],
+                institution_id=institution_id,
+            )
+        )
+    out.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return out
 
 

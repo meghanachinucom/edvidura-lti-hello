@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Wave B — XR Store catalog.
+
+  **Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/xr/store"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: category
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 6000

@@ -1,0 +1,3 @@
+$kind: collection
+description: No attendance REST resources exist in OpenAPI (`/api/v1/app`). Do not invent mobile attendance APIs until backend ships them.
+order: 7000

@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Transform highlighted text via spoken voice instructions (simplify, translate, bullets).
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/voice/edit-selection"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "selected_text": "",
+      "spoken_command": "",
+      "language": "en-IN"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

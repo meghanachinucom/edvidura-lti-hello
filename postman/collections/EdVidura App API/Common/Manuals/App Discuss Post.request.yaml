@@ -1,0 +1,21 @@
+$kind: http-request
+description: "**Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/manuals/{manual_id}/discussions"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "chapter_slug": "",
+      "body": "",
+      "chapter_title": "",
+      "client_id": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 10000

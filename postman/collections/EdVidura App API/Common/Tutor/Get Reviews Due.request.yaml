@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Return skills due for quick 2-minute daily refresher.
+
+  **Roles:** student, teacher, admin. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/tutor/reviews-due"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: subject
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

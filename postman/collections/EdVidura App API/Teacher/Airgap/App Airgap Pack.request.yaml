@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Wave A — air-gap pack readiness checklist (staff).
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/airgap-pack"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 1000

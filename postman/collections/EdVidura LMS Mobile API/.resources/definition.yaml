@@ -1,0 +1,51 @@
+$kind: collection
+id: b7e2c1a0-4d5e-4f6a-9b8c-1a2d3e4f5a6b
+name: EdVidura LMS — Mobile API
+description: |-
+  Developer-ready Postman collection for EdVidura LMS **mobile / iOS** integration.
+
+  Source of truth: `docs/edvidura-app-api.openapi.json` (regenerate via `python scripts/generate_mobile_postman.py`).
+
+  **Auth:** Bearer session token from `POST /api/v1/auth/exchange` (after Moodle LTI or demo-launch). **No** refresh tokens.
+
+  **Out of scope for iOS:** platform admin `X-Admin-Key` routes, HTML/Jinja shell, production secrets.
+
+  See `docs/MOBILE_API_HANDOFF.md` and `docs/MOBILE_API_COVERAGE.md`.
+variables:
+  base_url: http://127.0.0.1:8000
+  baseUrl: http://127.0.0.1:8000
+  access_token: ""
+  bearerToken: ""
+  refresh_token: ""
+  exchange_code: ""
+  user_id: ""
+  tenant_id: ""
+  class_id: ""
+  course_id: ""
+  lesson_id: ""
+  manual_id: ""
+  file_id: ""
+  attempt_id: ""
+  proposal_id: ""
+  pack_id: ""
+  plan_id: ""
+  episode_id: ""
+  question_id: ""
+  bookmark_id: ""
+  beat_id: ""
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // Prefer environment base_url; keep collection baseUrl in sync.
+      const b = pm.environment.get('base_url') || pm.collectionVariables.get('base_url') || pm.collectionVariables.get('baseUrl');
+      if (b) {
+        pm.collectionVariables.set('base_url', b);
+        pm.collectionVariables.set('baseUrl', b);
+      }
+    language: text/javascript
+auth:
+  - id: e84c6a0e-53ef-4c91-9ae1-4fae83bec6a5
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{access_token}}"

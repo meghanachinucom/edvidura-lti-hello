@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Wave C Live — Qualification & Continuity Tracker.
+
+  **Roles:** admin, teacher. Student = learner; Teacher = instructor; Admin = school admin.
+url: "{{baseUrl}}/api/v1/app/workforce/continuity"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: examples
+    value: ""
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 2000

@@ -1,0 +1,25 @@
+$kind: http-request
+description: "**Roles:** admin, student, teacher. Student = learner; Teacher = instructor; Admin = school admin."
+url: "{{baseUrl}}/api/v1/app/practice-journey/prerequisites"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "subject": "student-demo",
+      "theory": true,
+      "safety": true,
+      "drills": true,
+      "safety_confirmed_by": "instructor-1",
+      "consent_recording": true,
+      "goal": "",
+      "pace": "normal"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+order: 4000

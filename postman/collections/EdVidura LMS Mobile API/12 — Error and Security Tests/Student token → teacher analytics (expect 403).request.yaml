@@ -1,0 +1,15 @@
+$kind: http-request
+description: Run **Obtain learner (student) token** first. Learners must not receive teacher analytics.
+url: "{{base_url}}/api/v1/app/analytics"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{access_token}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Forbidden or auth', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });
+    language: text/javascript
+order: 5000
